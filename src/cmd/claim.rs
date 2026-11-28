@@ -59,6 +59,45 @@ pub fn release(config: &Config, id: &str, op: WriteOp) -> DiagnosticResult<Diagn
     Ok(session.into_warnings())
 }
 
+/// Release expired claims whose workspace path no longer exists.
+///
+/// A dry run reads the registry and reports the claims it would release. It
+/// must not open a write session: preview sessions are inactive, and a write
+/// session refreshes this workspace's claim timestamps.
+pub fn prune(config: &Config, op: WriteOp) -> DiagnosticResult<Diagnostics> {
+    let mut session = if op.is_preview() {
+        ClaimSession::begin_readonly(config)
+    } else {
+        ClaimSession::begin(config, false)
+    };
+    if session.is_degraded() {
+        return Err(registry_unavailable());
+    }
+    let (released, failures) = session.prune(op.is_preview())?;
+    if released.is_empty() && failures.is_empty() {
+        ui::info("No expired claims with a missing workspace");
+    } else if op.is_preview() {
+        for claim in &released {
+            ui::info(format!(
+                "Dry run: would release the expired claim on {} held by {}",
+                claim.id,
+                claim.workspace.display()
+            ));
+        }
+    } else {
+        for claim in &released {
+            ui::success(format!(
+                "Released expired claim on {} held by {}",
+                claim.id,
+                claim.workspace.display()
+            ));
+        }
+    }
+    let mut diags = session.into_warnings();
+    diags.extend(failures);
+    Ok(diags)
+}
+
 /// Take over a claim held by another workspace, recording an audit event.
 pub fn steal(config: &Config, id: &str, op: WriteOp) -> DiagnosticResult<Diagnostics> {
     require_rfc_id(id)?;

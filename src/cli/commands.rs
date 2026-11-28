@@ -58,6 +58,8 @@ pub(crate) enum ClaimCommand {
         /// RFC ID whose claim to take over
         id: String,
     },
+    /// Release expired claims whose workspace path no longer exists
+    Prune,
 }
 
 #[derive(Args)]

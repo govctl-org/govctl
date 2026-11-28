@@ -22,6 +22,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - Recording or closing is rejected without changing the work item, without running guards, and without modifying the record file when there is no usable commit identifier, the checkout does not match the recorded commit, the guard set differs, the record is missing or unreadable, or evidence is used for a status other than done (WI-2026-11-10-004)
 - A dry-run of moving a Work Item to done without a pass record exits zero when the transition and acceptance criteria are acceptable and no guard reference is unusable, leaves the Work Item unchanged, does not execute the guards, names the Work Item and each guard in the effective set on standard error, states when that set is empty, and does not claim that those guards passed (WI-2026-11-11-001)
 - That dry-run rejects pending acceptance criteria and an unusable guard reference, does not execute guards, does not write the preview report, and leaves the Work Item unchanged (WI-2026-11-11-001)
+- claim prune releases only expired claims whose workspace path does not exist, records an audit event for each release, and with dry-run reports those claims without changing the registry (WI-2026-11-28-001)
+- loop prune sets a non-terminal loop to completed when every work item in loop.work is done or cancelled, leaves every other loop unchanged, and keeps the loop directory and round records (WI-2026-11-28-001)
+- status warns about those expired claims, those loops, and an existing gov/.govctl.lock without deleting the lock, and session start does not suggest resuming those loops (WI-2026-11-28-001)
 
 ### Changed
 

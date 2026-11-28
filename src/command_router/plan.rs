@@ -171,6 +171,10 @@ pub enum BuiltinOp {
     ClaimSteal {
         id: String,
     },
+    /// Release expired claims whose workspace no longer exists.
+    ClaimPrune,
+    /// Complete loops whose explicit work set is closed.
+    LoopPrune,
 }
 
 impl BuiltinOp {
@@ -198,7 +202,9 @@ impl BuiltinOp {
             // coordination state in shared VCS storage (serialized by the
             // registry allocation lock), never the gov tree, so they stay
             // outside the gov-root write-lock class.
-            Self::ClaimList | Self::ClaimRelease { .. } | Self::ClaimSteal { .. } => true,
+            Self::ClaimList | Self::ClaimRelease { .. } | Self::ClaimSteal { .. } | Self::ClaimPrune => {
+                true
+            }
             // [[RFC-0002:C-SEARCH-COMMAND]]: search may sync `.govctl/`
             // derived local state but must not mutate governed artifacts or
             // rendered docs; [[RFC-0004:C-DEFINITIONS]] keeps that outside the
@@ -375,16 +381,19 @@ impl CommandPlan {
                 | BuiltinOp::LoopReplan { .. }
                 | BuiltinOp::LoopAdd { .. }
                 | BuiltinOp::LoopRemove { .. }
-                | BuiltinOp::LoopRun { .. },
+                | BuiltinOp::LoopRun { .. }
+                | BuiltinOp::LoopPrune,
             ) => CommandScope::Workspace,
             // [[RFC-0010:C-COMMAND-SCOPE]]: claim release and steal mutate
             // coordination state only; they are branch-content scoped for
             // enforcement purposes but stay lock-free (see
             // `BuiltinOp::is_lock_free`), never acquiring the gov-root write
             // lock.
-            Op::Builtin(BuiltinOp::ClaimRelease { .. } | BuiltinOp::ClaimSteal { .. }) => {
-                CommandScope::BranchContent
-            }
+            Op::Builtin(
+                BuiltinOp::ClaimRelease { .. }
+                | BuiltinOp::ClaimSteal { .. }
+                | BuiltinOp::ClaimPrune,
+            ) => CommandScope::BranchContent,
             _ if matches!(self.lock_disposition(), LockDisposition::GovRootExclusive) => {
                 CommandScope::BranchContent
             }

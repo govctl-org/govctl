@@ -1,0 +1,31 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0073"
+title = "Reclaim stale claims and closed-work loops"
+status = "accepted"
+date = "2026-11-28"
+refs = [
+    "RFC-0010:C-ARTIFACT-CLAIM",
+    "RFC-0006:C-LOOP-COMMAND-SURFACE",
+    "RFC-0002:C-GLOBAL-COMMANDS",
+]
+tags = ["lifecycle"]
+
+[content]
+context = "Expired claims and open loops stay behind after a workspace or a work item is gone. claim list and the session hook keep showing them. The legacy gov/.govctl.lock is also left for a person to delete."
+decision = "claim prune releases only an expired claim whose workspace path does not exist, and records an audit event. loop prune sets a non-terminal loop to completed when every work item in loop.work is done or cancelled, and leaves the loop files in place. status warns about those claims, those loops, and gov/.govctl.lock, and does not delete the lock. Live claims stay until they expire."
+consequences = "Positive: agents stop being told to resume a loop whose work is already closed. Negative: prune is the only command that may complete a pending or paused loop. Neutral: audit events and loop round records stay."
+
+[[content.alternatives]]
+text = "Add an abandoned loop state and delete the legacy lock"
+status = "rejected"
+pros = ["The stored state would say the loop was abandoned rather than finished."]
+cons = ["A new terminal state and an automatic delete both go past the cleanup that was requested."]
+rejection_reason = "Completed already means the work is finished, and the legacy lock must stay until a person deletes it."
+
+[[content.alternatives]]
+text = "Complete closed-work loops and warn on the legacy lock"
+status = "accepted"
+pros = ["Prune reuses the existing completed state and does not remove the lock file."]
+cons = ["A pending or paused loop can become completed only through prune."]

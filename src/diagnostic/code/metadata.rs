@@ -15,7 +15,8 @@ pub(super) fn level(code: &DiagnosticCode) -> DiagnosticLevel {
         | DiagnosticCode::W0113AdrPlaceholderContext
         | DiagnosticCode::W0114TrunkScopeEnforcementInactive
         | DiagnosticCode::W0115RegistryDegraded
-        | DiagnosticCode::W0116ArtifactClaimHeld => DiagnosticLevel::Warning,
+        | DiagnosticCode::W0116ArtifactClaimHeld
+        | DiagnosticCode::W0117StaleLocalState => DiagnosticLevel::Warning,
         DiagnosticCode::I0401WorkLegacyInlineHistory => DiagnosticLevel::Info,
         _ => DiagnosticLevel::Error,
     }
@@ -169,6 +170,7 @@ pub(super) fn code(code: &DiagnosticCode) -> &'static str {
         DiagnosticCode::W0114TrunkScopeEnforcementInactive => "W0114",
         DiagnosticCode::W0115RegistryDegraded => "W0115",
         DiagnosticCode::W0116ArtifactClaimHeld => "W0116",
+        DiagnosticCode::W0117StaleLocalState => "W0117",
         // I04xx - Work Item info
         DiagnosticCode::I0401WorkLegacyInlineHistory => "I0401",
     }

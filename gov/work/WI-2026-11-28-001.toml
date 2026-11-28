@@ -1,0 +1,32 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-11-28-001"
+title = "Reclaim stale claims and closed-work loops"
+status = "done"
+created = "2026-11-28"
+refs = ["RFC-0010:C-ARTIFACT-CLAIM", "RFC-0006:C-LOOP-COMMAND-SURFACE", "RFC-0002:C-GLOBAL-COMMANDS", "RFC-0002:C-AGENT-INTEGRATION", "ADR-0073"]
+tags = ["cli"]
+started = "2026-11-28"
+completed = "2026-11-28"
+
+[content]
+description = "Reclaim coordination state that outlived its workspace or its work: release expired claims whose workspace is gone, complete loops whose work items are all done or cancelled, and warn about those leftovers plus the legacy lock file."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "claim prune releases only expired claims whose workspace path does not exist, records an audit event for each release, and with dry-run reports those claims without changing the registry"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "loop prune sets a non-terminal loop to completed when every work item in loop.work is done or cancelled, leaves every other loop unchanged, and keeps the loop directory and round records"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "status warns about those expired claims, those loops, and an existing gov/.govctl.lock without deleting the lock, and session start does not suggest resuming those loops"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

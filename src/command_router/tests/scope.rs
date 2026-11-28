@@ -149,6 +149,7 @@ fn test_loop_and_claim_commands_match_command_scope_definitions() {
             loop_id: "LOOP-2026-09-08-001".to_string(),
             target_work_ids: vec![],
         },
+        BuiltinOp::LoopPrune,
     ];
     for op in loop_ops {
         assert_eq!(
@@ -168,6 +169,7 @@ fn test_loop_and_claim_commands_match_command_scope_definitions() {
         BuiltinOp::ClaimSteal {
             id: "RFC-0001".to_string(),
         },
+        BuiltinOp::ClaimPrune,
     ] {
         let plan = global(Op::Builtin(op));
         assert_eq!(

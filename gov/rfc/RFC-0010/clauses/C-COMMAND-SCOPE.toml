@@ -12,7 +12,7 @@ tags = ["collaboration"]
 text = """
 Every govctl command that reads or writes governed artifacts or coordination state has exactly one scope: workspace, branch-content, or trunk. This classification applies to every command in the CLI surface defined by [[RFC-0002]], and any command added to that surface MUST be assigned exactly one scope at the time it is added.
 
-**Workspace scope.** Read-only and local-execution commands such as `status`, `check`, `list`, `show`, `search`, `verify`, `describe`, `claim list`, and loop execution. Workspace-scoped commands MUST run in any workspace and MUST NOT mutate governed artifacts. Coordination-state-mutating commands that never touch governed artifacts, such as `claim release` and `claim steal`, are branch-content scoped for enforcement purposes but MUST NOT acquire the gov-root write lock.
+**Workspace scope.** Read-only and local-execution commands such as `status`, `check`, `list`, `show`, `search`, `verify`, `describe`, `claim list`, and loop execution. Workspace-scoped commands MUST run in any workspace and MUST NOT mutate governed artifacts. Coordination-state-mutating commands that never touch governed artifacts, such as `claim release`, `claim steal`, and `claim prune`, are branch-content scoped for enforcement purposes but MUST NOT acquire the gov-root write lock.
 
 **Branch-content scope.** Commands that create or mutate governed artifacts in the invoking workspace's working tree, including artifact creation, content editing, lifecycle transitions, and rendering. Branch-content commands MUST run in any workspace, subject to the reservation and claim rules of [[RFC-0010:C-ID-RESERVATION]] and [[RFC-0010:C-ARTIFACT-CLAIM]].
 

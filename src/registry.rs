@@ -93,12 +93,14 @@ pub struct Presence {
 /// Audit events are never expired or pruned.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct AuditEvent {
-    /// Event kind; currently always `takeover`.
+    /// Event kind: `takeover` or `prune`.
     event: String,
-    /// RFC whose claim was transferred.
+    /// RFC whose claim was transferred or released.
     id: String,
     from_workspace: PathBuf,
-    to_workspace: PathBuf,
+    /// Destination workspace. Absent when a prune releases an expired claim.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    to_workspace: Option<PathBuf>,
     /// Seconds since the Unix epoch.
     timestamp: u64,
 }
@@ -769,6 +771,80 @@ impl ClaimSession {
         Ok(ReleaseOutcome::Released)
     }
 
+    /// Expired claims whose workspace path does not exist.
+    pub fn expired_missing_claims(&mut self) -> DiagnosticResult<Vec<ClaimInfo>> {
+        let Some((root, _)) = self.handle() else {
+            return Ok(vec![]);
+        };
+        let now = now_secs();
+        let mut claims = Vec::new();
+        for path in claim_record_paths(&root.join(CLAIMS_DIR))? {
+            let claim = match read_claim(&path) {
+                Ok(Some(claim)) => claim,
+                Ok(None) => continue,
+                Err(reason) => {
+                    self.warn_corrupt(reason, &path);
+                    continue;
+                }
+            };
+            if claim_is_expired_and_missing(&claim, self.ttl, now) {
+                claims.push(ClaimInfo {
+                    live: false,
+                    id: claim.id,
+                    workspace: claim.workspace,
+                    last_activity: claim.last_activity,
+                });
+            }
+        }
+        claims.sort_by(|left, right| left.id.cmp(&right.id));
+        Ok(claims)
+    }
+
+    /// Release expired claims whose workspace path is gone.
+    ///
+    /// A failure releasing one claim does not skip the others. A failed audit
+    /// restores the claim by renaming a complete temporary file over its path.
+    /// [[RFC-0010:C-ARTIFACT-CLAIM]]
+    pub fn prune(&mut self, dry_run: bool) -> DiagnosticResult<(Vec<ClaimInfo>, Vec<Diagnostic>)> {
+        let Some((root, _)) = self.handle() else {
+            return Ok((vec![], vec![]));
+        };
+        let now = now_secs();
+        let mut released = Vec::new();
+        let mut failures = Vec::new();
+        let mut paths = claim_record_paths(&root.join(CLAIMS_DIR))?;
+        paths.sort();
+        for path in paths {
+            let claim = match read_claim(&path) {
+                Ok(Some(claim)) => claim,
+                Ok(None) => continue,
+                Err(reason) => {
+                    self.warn_corrupt(reason, &path);
+                    continue;
+                }
+            };
+            if !claim_is_expired_and_missing(&claim, self.ttl, now) {
+                continue;
+            }
+            let info = ClaimInfo {
+                live: false,
+                id: claim.id.clone(),
+                workspace: claim.workspace.clone(),
+                last_activity: claim.last_activity,
+            };
+            if dry_run {
+                released.push(info);
+                continue;
+            }
+            if let Err(diagnostic) = release_claim_with_audit(&root, &path, &claim, now) {
+                failures.push(diagnostic);
+                continue;
+            }
+            released.push(info);
+        }
+        Ok((released, failures))
+    }
+
     /// Take over a claim — [[RFC-0010:C-ARTIFACT-CLAIM]]. Taking over a
     /// claim recorded under another workspace (live or expired) appends an
     /// audit event naming both workspaces; audit events are never pruned.
@@ -812,7 +888,7 @@ impl ClaimSession {
                 event: "takeover".to_string(),
                 id: id.to_string(),
                 from_workspace,
-                to_workspace: repo_root.clone(),
+                to_workspace: Some(repo_root.clone()),
                 timestamp: now_secs(),
             };
             write_audit_event(&root, &event).map_err(|reason| {
@@ -1113,6 +1189,89 @@ fn now_secs() -> u64 {
 /// activity is within the inactivity period — [[RFC-0010:C-ARTIFACT-CLAIM]].
 fn claim_is_live(claim: &Claim, ttl: Duration, now: u64) -> bool {
     claim.workspace.exists() && now.saturating_sub(claim.last_activity) <= ttl.as_secs()
+}
+
+/// Expired by inactivity, and the recorded workspace path is confirmed gone.
+///
+/// `Path::exists` is false for a permission error as well as a missing path.
+/// An unreadable workspace stays in place and is not reported as missing.
+fn claim_is_expired_and_missing(claim: &Claim, ttl: Duration, now: u64) -> bool {
+    matches!(claim.workspace.try_exists(), Ok(false))
+        && now.saturating_sub(claim.last_activity) > ttl.as_secs()
+}
+
+fn claim_record_paths(dir: &Path) -> DiagnosticResult<Vec<PathBuf>> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => {
+            return Err(Diagnostic::io_error(
+                "read claims directory",
+                err,
+                dir.display().to_string(),
+            ));
+        }
+    };
+    let mut paths = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|err| {
+            Diagnostic::io_error("read claims directory", err, dir.display().to_string())
+        })?;
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext == "toml") {
+            paths.push(path);
+        }
+    }
+    Ok(paths)
+}
+
+fn release_claim_with_audit(
+    root: &Path,
+    path: &Path,
+    claim: &Claim,
+    now: u64,
+) -> DiagnosticResult<()> {
+    let bytes = std::fs::read(path)
+        .map_err(|err| Diagnostic::io_error("read claim", err, path.display().to_string()))?;
+    std::fs::remove_file(path)
+        .map_err(|err| Diagnostic::io_error("prune claim", err, path.display().to_string()))?;
+    let event = AuditEvent {
+        event: "prune".to_string(),
+        id: claim.id.clone(),
+        from_workspace: claim.workspace.clone(),
+        to_workspace: None,
+        timestamp: now,
+    };
+    if let Err(reason) = write_audit_event(root, &event) {
+        return Err(match restore_claim_file(path, &bytes) {
+            Ok(()) => Diagnostic::new(DiagnosticCode::E0901IoError, reason, claim.id.clone()),
+            Err(err) => Diagnostic::new(
+                DiagnosticCode::E0901IoError,
+                format!("{reason}; restoring the claim failed: {err}"),
+                claim.id.clone(),
+            ),
+        });
+    }
+    Ok(())
+}
+
+fn restore_claim_file(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "claim path has no parent directory",
+            )
+        })?;
+    let mut temporary = tempfile::Builder::new()
+        .prefix(".govctl-claim-")
+        .suffix(".tmp")
+        .tempfile_in(parent)?;
+    io::Write::write_all(&mut temporary, bytes)?;
+    temporary.persist(path).map_err(|err| err.error)?;
+    Ok(())
 }
 
 /// A presence record follows the claim liveness rules —
@@ -1517,6 +1676,29 @@ mod tests {
     }
 
     #[test]
+    fn prune_requires_expiry_and_a_missing_workspace() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let ttl = Duration::from_secs(7 * 24 * 60 * 60);
+        let now = 1_000_000_000u64;
+        let missing_recent = Claim {
+            id: "RFC-0001".to_string(),
+            workspace: temp.path().join("gone"),
+            last_activity: now,
+        };
+        assert!(!claim_is_expired_and_missing(&missing_recent, ttl, now));
+        let missing_old = Claim {
+            last_activity: now - ttl.as_secs() - 1,
+            ..missing_recent
+        };
+        assert!(claim_is_expired_and_missing(&missing_old, ttl, now));
+        let present_old = Claim {
+            workspace: temp.path().to_path_buf(),
+            ..missing_old
+        };
+        assert!(!claim_is_expired_and_missing(&present_old, ttl, now));
+    }
+
+    #[test]
     fn claim_liveness_requires_existing_workspace_within_ttl() {
         let temp = tempfile::TempDir::new().unwrap();
         let ttl = Duration::from_secs(7 * 24 * 60 * 60);
@@ -1652,7 +1834,7 @@ mod tests {
                 event: "takeover".to_string(),
                 id: id.to_string(),
                 from_workspace: PathBuf::from("/workspaces/a"),
-                to_workspace: PathBuf::from("/workspaces/b"),
+                to_workspace: Some(PathBuf::from("/workspaces/b")),
                 timestamp: 100,
             };
             write_audit_event(root, &event).unwrap();
