@@ -29,6 +29,35 @@ fn test_work_new_same_title_writes_distinct_id_files() -> common::TestResult {
 }
 
 #[test]
+fn test_work_new_rejects_an_occupied_id_filename() -> common::TestResult {
+    let (temp_dir, date) = init_project_with_date()?;
+    let path = temp_dir.path().join(format!("gov/work/WI-{date}-001.toml"));
+    let occupied = "\
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = \"WI-2099-01-01-001\"
+title = \"Occupied path\"
+status = \"queue\"
+created = \"2099-01-01\"
+
+[content]
+description = \"Leave this file untouched\"
+";
+    std::fs::write(&path, occupied)?;
+
+    let output = run_commands(temp_dir.path(), &[&["work", "new", "Needs a free path"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    assert!(
+        output.contains("error[E0401]") && output.contains("Work item file already exists"),
+        "{output}"
+    );
+    assert!(!output.contains("Created work item"), "{output}");
+    assert_eq!(std::fs::read_to_string(&path)?, occupied);
+    Ok(())
+}
+
+#[test]
 fn test_work_new_author_hash_id_strategy_uses_shared_author_sequence() -> common::TestResult {
     let (temp_dir, date) = init_project_with_date()?;
 
