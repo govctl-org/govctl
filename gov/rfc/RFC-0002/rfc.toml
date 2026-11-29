@@ -3,12 +3,12 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "3.12.0"
+version = "3.13.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-01-19"
-updated = "2026-11-28"
+updated = "2026-11-29"
 tags = [
     "cli",
     "editing",
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "e12e5e53a13fa8e1853a8a49fdee9d89b5391aa92ee710c2bc64bca0c8b25b7e"
+signature = "8962899d928b1229607f65f64dacc4fdfedc4fc2610caa48852e38884529c479"
 
 [[sections]]
 title = "Summary"
@@ -52,6 +52,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "3.13.0"
+date = "2026-11-29"
+notes = "Add render --check for current projections"
+added = ["render --check compares projections without writing"]
 
 [[changelog]]
 version = "3.12.0"

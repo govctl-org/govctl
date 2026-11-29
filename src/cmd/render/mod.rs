@@ -34,6 +34,7 @@ fn artifact_not_found(
 struct RenderSelection<'a> {
     id: Option<&'a str>,
     dry_run: bool,
+    check: bool,
     summary_label: &'a str,
 }
 
@@ -71,11 +72,27 @@ where
         return Err(not_found(id));
     }
 
+    let mut failures = Vec::new();
     for item in &items_to_render {
-        write(item)?;
+        if let Err(diagnostic) = write(item) {
+            if selection.check {
+                failures.push(diagnostic);
+                continue;
+            }
+            return Err(diagnostic);
+        }
+    }
+    if !failures.is_empty() {
+        return Ok(failures);
     }
 
-    if !selection.dry_run {
+    if selection.check {
+        ui::info(format!(
+            "Checked {} {} projection(s)",
+            items_to_render.len(),
+            selection.summary_label
+        ));
+    } else if !selection.dry_run {
         ui::render_summary(items_to_render.len(), selection.summary_label);
     }
 
@@ -87,6 +104,7 @@ pub fn render(
     config: &Config,
     rfc_id: Option<&str>,
     dry_run: bool,
+    check: bool,
 ) -> DiagnosticResult<Diagnostics> {
     let rfcs = load_rfcs(config).map_err(Diagnostic::from)?;
 
@@ -95,6 +113,7 @@ pub fn render(
         RenderSelection {
             id: rfc_id,
             dry_run,
+            check,
             summary_label: "RFC",
         },
         || ui::not_found("RFC", &config.rfc_dir()),
@@ -108,7 +127,7 @@ pub fn render(
             )
         },
         |rfc| rfc.rfc.rfc_id.as_str(),
-        |rfc| write_rfc(config, rfc, dry_run),
+        |rfc| write_rfc(config, rfc, dry_run, check),
     )
 }
 
@@ -119,6 +138,7 @@ pub fn render_adrs(
     config: &Config,
     adr_id: Option<&str>,
     dry_run: bool,
+    check: bool,
 ) -> DiagnosticResult<Diagnostics> {
     let adrs = load_adrs(config)?;
 
@@ -127,6 +147,7 @@ pub fn render_adrs(
         RenderSelection {
             id: adr_id,
             dry_run,
+            check,
             summary_label: "ADR",
         },
         || ui::info("No ADRs found"),
@@ -140,7 +161,7 @@ pub fn render_adrs(
             )
         },
         |adr| adr.spec.govctl.id.as_str(),
-        |adr| write_adr_md(config, adr, dry_run),
+        |adr| write_adr_md(config, adr, dry_run, check),
     )
 }
 
@@ -151,6 +172,7 @@ pub fn render_work_items(
     config: &Config,
     work_id: Option<&str>,
     dry_run: bool,
+    check: bool,
 ) -> DiagnosticResult<Diagnostics> {
     let items = load_work_items(config)?;
 
@@ -159,6 +181,7 @@ pub fn render_work_items(
         RenderSelection {
             id: work_id,
             dry_run,
+            check,
             summary_label: "work item",
         },
         || ui::info("No work items found"),
@@ -172,6 +195,6 @@ pub fn render_work_items(
             )
         },
         |item| item.spec.govctl.id.as_str(),
-        |item| write_work_item_md(config, item, dry_run),
+        |item| write_work_item_md(config, item, dry_run, check),
     )
 }

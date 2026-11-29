@@ -25,6 +25,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - claim prune releases only expired claims whose workspace path does not exist, records an audit event for each release, and with dry-run reports those claims without changing the registry (WI-2026-11-28-001)
 - loop prune sets a non-terminal loop to completed when every work item in loop.work is done or cancelled, leaves every other loop unchanged, and keeps the loop directory and round records (WI-2026-11-28-001)
 - status warns about those expired claims, those loops, and an existing gov/.govctl.lock without deleting the lock, and session start does not suggest resuming those loops (WI-2026-11-28-001)
+- render --check returns success when every selected projection matches the file on disk and leaves those files unchanged (WI-2026-11-29-001)
+- render --check returns an error for each missing or different selected projection, including a later one after an earlier mismatch, and still writes nothing (WI-2026-11-29-001)
+- render --check cannot be combined with --dry-run and does not acquire the gov-root write lock (WI-2026-11-29-001)
 
 ### Changed
 

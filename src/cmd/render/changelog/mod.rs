@@ -17,6 +17,7 @@ mod sections;
 pub fn render_changelog(
     config: &Config,
     dry_run: bool,
+    check: bool,
     force: bool,
 ) -> DiagnosticResult<Diagnostics> {
     let releases_file = load_releases(config)?;
@@ -53,6 +54,16 @@ pub fn render_changelog(
     };
 
     let unreleased_count = unreleased.len();
+
+    if check {
+        return match crate::render::check_rendered_file(&changelog_path, &output, &changelog_path) {
+            Ok(()) => {
+                ui::info("Checked changelog projection");
+                Ok(vec![])
+            }
+            Err(diagnostic) => Ok(vec![diagnostic]),
+        };
+    }
 
     if dry_run {
         ui::dry_run_file_preview(&changelog_path, &output);

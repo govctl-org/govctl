@@ -40,12 +40,23 @@ impl CommandPlan {
             Commands::Render {
                 target,
                 dry_run,
+                check,
                 force,
-            } => Ok(global(Op::Builtin(BuiltinOp::RenderGlobal {
-                target: *target,
-                dry_run: global_dry_run || *dry_run,
-                force: *force,
-            }))),
+            } => {
+                if *check && (global_dry_run || *dry_run) {
+                    return Err(Diagnostic::new(
+                        DiagnosticCode::E0822UnsupportedOperation,
+                        "render --check cannot be combined with --dry-run",
+                        "render",
+                    ));
+                }
+                Ok(global(Op::Builtin(BuiltinOp::RenderGlobal {
+                    target: *target,
+                    dry_run: global_dry_run || *dry_run,
+                    check: *check,
+                    force: *force,
+                })))
+            }
             Commands::Migrate => Ok(global(Op::Builtin(BuiltinOp::Migrate))),
             Commands::Verify {
                 guard_ids,

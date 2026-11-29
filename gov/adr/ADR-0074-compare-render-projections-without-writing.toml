@@ -1,0 +1,26 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0074"
+title = "Compare render projections without writing"
+status = "accepted"
+date = "2026-11-29"
+refs = ["RFC-0002:C-GLOBAL-COMMANDS"]
+
+[content]
+context = "Committed docs projections and CHANGELOG.md drift from source when a branch edits an artifact and does not re-render. govctl check verifies RFC signatures and skips a missing RFC projection. ADR and work projections and the changelog are outside that check."
+decision = "govctl render --check compares each selected projection with the bytes already on disk and writes nothing. A missing or different file is an error, and every such file in the invocation is reported. The flag cannot be combined with --dry-run and does not take the gov-root write lock. --force changes only which changelog bytes are compared."
+consequences = "CI can fail on a stale projection without dirtying the tree. Projects that do not keep those files still see a missing-file error if they run the check. Signature verification in govctl check stays as it is."
+
+[[content.alternatives]]
+text = "Keep using govctl check signature verification"
+status = "rejected"
+pros = ["RFC projections that already exist are already checked"]
+cons = ["A missing RFC projection is skipped, and ADR, work, and changelog bytes are not compared"]
+rejection_reason = "The guard has to see every selected projection, including one that is not on disk yet"
+
+[[content.alternatives]]
+text = "Compare projection bytes with render --check and write nothing"
+status = "accepted"
+pros = ["One command covers RFC, ADR, work, and changelog projections without taking the write lock"]
+cons = ["A project that does not commit a projection gets a missing-file error when that target is selected"]

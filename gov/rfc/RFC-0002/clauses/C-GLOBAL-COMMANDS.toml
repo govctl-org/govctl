@@ -70,7 +70,7 @@ Behavior:
 
 Generates markdown documentation from source-of-truth governance artifacts.
 
-Syntax: `govctl render [targets...] [--dry-run] [--force]`
+Syntax: `govctl render [targets...] [--dry-run] [--check] [--force]`
 
 Behavior:
 - Renders RFCs from TOML to markdown (published)
@@ -82,6 +82,7 @@ Behavior:
 - Default: renders RFCs only
 - With targets: `rfc`, `adr`, `work`, `changelog`, `all`
 - MUST validate before rendering
+- With `--check`: MUST NOT create or modify projection files or CHANGELOG.md, and MUST NOT acquire the gov-root write lock. It MUST compare each selected projection with the file already on disk. A missing file or different bytes MUST be reported, and the command MUST return non-zero if any selected projection is missing or different. Every such projection in the invocation MUST be reported. `--check` MUST NOT be combined with `--dry-run`. With `--force`, the comparison uses the full changelog regeneration and still MUST NOT write
 
 **5. `govctl describe`**
 

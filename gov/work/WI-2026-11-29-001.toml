@@ -1,0 +1,31 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-11-29-001"
+title = "Add render --check"
+status = "done"
+created = "2026-11-29"
+refs = ["RFC-0002:C-GLOBAL-COMMANDS", "ADR-0074"]
+started = "2026-11-29"
+completed = "2026-11-29"
+
+[content]
+description = "render --check reports every selected projection that is missing or different and does not write those files or take the gov-root write lock."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "render --check returns success when every selected projection matches the file on disk and leaves those files unchanged"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "render --check returns an error for each missing or different selected projection, including a later one after an earlier mismatch, and still writes nothing"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "render --check cannot be combined with --dry-run and does not acquire the gov-root write lock"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

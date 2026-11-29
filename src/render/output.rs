@@ -1,7 +1,7 @@
 use crate::config::Config;
-use crate::diagnostic::{Diagnostic, DiagnosticResult};
+use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use crate::ui;
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::Path;
 
 use super::expand_inline_refs;
@@ -15,10 +15,15 @@ pub(super) fn write_rendered_md(
     output_path: &std::path::Path,
     content: &str,
     dry_run: bool,
+    check: bool,
     preview_lines: usize,
 ) -> DiagnosticResult<()> {
     let content = format!("{}\n", content.trim_end());
     let display_path = config.display_path(output_path);
+
+    if check {
+        return check_rendered_file(output_path, &content, &display_path);
+    }
 
     if dry_run {
         ui::dry_run_preview(&display_path);
@@ -61,8 +66,42 @@ pub(super) fn write_expanded_rendered_md(
     output_path: &Path,
     raw_markdown: &str,
     dry_run: bool,
+    check: bool,
     preview_lines: usize,
 ) -> DiagnosticResult<()> {
     let expanded = expand_inline_refs(raw_markdown, &config.source_scan.pattern);
-    write_rendered_md(config, output_path, &expanded, dry_run, preview_lines)
+    write_rendered_md(
+        config,
+        output_path,
+        &expanded,
+        dry_run,
+        check,
+        preview_lines,
+    )
+}
+
+pub(crate) fn check_rendered_file(
+    output_path: &Path,
+    content: &str,
+    display_path: &Path,
+) -> DiagnosticResult<()> {
+    let location = display_path.display().to_string();
+    match std::fs::read_to_string(output_path) {
+        Ok(existing) if existing == content => Ok(()),
+        Ok(_) => Err(Diagnostic::new(
+            DiagnosticCode::E0603RenderedProjectionStale,
+            format!("Rendered projection is stale: {location}"),
+            location,
+        )),
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Err(Diagnostic::new(
+            DiagnosticCode::E0603RenderedProjectionStale,
+            format!("Rendered projection is missing: {location}"),
+            location,
+        )),
+        Err(err) => Err(Diagnostic::io_error(
+            "read rendered projection",
+            err,
+            location,
+        )),
+    }
 }
