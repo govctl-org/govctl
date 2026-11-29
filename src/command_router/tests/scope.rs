@@ -35,10 +35,31 @@ fn test_mutating_commands_are_branch_content_scoped() -> Result<(), Box<dyn std:
         global(Op::Builtin(BuiltinOp::RenderGlobal {
             target: crate::RenderTarget::All,
             dry_run: false,
+            check: false,
             force: false,
         }))
         .command_scope(),
         CommandScope::BranchContent
+    );
+    assert_eq!(
+        global(Op::Builtin(BuiltinOp::RenderGlobal {
+            target: crate::RenderTarget::Rfc,
+            dry_run: false,
+            check: true,
+            force: false,
+        }))
+        .command_scope(),
+        CommandScope::Workspace
+    );
+    assert_eq!(
+        global(Op::Builtin(BuiltinOp::RenderGlobal {
+            target: crate::RenderTarget::Rfc,
+            dry_run: false,
+            check: true,
+            force: false,
+        }))
+        .lock_disposition(),
+        LockDisposition::None
     );
     assert_eq!(
         plan_edit(

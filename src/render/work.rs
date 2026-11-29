@@ -135,10 +135,11 @@ pub fn write_work_item_md(
     config: &Config,
     item: &WorkItemEntry,
     dry_run: bool,
+    check: bool,
 ) -> DiagnosticResult<()> {
     let meta = item.meta();
     let output_path = config.work_output().join(format!("{}.md", meta.id));
 
     let raw = render_work_item_with_projection(item, RenderProjection::Archive)?;
-    write_expanded_rendered_md(config, &output_path, &raw, dry_run, 15)
+    write_expanded_rendered_md(config, &output_path, &raw, dry_run, check, 15)
 }

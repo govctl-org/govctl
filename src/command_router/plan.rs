@@ -49,6 +49,7 @@ pub enum BuiltinOp {
     RenderGlobal {
         target: RenderTarget,
         dry_run: bool,
+        check: bool,
         force: bool,
     },
     Migrate,
@@ -210,6 +211,9 @@ impl BuiltinOp {
             // rendered docs; [[RFC-0004:C-DEFINITIONS]] keeps that outside the
             // gov-root write-lock class.
             Self::Search { .. } => true,
+            // [[RFC-0002:C-GLOBAL-COMMANDS]]: `render --check` compares
+            // projections and must not take the gov-root write lock.
+            Self::RenderGlobal { check: true, .. } => true,
             #[cfg(feature = "tui")]
             Self::Tui => true,
             _ => false,

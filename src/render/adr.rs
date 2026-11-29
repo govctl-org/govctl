@@ -121,10 +121,15 @@ pub fn render_adr_with_projection(
 }
 
 /// Write rendered ADR to file
-pub fn write_adr_md(config: &Config, adr: &AdrEntry, dry_run: bool) -> DiagnosticResult<()> {
+pub fn write_adr_md(
+    config: &Config,
+    adr: &AdrEntry,
+    dry_run: bool,
+    check: bool,
+) -> DiagnosticResult<()> {
     let meta = adr.meta();
     let output_path = config.adr_output().join(format!("{}.md", meta.id));
 
     let raw = render_adr(adr)?;
-    write_expanded_rendered_md(config, &output_path, &raw, dry_run, 15)
+    write_expanded_rendered_md(config, &output_path, &raw, dry_run, check, 15)
 }

@@ -50,12 +50,14 @@ pub(super) const RENDER: &str = r#"EXAMPLES:
     govctl render
     govctl render adr
     govctl render work --dry-run
+    govctl render --check
     govctl render changelog --force
 
 NOTES:
     - This is a bulk render entrypoint.
     - For a single artifact, use resource render:
       `govctl rfc render <ID>`, `govctl adr render <ID>`, `govctl work render <ID>`.
+    - `--check` writes nothing. It fails when a selected projection is missing or different.
 "#;
 
 pub(super) const MIGRATE: &str = r#"EXAMPLES:

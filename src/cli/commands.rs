@@ -141,6 +141,9 @@ pub(crate) enum Commands {
         /// Dry run: show what would be written
         #[arg(long)]
         dry_run: bool,
+        /// Compare projections with the files on disk and write nothing
+        #[arg(long, conflicts_with = "dry_run")]
+        check: bool,
         /// Force full regeneration (for changelog: overwrites released sections)
         #[arg(long, short)]
         force: bool,

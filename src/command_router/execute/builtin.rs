@@ -21,8 +21,9 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
         BuiltinOp::RenderGlobal {
             target,
             dry_run,
+            check,
             force,
-        } => execute_global_render(config, *target, *dry_run, *force),
+        } => execute_global_render(config, *target, *dry_run, *check, *force),
         BuiltinOp::Migrate => cmd::migrate::migrate(config, op),
         BuiltinOp::Verify {
             guard_ids,

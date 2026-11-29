@@ -223,9 +223,14 @@ pub fn render_clause_with_projection(
 }
 
 /// Write rendered RFC to file
-pub fn write_rfc(config: &Config, rfc: &RfcIndex, dry_run: bool) -> DiagnosticResult<()> {
+pub fn write_rfc(
+    config: &Config,
+    rfc: &RfcIndex,
+    dry_run: bool,
+    check: bool,
+) -> DiagnosticResult<()> {
     let output_path = config.rfc_output().join(format!("{}.md", rfc.rfc.rfc_id));
 
     let raw = render_rfc(rfc)?;
-    write_expanded_rendered_md(config, &output_path, &raw, dry_run, 20)
+    write_expanded_rendered_md(config, &output_path, &raw, dry_run, check, 20)
 }

@@ -20,6 +20,7 @@ pub use adr::render_adr;
 pub use adr::{render_adr_with_projection, write_adr_md};
 pub use links::expand_inline_refs;
 use links::render_refs;
+pub(crate) use output::check_rendered_file;
 use output::write_expanded_rendered_md;
 #[cfg(test)]
 pub use rfc::render_clause;
