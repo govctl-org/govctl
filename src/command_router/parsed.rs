@@ -1,7 +1,8 @@
 use super::{BuiltinOp, CommandPlan, Op, global};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use crate::{
-    AgentCommand, ClaimCommand, Commands, LoopCommand, ReleaseArgs, ReleaseCommand, TagCommand,
+    AgentCommand, ClaimCommand, Commands, LoopCommand, MergeDriverCommand, ReleaseArgs,
+    ReleaseCommand, TagCommand,
 };
 
 impl CommandPlan {
@@ -57,6 +58,20 @@ impl CommandPlan {
                     force: *force,
                 })))
             }
+            Commands::MergeDriver { command } => Ok(global(Op::Builtin(match command {
+                MergeDriverCommand::Install => BuiltinOp::MergeDriverInstall,
+                MergeDriverCommand::Merge {
+                    ancestor,
+                    current,
+                    other,
+                    path,
+                } => BuiltinOp::MergeDriverMerge {
+                    ancestor: ancestor.clone(),
+                    current: current.clone(),
+                    other: other.clone(),
+                    path: path.clone(),
+                },
+            }))),
             Commands::Migrate => Ok(global(Op::Builtin(BuiltinOp::Migrate))),
             Commands::Verify {
                 guard_ids,

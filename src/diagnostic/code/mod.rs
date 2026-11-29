@@ -82,6 +82,7 @@ pub enum DiagnosticCode {
     E0601SignatureMismatch,
     E0602SignatureMissing,
     E0603RenderedProjectionStale,
+    E0604FieldMergeConflict,
 
     // Release errors (E07xx)
     E0701ReleaseInvalidSemver,

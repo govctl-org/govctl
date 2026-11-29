@@ -28,6 +28,10 @@ Release entries are curated summaries for readers. Work item traceability remain
 - render --check returns success when every selected projection matches the file on disk and leaves those files unchanged (WI-2026-11-29-001)
 - render --check returns an error for each missing or different selected projection, including a later one after an earlier mismatch, and still writes nothing (WI-2026-11-29-001)
 - render --check cannot be combined with --dry-run and does not acquire the gov-root write lock (WI-2026-11-29-001)
+- adr new writes gov/adr/{id}.toml and does not overwrite an existing file at that path (WI-2026-11-29-002)
+- merge-driver unions notes and refs in order, and a criterion whose sides are done and pending becomes done (WI-2026-11-29-002)
+- a scalar changed on both sides is reported with both values and the command exits non-zero (WI-2026-11-29-002)
+- a docs markdown path is replaced with the rendered projection and is not line-merged (WI-2026-11-29-002)
 
 ### Changed
 

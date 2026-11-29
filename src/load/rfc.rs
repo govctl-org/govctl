@@ -29,6 +29,9 @@ pub fn load_rfcs(config: &Config) -> Result<Vec<RfcIndex>, LoadError> {
         })?;
 
         let path = entry.path();
+        if is_private_dir(&path) {
+            continue;
+        }
         if path.is_dir() {
             reject_legacy_json_in_rfc_dir(config, &path).map_err(LoadError::Diagnostic)?;
         }
@@ -277,6 +280,12 @@ pub(super) fn load_clause_file(config: &Config, path: &Path) -> Result<ClauseEnt
     })
 }
 
+fn is_private_dir(path: &Path) -> bool {
+    path.file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.starts_with('.'))
+}
+
 pub fn find_rfc_toml(config: &Config, rfc_id: &str) -> Option<PathBuf> {
     let path = config.rfc_source_path(rfc_id, "toml");
     path.exists().then_some(path)
@@ -310,7 +319,7 @@ pub fn reject_legacy_json_storage(config: &Config) -> DiagnosticResult<()> {
                 config.display_path(&rfc_root).display().to_string(),
             )
         })?;
-        if entry.path().is_dir() {
+        if entry.path().is_dir() && !is_private_dir(&entry.path()) {
             dirs.push(entry.path());
         }
     }

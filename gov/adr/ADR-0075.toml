@@ -1,0 +1,29 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0075"
+title = "Name ADR files by ID and merge their fields"
+status = "accepted"
+date = "2026-11-29"
+refs = [
+    "RFC-0002:C-ADR-FILE",
+    "RFC-0002:C-MERGE-DRIVER",
+]
+
+[content]
+context = "Parallel edits of one ADR or work item conflict in the TOML, and a title in the ADR file name turns a title edit into a rename. Rendered docs conflict a second time when both sides change the projection."
+decision = "adr new writes gov/adr/{id}.toml and refuses to overwrite that path. Existing ADR files still load by their id field. merge-driver merge unions notes and refs, lets done win over pending for a criterion with the same text, and marks every other disagreeing field. For a docs markdown path it writes the projection rendered from the merged source, including every source change the merge keeps, instead of line-merging."
+consequences = "Installing the driver is explicit. A project that does not install it keeps ordinary line merges. Regenerating a docs file fails when the merged source cannot be loaded or still contains a field conflict, without writing conflict markers into the projection."
+
+[[content.alternatives]]
+text = "Keep title slugs in ADR file names and line-merge the TOML"
+status = "rejected"
+pros = ["No new command and existing files stay where they are"]
+cons = ["A title edit still renames the file, and notes or criteria conflict line by line"]
+rejection_reason = "The file name and the merge both have to survive two branches editing one artifact"
+
+[[content.alternatives]]
+text = "Name a new ADR file by its ID and merge gov TOML by field"
+status = "accepted"
+pros = ["The file name stays put when the title changes, and notes, refs, and done criteria merge without a line conflict"]
+cons = ["A merge rewrites the merged TOML, and a docs projection stays unresolved when the merged source conflicts or cannot be loaded"]

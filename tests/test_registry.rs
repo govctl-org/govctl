@@ -137,12 +137,8 @@ fn workspaces_of_one_clone_allocate_distinct_ids() -> TestResult {
     run_govctl(&secondary, &["rfc", "new", "Secondary RFC"])?;
     run_govctl(&secondary, &["work", "new", "Secondary work"])?;
 
-    assert!(main.path().join("gov/adr/ADR-0001-main-adr.toml").exists());
-    assert!(
-        secondary
-            .join("gov/adr/ADR-0002-secondary-adr.toml")
-            .exists()
-    );
+    assert!(main.path().join("gov/adr/ADR-0001.toml").exists());
+    assert!(secondary.join("gov/adr/ADR-0002.toml").exists());
     assert!(main.path().join("gov/rfc/RFC-0001").is_dir());
     assert!(secondary.join("gov/rfc/RFC-0002").is_dir());
 
@@ -187,7 +183,7 @@ fn allocation_witnesses_merged_and_deleted_history() -> TestResult {
     run_govctl(main.path(), &["adr", "new", "Deleted ADR"])?;
     run_tool(main.path(), "git", &["add", "."])?;
     run_tool(main.path(), "git", &["commit", "-m", "add adr"])?;
-    std::fs::remove_file(main.path().join("gov/adr/ADR-0001-deleted-adr.toml"))?;
+    std::fs::remove_file(main.path().join("gov/adr/ADR-0001.toml"))?;
     run_tool(main.path(), "git", &["add", "."])?;
     run_tool(main.path(), "git", &["commit", "-m", "delete adr"])?;
 
@@ -199,11 +195,7 @@ fn allocation_witnesses_merged_and_deleted_history() -> TestResult {
         "no degradation expected: {}",
         stderr(&output)
     );
-    assert!(
-        secondary
-            .join("gov/adr/ADR-0002-secondary-adr.toml")
-            .exists()
-    );
+    assert!(secondary.join("gov/adr/ADR-0002.toml").exists());
     Ok(())
 }
 
@@ -216,7 +208,7 @@ fn no_vcs_allocation_is_silent_and_creates_no_registry() -> TestResult {
         "no registry warning expected without version control: {}",
         stderr(&output)
     );
-    assert!(temp.path().join("gov/adr/ADR-0001-plain-adr.toml").exists());
+    assert!(temp.path().join("gov/adr/ADR-0001.toml").exists());
     // Without version control there is no shared storage to host a registry.
     assert!(!temp.path().join(".git").exists());
     Ok(())
@@ -287,11 +279,7 @@ fn unwritable_shared_storage_degrades_with_warning() -> TestResult {
         "expected registry degradation warning: {stderr}"
     );
     // The command still succeeds with single-checkout allocation.
-    assert!(
-        main.path()
-            .join("gov/adr/ADR-0001-degraded-adr.toml")
-            .exists()
-    );
+    assert!(main.path().join("gov/adr/ADR-0001.toml").exists());
     Ok(())
 }
 
@@ -316,11 +304,7 @@ fn corrupt_reservation_degrades_with_warning() -> TestResult {
         "expected registry corruption warning: {stderr}"
     );
     // Allocation still advances past the local tree's ADR-0001.
-    assert!(
-        main.path()
-            .join("gov/adr/ADR-0002-second-adr.toml")
-            .exists()
-    );
+    assert!(main.path().join("gov/adr/ADR-0002.toml").exists());
     Ok(())
 }
 
@@ -373,7 +357,7 @@ fn corrupt_reservation_is_quarantined_once_and_skipped() -> TestResult {
         !stderr.contains("W0115"),
         "the quarantined record must not degrade later allocations: {stderr}"
     );
-    assert!(main.path().join("gov/adr/ADR-0003-third-adr.toml").exists());
+    assert!(main.path().join("gov/adr/ADR-0003.toml").exists());
     Ok(())
 }
 
@@ -434,7 +418,7 @@ fn reservation_survives_uncommitted_artifact_deletion() -> TestResult {
     // Deleting the artifact without committing leaves no history witness;
     // [[RFC-0010:C-ID-RESERVATION]] forbids discarding the reservation, so
     // the ID must not be reallocated.
-    std::fs::remove_file(main.path().join("gov/adr/ADR-0001-doomed-adr.toml"))?;
+    std::fs::remove_file(main.path().join("gov/adr/ADR-0001.toml"))?;
     let output = run_govctl(main.path(), &["adr", "new", "Next ADR"])?;
     assert!(
         !stderr(&output).contains("warning"),
@@ -442,7 +426,7 @@ fn reservation_survives_uncommitted_artifact_deletion() -> TestResult {
         stderr(&output)
     );
     assert!(
-        main.path().join("gov/adr/ADR-0002-next-adr.toml").exists(),
+        main.path().join("gov/adr/ADR-0002.toml").exists(),
         "the unwitnessed ID must not be reallocated"
     );
     let registry = registry_dirs(main.path())?
@@ -468,9 +452,9 @@ fn witnessed_reservation_is_pruned_after_committed_deletion() -> TestResult {
 
     // Once the artifact is recorded in shared history, deleting it lets the
     // reservation be pruned; the history witness still blocks reuse.
-    std::fs::remove_file(main.path().join("gov/adr/ADR-0001-recorded-adr.toml"))?;
+    std::fs::remove_file(main.path().join("gov/adr/ADR-0001.toml"))?;
     run_govctl(main.path(), &["adr", "new", "Next ADR"])?;
-    assert!(main.path().join("gov/adr/ADR-0002-next-adr.toml").exists());
+    assert!(main.path().join("gov/adr/ADR-0002.toml").exists());
     let registry = registry_dirs(main.path())?
         .into_iter()
         .next()
@@ -520,13 +504,11 @@ fn jj_secondary_workspace_reserves_distinct_ids() -> TestResult {
     run_govctl(main.path(), &["adr", "new", "Main ADR"])?;
 
     assert!(
-        secondary
-            .join("gov/adr/ADR-0001-secondary-adr.toml")
-            .exists(),
+        secondary.join("gov/adr/ADR-0001.toml").exists(),
         "secondary allocation failed"
     );
     assert!(
-        main.path().join("gov/adr/ADR-0002-main-adr.toml").exists(),
+        main.path().join("gov/adr/ADR-0002.toml").exists(),
         "main must observe the secondary's reservation through shared storage"
     );
     // The reservation lives in the clone's shared jj repo store.

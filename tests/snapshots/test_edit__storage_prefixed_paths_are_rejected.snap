@@ -3,7 +3,7 @@ source: tests/edit_tests/path_cases/compatibility.rs
 expression: value
 ---
 $ govctl adr new Compat Test
-Created ADR: gov/adr/ADR-XXXX-compat-test.toml
+Created ADR: gov/adr/ADR-XXXX.toml
 exit: 0
 
 $ govctl adr edit ADR-0001 alternatives --add Option A

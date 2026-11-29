@@ -3,7 +3,7 @@ source: tests/edit_tests/path_cases/nested_adr.rs
 expression: value
 ---
 $ govctl adr new Selector Test
-Created ADR: gov/adr/ADR-XXXX-selector-test.toml
+Created ADR: gov/adr/ADR-XXXX.toml
 exit: 0
 
 $ govctl adr edit ADR-0001 alternatives --add Opt1

@@ -24,6 +24,13 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
             check,
             force,
         } => execute_global_render(config, *target, *dry_run, *check, *force),
+        BuiltinOp::MergeDriverInstall => cmd::merge_driver::install(config, op),
+        BuiltinOp::MergeDriverMerge {
+            ancestor,
+            current,
+            other,
+            path,
+        } => cmd::merge_driver::merge(config, ancestor, current, other, path, op),
         BuiltinOp::Migrate => cmd::migrate::migrate(config, op),
         BuiltinOp::Verify {
             guard_ids,

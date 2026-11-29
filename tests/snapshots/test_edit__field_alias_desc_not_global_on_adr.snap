@@ -3,7 +3,7 @@ source: tests/edit_tests/path_cases/aliases.rs
 expression: value
 ---
 $ govctl adr new Alias Scope
-Created ADR: gov/adr/ADR-XXXX-alias-scope.toml
+Created ADR: gov/adr/ADR-XXXX.toml
 exit: 0
 
 $ govctl adr edit ADR-0001 desc --set nope

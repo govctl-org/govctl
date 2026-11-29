@@ -1,0 +1,36 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-11-29-002"
+title = "Merge driver and ADR ID filenames"
+status = "done"
+created = "2026-11-29"
+refs = ["RFC-0002:C-ADR-FILE", "RFC-0002:C-MERGE-DRIVER", "ADR-0075"]
+started = "2026-11-29"
+completed = "2026-11-29"
+
+[content]
+description = "New ADR files use the ADR ID as the file name. merge-driver merges gov TOML by field and regenerates a docs projection from its source."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "adr new writes gov/adr/{id}.toml and does not overwrite an existing file at that path"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "merge-driver unions notes and refs in order, and a criterion whose sides are done and pending becomes done"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "a scalar changed on both sides is reported with both values and the command exits non-zero"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "a docs markdown path is replaced with the rendered projection and is not line-merged"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

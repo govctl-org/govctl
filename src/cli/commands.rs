@@ -172,6 +172,13 @@ pub(crate) enum Commands {
         record: Option<PathBuf>,
     },
 
+    /// Merge governed TOML by field, or install that merge driver
+    #[command(after_help = help::MERGE_DRIVER)]
+    MergeDriver {
+        #[command(subcommand)]
+        command: MergeDriverCommand,
+    },
+
     /// Search governed artifacts.
     ///
     /// Traceability: global search is an explicit namespace exception in
@@ -314,5 +321,22 @@ pub(crate) enum Commands {
     Tag {
         #[command(subcommand)]
         command: TagCommand,
+    },
+}
+
+#[derive(Subcommand, Clone, Debug)]
+pub(crate) enum MergeDriverCommand {
+    /// Register the driver for gov TOML and rendered docs
+    Install,
+    /// Merge ancestor, current, and other into the current file
+    Merge {
+        /// Ancestor file (%O)
+        ancestor: PathBuf,
+        /// Current file (%A), also the output
+        current: PathBuf,
+        /// Other file (%B)
+        other: PathBuf,
+        /// Repository path (%P)
+        path: String,
     },
 }

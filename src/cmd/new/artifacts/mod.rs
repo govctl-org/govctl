@@ -42,6 +42,35 @@ pub(super) fn write_new_artifact_toml<T: Serialize>(
     write_file(path, &content, op, Some(&display_path))
 }
 
+pub(super) fn write_new_artifact_toml_exclusive<T: Serialize>(
+    config: &Config,
+    path: &Path,
+    value: &T,
+    schema: ArtifactSchema,
+    schema_error: DiagnosticCode,
+    label: &str,
+    op: WriteOp,
+) -> DiagnosticResult<()> {
+    let display_path = config.display_path(path);
+    let body = toml::to_string_pretty(value).map_err(|err| {
+        Diagnostic::new(
+            schema_error,
+            format!("Failed to serialize {label} TOML: {err}"),
+            display_path.display().to_string(),
+        )
+    })?;
+    let raw = toml::from_str(&body).map_err(|err| {
+        Diagnostic::new(
+            schema_error,
+            format!("Failed to normalize {label} TOML: {err}"),
+            display_path.display().to_string(),
+        )
+    })?;
+    validate_toml_value(schema, config, path, &raw)?;
+    let content = with_schema_header(schema, &body);
+    crate::write::write_file_create_new(path, &content, op, Some(&display_path))
+}
+
 /// Create a new artifact.
 pub fn create(config: &Config, target: &NewTarget, op: WriteOp) -> DiagnosticResult<Diagnostics> {
     match target {

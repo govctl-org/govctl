@@ -1,0 +1,22 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-MERGE-DRIVER"
+title = "Field merge driver"
+kind = "normative"
+status = "active"
+since = "3.14.0"
+
+[content]
+text = """
+`govctl merge-driver install` MUST register a merge driver for `gov/**/*.toml` and for rendered markdown under `docs/`. Running it again MUST leave an already registered driver in place.
+
+`govctl merge-driver merge <ancestor> <current> <other> <path>` MUST write its result into `<current>`.
+
+For a TOML file under `gov/`:
+- A string list named `notes` or `refs` MUST merge as an ordered union of the current and other sides. Values that appear in the ancestor and still appear on at least one side keep the ancestor order. Values added on the current side follow, in current order, then values added on the other side, in other order. A value already present MUST NOT be repeated. A value removed on both sides MUST be absent.
+- An `acceptance_criteria` item MUST match an item with the same `text`. Items keep ancestor order, then items added on the current side, then items added on the other side. When both sides set different statuses and one status is `done` and the other is `pending`, the merged status MUST be `done`. Any other status disagreement MUST be a conflict. A criterion removed on both sides MUST be absent. A criterion removed on only one side and changed on the other MUST be a conflict.
+- Any other field that both sides changed to different values relative to the ancestor MUST be a conflict. A field changed on only one side MUST take that side. A field changed on both sides to the same value MUST take that value.
+- When every field merges, the command MUST exit 0. When any field conflicts, the command MUST exit non-zero and the current file MUST contain both values for each conflicted field, separated by conflict markers. Fields that merged MUST still be present.
+
+For rendered markdown under `docs/`, the command MUST NOT line-merge the file. It MUST replace `<current>` with the projection rendered from the source artifact after that source has been merged. The projection MUST include every source change the merge keeps. It MUST NOT render only the current side's working tree. When the merged source cannot be loaded, or the merged source itself contains a field conflict, the command MUST exit non-zero and MUST NOT write conflict markers into the projection."""

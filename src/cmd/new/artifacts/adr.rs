@@ -1,12 +1,10 @@
-use super::write_new_artifact_toml;
+use super::write_new_artifact_toml_exclusive;
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
 use crate::model::{AdrContent, AdrMeta, AdrSpec, AdrStatus};
 use crate::schema::ArtifactSchema;
 use crate::ui;
 use crate::write::{WriteOp, create_dir_all, today};
-use slug::slugify;
-
 pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticResult<Diagnostics> {
     let adr_dir = config.adr_dir();
     let display_adr_dir = config.display_path(&adr_dir);
@@ -23,11 +21,10 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
         for entry in entries.flatten() {
             let name = entry.file_name();
             let name_str = name.to_string_lossy();
-            if name_str.starts_with("ADR-")
-                && let Some(num_str) = name_str
-                    .strip_prefix("ADR-")
-                    .and_then(|s| s.split('-').next())
-                && let Ok(num) = num_str.parse::<u32>()
+            if let Some(num) = adr_number_in_file_name(&name_str)
+                .into_iter()
+                .chain(adr_id_in_file(&entry.path()))
+                .max()
             {
                 max_num = max_num.max(num);
             }
@@ -44,9 +41,15 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
     }
     let next_num = max_num + 1;
     let adr_id = format!("ADR-{next_num:04}");
-    let slug = slugify(title);
-    let filename = format!("{adr_id}-{slug}.toml");
-    let adr_path = adr_dir.join(&filename);
+    // [[RFC-0002:C-ADR-FILE]]: the file name is the ID. The title is not part of it.
+    let adr_path = adr_dir.join(format!("{adr_id}.toml"));
+    if adr_path.exists() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0301AdrSchemaInvalid,
+            format!("ADR file already exists: {}", adr_path.display()),
+            adr_id,
+        ));
+    }
 
     let spec = AdrSpec {
         govctl: AdrMeta::new(adr_id.clone(), title, AdrStatus::Proposed, today()),
@@ -58,7 +61,7 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
         },
     };
 
-    write_new_artifact_toml(
+    write_new_artifact_toml_exclusive(
         config,
         &adr_path,
         &spec,
@@ -74,4 +77,20 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
     }
 
     Ok(reservation.into_warnings())
+}
+
+fn adr_id_in_file(path: &std::path::Path) -> Option<u32> {
+    let text = std::fs::read_to_string(path).ok()?;
+    let value: toml::Value = toml::from_str(&text).ok()?;
+    let id = value.get("govctl")?.get("id")?.as_str()?;
+    adr_number_in_file_name(id)
+}
+
+fn adr_number_in_file_name(name: &str) -> Option<u32> {
+    let rest = name.strip_prefix("ADR-")?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        return None;
+    }
+    digits.parse().ok()
 }

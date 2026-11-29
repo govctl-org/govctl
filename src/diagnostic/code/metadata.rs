@@ -84,6 +84,7 @@ pub(super) fn code(code: &DiagnosticCode) -> &'static str {
         DiagnosticCode::E0601SignatureMismatch => "E0601",
         DiagnosticCode::E0602SignatureMissing => "E0602",
         DiagnosticCode::E0603RenderedProjectionStale => "E0603",
+        DiagnosticCode::E0604FieldMergeConflict => "E0604",
         // E07xx - Release
         DiagnosticCode::E0701ReleaseInvalidSemver => "E0701",
         DiagnosticCode::E0702ReleaseDuplicate => "E0702",
