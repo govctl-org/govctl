@@ -136,6 +136,7 @@ fn plan_loop_command(command: &LoopCommand) -> CommandPlan {
         LoopCommand::Resume { id } => BuiltinOp::LoopResume {
             loop_id: id.clone(),
         },
+        LoopCommand::Prune => BuiltinOp::LoopPrune,
         LoopCommand::Replan { id } => BuiltinOp::LoopReplan {
             loop_id: id.clone(),
         },
@@ -174,6 +175,7 @@ fn plan_claim_command(command: &ClaimCommand) -> CommandPlan {
         ClaimCommand::List => BuiltinOp::ClaimList,
         ClaimCommand::Release { id } => BuiltinOp::ClaimRelease { id: id.clone() },
         ClaimCommand::Steal { id } => BuiltinOp::ClaimSteal { id: id.clone() },
+        ClaimCommand::Prune => BuiltinOp::ClaimPrune,
     };
     global(Op::Builtin(op))
 }

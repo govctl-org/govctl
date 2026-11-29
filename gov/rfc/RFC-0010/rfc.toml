@@ -3,18 +3,18 @@
 [govctl]
 id = "RFC-0010"
 title = "Multi-workspace coordination for parallel agents"
-version = "0.2.1"
+version = "0.3.1"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-09-08"
-updated = "2026-09-26"
+updated = "2026-11-29"
 refs = [
     "RFC-0004",
     "RFC-0002",
 ]
 tags = ["collaboration"]
-signature = "2609702f6fbbaa4454d1ac61ff23c746fd1959e88f0b952a673deb8fccfcdf23"
+signature = "45de2f93887d9cb25b5c3c9533576a8536fdd060b5fba042fed31b70e0ca295e"
 
 [[sections]]
 title = "Summary"
@@ -30,6 +30,18 @@ clauses = [
     "clauses/C-ARTIFACT-CLAIM.toml",
     "clauses/C-PRESENCE.toml",
 ]
+
+[[changelog]]
+version = "0.3.1"
+date = "2026-11-29"
+notes = "State that claim prune also waits for inactivity"
+fixed = ["Prune releases a claim only after inactivity and a missing workspace"]
+
+[[changelog]]
+version = "0.3.0"
+date = "2026-11-28"
+notes = "Prune expired claims whose workspace is gone"
+added = ["claim prune releases expired claims whose workspace path does not exist"]
 
 [[changelog]]
 version = "0.2.1"

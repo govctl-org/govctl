@@ -12,6 +12,7 @@ Commands:
   start   Start a loop for one or more explicit work items
   show    Show persisted loop state
   resume  Resume or inspect an existing non-terminal loop
+  prune   Complete loops whose work items are all done or cancelled
   replan  Recompute dependency closure for the current explicit work set
   add     Add a value to a loop field and replan when needed
   remove  Remove a value from a loop field and replan when needed

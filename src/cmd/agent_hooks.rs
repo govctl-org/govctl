@@ -67,13 +67,17 @@ fn session_context(config: &Config) -> DiagnosticResult<String> {
     crate::load::reject_unmigrated_conformance(config)?;
     let work_result = crate::parse::load_work_items_with_warnings(config)?;
     let warnings = work_result.warnings;
+    let status_by_id = work_result
+        .items
+        .iter()
+        .map(|work| (work.meta().id.clone(), work.meta().status))
+        .collect::<std::collections::HashMap<_, _>>();
     let mut active_work = work_result
         .items
         .into_iter()
         .filter(|work| work.meta().status == WorkItemStatus::Active)
         .collect::<Vec<_>>();
     active_work.sort_by(|left, right| left.meta().id.cmp(&right.meta().id));
-
     let mut loops = crate::cmd::loop_cmd::load_loop_states(config)?
         .into_iter()
         .filter(|state| {
@@ -82,7 +86,7 @@ fn session_context(config: &Config) -> DiagnosticResult<String> {
                 LoopLifecycleState::Pending
                     | LoopLifecycleState::Active
                     | LoopLifecycleState::Paused
-            )
+            ) && !crate::cmd::loop_cmd::closed_work_set(&state.loop_meta.work, &status_by_id)
         })
         .collect::<Vec<_>>();
     loops.sort_by(|left, right| left.loop_meta.id.cmp(&right.loop_meta.id));

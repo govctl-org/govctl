@@ -321,6 +321,86 @@ pub fn show_status(config: &Config) -> DiagnosticResult<Diagnostics> {
         presence.location(),
     );
 
+    let mut warnings = presence.into_warnings();
+    warnings.extend(stale_state_warnings(config, &index.work_items));
+
     println!();
-    Ok(presence.into_warnings())
+    Ok(warnings)
+}
+
+fn stale_state_warnings(
+    config: &Config,
+    work_items: &[crate::model::WorkItemEntry],
+) -> Vec<crate::diagnostic::Diagnostic> {
+    use crate::diagnostic::{Diagnostic, DiagnosticCode};
+
+    let mut warnings = Vec::new();
+    let mut claims = crate::registry::ClaimSession::begin_readonly(config);
+    match claims.expired_missing_claims() {
+        Ok(found) => {
+            for claim in found {
+                warnings.push(Diagnostic::new(
+                    DiagnosticCode::W0117StaleLocalState,
+                    format!(
+                        "Expired claim on {} is held by missing workspace {}",
+                        claim.id,
+                        claim.workspace.display()
+                    ),
+                    claim.id,
+                ));
+            }
+        }
+        Err(diagnostic) => warnings.push(Diagnostic::new(
+            DiagnosticCode::W0117StaleLocalState,
+            format!("Could not inspect claims: {}", diagnostic.message),
+            diagnostic.file,
+        )),
+    }
+    warnings.extend(claims.into_warnings());
+
+    let status_by_id = work_items
+        .iter()
+        .map(|item| (item.meta().id.clone(), item.meta().status))
+        .collect::<std::collections::HashMap<_, _>>();
+    let (loops, loop_errors) = crate::cmd::loop_cmd::load_loop_states_reporting(config);
+    for diagnostic in loop_errors {
+        warnings.push(Diagnostic::new(
+            DiagnosticCode::W0117StaleLocalState,
+            format!("Could not read loop state: {}", diagnostic.message),
+            diagnostic.file,
+        ));
+    }
+    for state in loops {
+        if !matches!(
+            state.loop_meta.state,
+            crate::loop_state::LoopLifecycleState::Pending
+                | crate::loop_state::LoopLifecycleState::Active
+                | crate::loop_state::LoopLifecycleState::Paused
+        ) {
+            continue;
+        }
+        if crate::cmd::loop_cmd::closed_work_set(&state.loop_meta.work, &status_by_id) {
+            warnings.push(Diagnostic::new(
+                DiagnosticCode::W0117StaleLocalState,
+                format!(
+                    "Loop {} is still open and every work item in it is done or cancelled",
+                    state.loop_meta.id
+                ),
+                state.loop_meta.id,
+            ));
+        }
+    }
+
+    let legacy_lock = config.gov_root.join(".govctl.lock");
+    if legacy_lock.exists() {
+        warnings.push(Diagnostic::new(
+            DiagnosticCode::W0117StaleLocalState,
+            format!(
+                "Legacy lock file {} is unused and was not deleted",
+                legacy_lock.display()
+            ),
+            legacy_lock.display().to_string(),
+        ));
+    }
+    warnings
 }

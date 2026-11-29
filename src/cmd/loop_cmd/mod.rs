@@ -15,6 +15,7 @@ use crate::loop_planner::build_loop_plan_from_config;
 use crate::loop_state::{
     LoopLifecycleState, LoopState, load_loop_state, validate_loop_id, write_loop_state_with_op,
 };
+use crate::model::WorkItemStatus;
 use crate::write::WriteOp;
 use output::{LoopListEntry, print_loop, print_loop_list, print_loop_with_plan};
 use state::{
@@ -95,6 +96,25 @@ pub(crate) fn load_loop_states(config: &Config) -> DiagnosticResult<Vec<LoopStat
         .collect()
 }
 
+/// Load every readable loop. A bad file is reported and does not hide the others.
+pub(crate) fn load_loop_states_reporting(
+    config: &Config,
+) -> (Vec<LoopState>, Vec<crate::diagnostic::Diagnostic>) {
+    let mut failures = Vec::new();
+    let ids = match canonical_loop_ids(config) {
+        Ok(ids) => ids,
+        Err(diagnostic) => return (Vec::new(), vec![diagnostic]),
+    };
+    let mut states = Vec::new();
+    for loop_id in ids {
+        match load_loop_state(config, &loop_id) {
+            Ok(state) => states.push(state),
+            Err(diagnostic) => failures.push(diagnostic),
+        }
+    }
+    (states, failures)
+}
+
 fn loop_list_filter_matches(state: &LoopState, filter: &str) -> bool {
     let normalized = filter.trim().to_ascii_lowercase();
     match normalized.as_str() {
@@ -115,6 +135,62 @@ fn loop_list_filter_matches(state: &LoopState, filter: &str) -> bool {
                     .any(|work_id| work_id.contains(filter))
         }
     }
+}
+
+pub fn prune(config: &Config, op: crate::write::WriteOp) -> DiagnosticResult<Diagnostics> {
+    let work = crate::parse::load_work_items(config)?;
+    let status_by_id = work
+        .iter()
+        .map(|item| (item.meta().id.clone(), item.meta().status))
+        .collect::<std::collections::HashMap<_, _>>();
+    let mut completed = Vec::new();
+    let mut failures = Vec::new();
+    for mut state in load_loop_states(config)? {
+        if !matches!(
+            state.loop_meta.state,
+            LoopLifecycleState::Pending | LoopLifecycleState::Active | LoopLifecycleState::Paused
+        ) {
+            continue;
+        }
+        if !closed_work_set(&state.loop_meta.work, &status_by_id) {
+            continue;
+        }
+        if op.is_preview() {
+            completed.push(state.loop_meta.id.clone());
+            continue;
+        }
+        state.loop_meta.state = LoopLifecycleState::Completed;
+        state.loop_meta.next_action = crate::loop_state::LoopNextAction::Complete;
+        if let Err(diagnostic) = write_loop_state_with_op(config, &state, op) {
+            failures.push(diagnostic);
+            continue;
+        }
+        completed.push(state.loop_meta.id.clone());
+    }
+    if completed.is_empty() && failures.is_empty() {
+        crate::ui::info("No loops to complete");
+    } else if op.is_preview() {
+        for loop_id in &completed {
+            crate::ui::info(format!("Dry run: would complete loop {loop_id}"));
+        }
+    } else {
+        for loop_id in &completed {
+            crate::ui::success(format!("Completed loop {loop_id}"));
+        }
+    }
+    Ok(failures)
+}
+
+pub(crate) fn closed_work_set(
+    work: &[String],
+    status_by_id: &std::collections::HashMap<String, WorkItemStatus>,
+) -> bool {
+    !work.is_empty()
+        && work.iter().all(|id| {
+            status_by_id.get(id).is_some_and(|status| {
+                matches!(status, WorkItemStatus::Done | WorkItemStatus::Cancelled)
+            })
+        })
 }
 
 pub fn resume(config: &Config, loop_id: &str) -> DiagnosticResult<Diagnostics> {

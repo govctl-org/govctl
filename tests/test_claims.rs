@@ -520,6 +520,59 @@ fn failed_supersede_releases_claim_acquired_by_the_invocation() -> TestResult {
 }
 
 #[test]
+fn prune_restores_the_claim_when_the_audit_event_cannot_be_written() -> TestResult {
+    if !tool_available("git") {
+        return Ok(());
+    }
+    let main = init_git_project_with_rfc()?;
+    let dir = main.path();
+    let missing = dir.join("missing-workspace");
+    let old = now_secs() - 30 * 24 * 60 * 60;
+    write_claim(dir, "RFC-0001", &missing, old)?;
+    write_claim(dir, "RFC-0004", &missing, old)?;
+    let registry = registry_dir(dir)?;
+    std::fs::write(registry.join("audit"), "not a directory")?;
+    let before = read_claim(dir, "RFC-0001")?;
+
+    let output = govctl(dir, &["claim", "prune"])?;
+    assert!(
+        !output.status.success(),
+        "prune must report the audit failure: {}",
+        stderr(&output)
+    );
+    assert_eq!(read_claim(dir, "RFC-0001")?, before);
+    assert!(
+        registry.join("claims/RFC-0004.toml").is_file(),
+        "a later claim must stay when its audit write also fails"
+    );
+    Ok(())
+}
+
+#[test]
+fn status_warns_about_a_corrupt_claim_and_an_expired_missing_one() -> TestResult {
+    if !tool_available("git") {
+        return Ok(());
+    }
+    let main = init_git_project_with_rfc()?;
+    let dir = main.path();
+    let missing = dir.join("missing-workspace");
+    write_claim(dir, "RFC-0001", &missing, now_secs() - 30 * 24 * 60 * 60)?;
+    let claims = registry_dir(dir)?.join("claims");
+    std::fs::write(claims.join("RFC-0099.toml"), "not = [valid")?;
+
+    let output = run_govctl(dir, &["status"])?;
+    let text = stderr(&output);
+    assert!(text.contains("W0115"), "{text}");
+    assert!(text.contains("corrupt claim record"), "{text}");
+    assert!(
+        text.contains("W0117") && text.contains("RFC-0001"),
+        "{text}"
+    );
+    assert!(!text.contains("Expired claim on RFC-0099"), "{text}");
+    Ok(())
+}
+
+#[test]
 fn claim_list_shows_live_and_expired_claims() -> TestResult {
     if !tool_available("git") {
         return Ok(());
@@ -633,6 +686,150 @@ fn no_vcs_claims_are_silently_inactive() -> TestResult {
         stderr(&output)
     );
     assert!(combined.contains("No artifact claims"), "{combined}");
+    let output = run_govctl(temp.path(), &["claim", "prune"])?;
+    let combined = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        stderr(&output)
+    );
+    assert!(
+        combined.contains("No expired claims with a missing workspace"),
+        "{combined}"
+    );
     assert!(!temp.path().join(".git").exists());
+    Ok(())
+}
+
+#[test]
+fn prune_releases_only_expired_claims_whose_workspace_is_gone() -> TestResult {
+    if !tool_available("git") {
+        return Ok(());
+    }
+    let main = init_git_project_with_rfc()?;
+    let dir = main.path();
+    let empty = run_govctl(dir, &["claim", "prune"])?;
+    let empty_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&empty.stdout),
+        stderr(&empty)
+    );
+    assert!(
+        empty_text.contains("No expired claims with a missing workspace"),
+        "{empty_text}"
+    );
+
+    let missing = dir.join("missing-workspace");
+    let old = now_secs() - 30 * 24 * 60 * 60;
+    write_claim(dir, "RFC-0001", &missing, old)?;
+    write_claim(dir, "RFC-0002", dir, old)?;
+    write_claim(dir, "RFC-0003", &missing, now_secs())?;
+    let claims = registry_dir(dir)?.join("claims");
+    std::fs::write(claims.join("RFC-0099.toml"), "not = [valid")?;
+    std::fs::write(claims.join("notes.txt"), "not a claim")?;
+    let kept = read_claim(dir, "RFC-0002")?;
+
+    std::fs::write(
+        dir.join("gov/work/WI-2026-01-01-001.toml"),
+        r#"[govctl]
+id = "WI-2026-01-01-001"
+title = "Closed"
+status = "done"
+created = "2026-01-01"
+
+[content]
+description = "Closed work"
+"#,
+    )?;
+    std::fs::create_dir_all(dir.join(".govctl/loops/LOOP-2026-01-01-001"))?;
+    std::fs::write(
+        dir.join(".govctl/loops/LOOP-2026-01-01-001/state.toml"),
+        r#"[loop]
+id = "LOOP-2026-01-01-001"
+state = "pending"
+work = ["WI-2026-01-01-001"]
+resolved = ["WI-2026-01-01-001"]
+
+[dependencies]
+"WI-2026-01-01-001" = []
+
+[items.WI-2026-01-01-001]
+status = "pending"
+round_count = 0
+"#,
+    )?;
+
+    let status = run_govctl(dir, &["status"])?;
+    let status_text = stderr(&status);
+    assert!(status_text.contains("W0117"), "{status_text}");
+    assert!(
+        status_text.contains("Expired claim on RFC-0001"),
+        "{status_text}"
+    );
+    assert!(status_text.contains("LOOP-2026-01-01-001"), "{status_text}");
+    assert!(
+        !status_text.contains("RFC-0002") && !status_text.contains("RFC-0003"),
+        "{status_text}"
+    );
+
+    let preview = run_govctl(dir, &["--dry-run", "claim", "prune"])?;
+    let preview_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&preview.stdout),
+        stderr(&preview)
+    );
+    assert!(
+        preview_text.contains("Dry run: would release the expired claim on RFC-0001"),
+        "{preview_text}"
+    );
+    assert!(preview_text.contains("W0115"), "{preview_text}");
+    assert!(
+        !preview_text.contains("RFC-0002") && !preview_text.contains("RFC-0003"),
+        "{preview_text}"
+    );
+    assert!(
+        read_claim(dir, "RFC-0001")?.contains("RFC-0001"),
+        "dry run must leave the claim file"
+    );
+    assert_eq!(read_claim(dir, "RFC-0002")?, kept);
+
+    let pruned = run_govctl(dir, &["claim", "prune"])?;
+    let pruned_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&pruned.stdout),
+        stderr(&pruned)
+    );
+    assert!(
+        pruned_text.contains("Released expired claim on RFC-0001"),
+        "{pruned_text}"
+    );
+    assert!(
+        !claims.join("RFC-0001.toml").exists(),
+        "the expired missing claim must be released"
+    );
+    assert!(claims.join("RFC-0002.toml").is_file());
+    assert!(claims.join("RFC-0003.toml").is_file());
+    assert!(claims.join("RFC-0099.toml").is_file());
+    let audit = std::fs::read_dir(registry_dir(dir)?.join("audit"))?;
+    let mut events = String::new();
+    for entry in audit {
+        events.push_str(&std::fs::read_to_string(entry?.path())?);
+    }
+    assert!(events.contains("event = \"prune\""), "{events}");
+    assert!(events.contains("id = \"RFC-0001\""), "{events}");
+    assert!(
+        !events.contains("to_workspace"),
+        "a prune audit event names no destination: {events}"
+    );
+
+    let again = run_govctl(dir, &["claim", "prune"])?;
+    let again_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&again.stdout),
+        stderr(&again)
+    );
+    assert!(
+        again_text.contains("No expired claims with a missing workspace"),
+        "{again_text}"
+    );
     Ok(())
 }

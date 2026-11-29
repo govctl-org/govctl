@@ -32,9 +32,11 @@ Valid transitions:
 Invalid transitions (MUST be rejected):
 - completed → any (terminal state)
 - failed → any (terminal state)
-- pending → completed (cannot complete without being active)
+- pending → completed, except the `loop prune` transition defined below
 - pending → failed (cannot fail without being active)
-- paused → completed (completion requires active execution)
+- paused → completed, except the `loop prune` transition defined below
+
+`govctl loop prune`, as defined by [[RFC-0006:C-LOOP-COMMAND-SURFACE]], MAY move a non-terminal loop (`pending`, `active`, or `paused`) to `completed` when every Work Item in `loop.work` has status `done` or `cancelled`. No other command MAY use that transition from `pending` or `paused`.
 
 Round count is audit metadata. Implementations MUST NOT infer loop failure, Work Item failure, or dependency blockage from round count alone.
 

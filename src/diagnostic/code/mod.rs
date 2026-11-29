@@ -198,6 +198,8 @@ pub enum DiagnosticCode {
     /// Content edit on an RFC with a live artifact claim held by another
     /// workspace; never blocks — [[RFC-0010:C-ARTIFACT-CLAIM]].
     W0116ArtifactClaimHeld,
+    /// Stale coordination or local state that a person can reclaim.
+    W0117StaleLocalState,
 
     // Informational diagnostics (I04xx)
     /// Retired; retained to preserve the diagnostic-code registry.

@@ -65,6 +65,17 @@ NOTES:
         /// Loop ID
         id: String,
     },
+    /// Complete loops whose work items are all done or cancelled
+    #[command(after_help = "\
+EXAMPLES:
+    govctl loop prune
+    govctl loop prune --dry-run
+
+NOTES:
+    - Sets a non-terminal loop to completed when every item in loop.work is done or cancelled.
+    - Leaves the loop directory and round records in place.
+")]
+    Prune,
     /// Recompute dependency closure for the current explicit work set
     #[command(after_help = "\
 EXAMPLES:

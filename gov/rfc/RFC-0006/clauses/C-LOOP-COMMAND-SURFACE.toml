@@ -34,6 +34,7 @@ The canonical loop subcommands are:
 6. `loop replan LOOP-ID`: recompute the dependency closure for the current explicit `work` field set.
 7. `loop add LOOP-ID work WI-ID`: add a Work Item ID to the loop's editable `work` field and replan.
 8. `loop remove LOOP-ID work WI-ID`: remove a Work Item ID from the loop's editable `work` field and replan.
+9. `loop prune`: for each non-terminal loop, when every Work Item in `loop.work` has status `done` or `cancelled`, set that loop's state to `completed`. The command MUST leave the loop directory and its round records in place. A loop whose `loop.work` is empty, or contains a Work Item that is missing, `queue`, or `active`, MUST be left unchanged. With global `--dry-run`, the command MUST report the loops it would complete and MUST NOT write loop state.
 
 `loop run` MUST NOT accept a maximum-rounds argument or any other caller retry-budget argument. Repeated execution limits belong to callers and MUST NOT be persisted in loop state or round artifacts.
 
