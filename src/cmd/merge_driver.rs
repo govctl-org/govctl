@@ -573,7 +573,7 @@ fn parent_pid(pid: u32) -> Option<u32> {
         let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
         let rest = stat.rsplit_once(')')?.1;
         let ppid = rest.split_whitespace().nth(1)?;
-        return ppid.parse().ok();
+        ppid.parse().ok()
     }
     #[cfg(not(target_os = "linux"))]
     {
