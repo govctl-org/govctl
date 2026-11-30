@@ -21,11 +21,7 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
         for entry in entries.flatten() {
             let name = entry.file_name();
             let name_str = name.to_string_lossy();
-            if let Some(num) = adr_number_in_file_name(&name_str)
-                .into_iter()
-                .chain(adr_id_in_file(&entry.path()))
-                .max()
-            {
+            if let Some(num) = adr_number_in_file_name(&name_str) {
                 max_num = max_num.max(num);
             }
         }
@@ -41,9 +37,9 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
     }
     let next_num = max_num + 1;
     let adr_id = format!("ADR-{next_num:04}");
-    // [[RFC-0002:C-ADR-FILE]]: the file name is the ID. The title is not part of it.
+    // [[RFC-0002:C-ARTIFACT-FILE]]: the file name is the ID. The title is not part of it.
     let adr_path = adr_dir.join(format!("{adr_id}.toml"));
-    if adr_path.exists() {
+    if adr_path.symlink_metadata().is_ok() {
         return Err(Diagnostic::new(
             DiagnosticCode::E0301AdrSchemaInvalid,
             format!("ADR file already exists: {}", adr_path.display()),
@@ -77,13 +73,6 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
     }
 
     Ok(reservation.into_warnings())
-}
-
-fn adr_id_in_file(path: &std::path::Path) -> Option<u32> {
-    let text = std::fs::read_to_string(path).ok()?;
-    let value: toml::Value = toml::from_str(&text).ok()?;
-    let id = value.get("govctl")?.get("id")?.as_str()?;
-    adr_number_in_file_name(id)
 }
 
 fn adr_number_in_file_name(name: &str) -> Option<u32> {

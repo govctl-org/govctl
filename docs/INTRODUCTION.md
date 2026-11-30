@@ -27,7 +27,7 @@ All governance artifacts have a **Single Source of Truth (SSOT)** in the `gov/` 
 gov/
 ├── config.toml           # govctl configuration
 ├── rfc/                  # RFC-NNNN/rfc.toml + clauses/*.toml
-├── adr/                  # ADR-NNNN-*.toml
+├── adr/                  # ADR-NNNN.toml
 ├── work/                 # WI-YYYY-MM-DD-NNN.toml
 ├── guard/                # <slug>.toml verification guards
 └── releases.toml         # Release history

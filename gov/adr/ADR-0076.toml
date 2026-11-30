@@ -1,0 +1,46 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0076"
+title = "Name ADR and Work Item files by ID through a schema version 6 migration"
+status = "accepted"
+date = "2026-12-01"
+refs = [
+    "RFC-0002:C-ARTIFACT-FILE",
+    "RFC-0002:C-ARTIFACT-FILE-MIGRATION",
+]
+
+[content]
+context = "ADR files are named by ID and title slug, while work new already writes gov/work/{id}.toml without an RFC obligation that covers it. A slug ties the file name to a title that changes, a long title can exceed the file-name limit, and a file renamed on one branch while another branch edits it is the hardest merge case. Existing repositories also keep their slug-named files."
+decision = "Use ID-only file names for ADRs and Work Items, and reach uniform naming through a schema version 6 migration instead of tolerating legacy names indefinitely. An ID decouples the path from a mutable title and removes title-driven file-name length problems. The explicit version boundary makes the compatibility cost visible and allows consistent validation afterward. [[RFC-0002:C-ARTIFACT-FILE]] and [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]] define creation, validation, and migration behavior."
+consequences = "This is a breaking repository change: downstream projects must run govctl migrate once before other commands accept the repository, so [[RFC-0002]] takes a major version. The migration is a one-time rename boundary for active branches. Git may infer the renames, but a rename against a content edit can still need manual resolution, and other VCS tools may report a delete/modify conflict; migrating when few branches are open reduces this. References by artifact ID stay valid, while external links or scripts that use old source paths may need updating. Afterwards no command renames these files."
+
+[[content.alternatives]]
+text = "Keep title slugs in ADR file names"
+status = "rejected"
+pros = ["No migration and no rename churn"]
+cons = [
+    "File names drift from edited titles, long titles can exceed the file-name limit, and ADR and Work Item naming stay inconsistent",
+    "Freezing the original slug keeps the path stable but leaves stale title text in the name",
+]
+rejection_reason = "ID-only names give path stability without stale title text or file-name length exposure, and match Work Items"
+
+[[content.alternatives]]
+text = "Name only new files by ID and keep loading old names"
+status = "rejected"
+pros = ["No migration step for downstream projects"]
+cons = ["Naming stays mixed indefinitely, check cannot enforce names, and loaders and ID allocation must keep reading IDs from file content"]
+rejection_reason = "It keeps mixed naming and content-based ID discovery for legacy files indefinitely; a uniform repository invariant is preferred over that accommodation"
+
+[[content.alternatives]]
+text = "Rename on every migrate run without a schema version"
+status = "rejected"
+pros = ["Projects that never run migrate keep working unchanged"]
+cons = ["No project state records that the rename happened, so check still has to accept slug names"]
+rejection_reason = "Without an explicit compatibility boundary, enforcing ID-only names would need another migration-state mechanism or would fail repositories that were previously valid"
+
+[[content.alternatives]]
+text = "Rename through a schema version 6 migration and validate names from version 6"
+status = "accepted"
+pros = ["One version boundary after which every ADR and Work Item file is named by its ID"]
+cons = ["Downstream projects must migrate before other commands accept the repository"]

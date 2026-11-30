@@ -5,9 +5,7 @@ fn test_work_legacy_inline_history_is_rejected() -> common::TestResult {
     let temp_dir = init_project()?;
 
     fs::write(
-        temp_dir
-            .path()
-            .join("gov/work/2026-01-01-legacy-history.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-001.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-001"
 title = "Legacy History"
@@ -42,7 +40,7 @@ fn test_work_without_legacy_inline_history_has_no_info() -> common::TestResult {
     let temp_dir = init_project()?;
 
     fs::write(
-        temp_dir.path().join("gov/work/2026-01-01-normal.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-001.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-001"
 title = "Normal Work"
@@ -70,9 +68,7 @@ fn test_work_plain_text_known_rfc_reference_warns() -> common::TestResult {
     write_minimal_rfc(temp_dir.path(), "RFC-0001", "Known RFC")?;
 
     fs::write(
-        temp_dir
-            .path()
-            .join("gov/work/2026-01-01-bare-reference.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-001.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-001"
 title = "Bare Reference"
@@ -121,9 +117,7 @@ fn test_work_acceptance_and_notes_plain_text_known_rfc_reference_warns() -> comm
     write_minimal_rfc(temp_dir.path(), "RFC-0001", "Known RFC")?;
 
     fs::write(
-        temp_dir
-            .path()
-            .join("gov/work/2026-01-01-bare-reference-fields.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-001.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-001"
 title = "Bare Reference Fields"
@@ -175,9 +169,7 @@ fn test_done_work_plain_text_known_rfc_reference_is_allowed() -> common::TestRes
     write_minimal_rfc(temp_dir.path(), "RFC-0001", "Known RFC")?;
 
     fs::write(
-        temp_dir
-            .path()
-            .join("gov/work/2026-01-01-done-bare-reference.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-001.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-001"
 title = "Done Bare Reference"
@@ -209,9 +201,7 @@ fn test_check_rejects_unknown_work_dependency() -> common::TestResult {
     let temp_dir = init_project()?;
 
     fs::write(
-        temp_dir
-            .path()
-            .join("gov/work/2026-01-01-unknown-dependency.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-001.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-001"
 title = "Unknown Dependency"
@@ -239,7 +229,7 @@ fn test_check_rejects_work_dependency_cycle() -> common::TestResult {
     let temp_dir = init_project()?;
 
     fs::write(
-        temp_dir.path().join("gov/work/2026-01-01-cycle-a.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-001.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-001"
 title = "Cycle A"
@@ -252,7 +242,7 @@ description = "Work description"
 "#,
     )?;
     fs::write(
-        temp_dir.path().join("gov/work/2026-01-01-cycle-b.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-002.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-002"
 title = "Cycle B"

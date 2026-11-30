@@ -16,6 +16,11 @@ pub(super) enum FileOp {
     Delete {
         path: PathBuf,
     },
+    /// Move a file without changing its bytes.
+    Rename {
+        from: PathBuf,
+        to: PathBuf,
+    },
 }
 
 pub(super) fn preview_ops(config: &Config, ops: &[FileOp]) {
@@ -28,6 +33,13 @@ pub(super) fn preview_ops(config: &Config, ops: &[FileOp]) {
                 ui::info(format!(
                     "[DRY RUN] Would delete: {}",
                     config.display_path(path).display()
+                ));
+            }
+            FileOp::Rename { from, to } => {
+                ui::info(format!(
+                    "[DRY RUN] Would rename: {} -> {}",
+                    config.display_path(from).display(),
+                    config.display_path(to).display()
                 ));
             }
         }
@@ -147,6 +159,21 @@ fn commit_ops(
                             .map_err(|err| io_error(path, "delete migrated legacy file", err))?;
                     }
                 }
+                FileOp::Rename { from, to } => {
+                    if to.symlink_metadata().is_ok() && !is_case_alias(from, to) {
+                        return Err(Diagnostic::new(
+                            DiagnosticCode::E0504PathConflict,
+                            format!("Rename target already exists: {}", to.display()),
+                            to.display().to_string(),
+                        ));
+                    }
+                    fs::rename(from, to)
+                        .map_err(|err| io_error(from, "rename migrated file", err))?;
+                    applied.push(AppliedOp::RenameBack {
+                        from: from.clone(),
+                        to: to.clone(),
+                    });
+                }
             }
         }
         Ok(())
@@ -199,6 +226,8 @@ fn rollback_applied(applied: &[AppliedOp]) -> DiagnosticResult<()> {
                     err,
                 )),
             },
+            AppliedOp::RenameBack { from, to } => fs::rename(to, from)
+                .map_err(|err| io_error(to, "rename file back during migration rollback", err)),
         };
         if first_error.is_none() {
             first_error = result.err();
@@ -228,6 +257,7 @@ fn backup_existing_file(path: &Path, backup_path: &Path, action: &str) -> Diagno
 enum AppliedOp {
     Restore { path: PathBuf, backup_path: PathBuf },
     RemoveCreated { path: PathBuf },
+    RenameBack { from: PathBuf, to: PathBuf },
 }
 
 enum CommitFailure {
@@ -236,6 +266,18 @@ enum CommitFailure {
         operation_error: Diagnostic,
         rollback_error: Diagnostic,
     },
+}
+
+/// A case-only rename on a case-insensitive file system sees its own source
+/// at the target path.
+fn is_case_alias(from: &Path, to: &Path) -> bool {
+    from.parent() == to.parent()
+        && match (from.file_name(), to.file_name()) {
+            (Some(from), Some(to)) => from
+                .to_string_lossy()
+                .eq_ignore_ascii_case(&to.to_string_lossy()),
+            _ => false,
+        }
 }
 
 fn io_error(path: &Path, action: &str, err: io::Error) -> Diagnostic {

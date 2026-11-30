@@ -1,4 +1,4 @@
-use super::write_new_artifact_toml;
+use super::write_new_artifact_toml_exclusive;
 use crate::config::{Config, IdStrategy};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
 use crate::model::{
@@ -53,7 +53,9 @@ pub(super) fn create(
     // The file name is the ID. A title slug is not part of the name, and a
     // second counter is not used when two titles match.
     let work_path = work_dir.join(format!("{work_id}.toml"));
-    if work_path.exists() {
+    // [[RFC-0002:C-ARTIFACT-FILE]]: any directory entry, including a dangling
+    // symlink, occupies the path.
+    if work_path.symlink_metadata().is_ok() {
         return Err(Diagnostic::new(
             DiagnosticCode::E0401WorkSchemaInvalid,
             format!("Work item file already exists: {}", work_path.display()),
@@ -82,7 +84,7 @@ pub(super) fn create(
         verification: WorkItemVerification::default(),
     };
 
-    write_new_artifact_toml(
+    write_new_artifact_toml_exclusive(
         config,
         &work_path,
         &spec,

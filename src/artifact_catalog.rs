@@ -527,13 +527,6 @@ fn scan_rfc_kind(config: &Config) -> DiagnosticResult<Vec<CatalogEntry>> {
         let entry = entry.map_err(|err| {
             Diagnostic::io_error("read RFC directory entry", err, dir.display().to_string())
         })?;
-        if entry
-            .file_name()
-            .to_str()
-            .is_some_and(|name| name.starts_with('.'))
-        {
-            continue;
-        }
         let path = entry.path().join("rfc.toml");
         if path.exists()
             && let Some(catalog_entry) = read_catalog_entry(config, &path)?
@@ -561,12 +554,7 @@ fn scan_clause_kind(config: &Config) -> DiagnosticResult<Vec<CatalogEntry>> {
             Diagnostic::io_error("read RFC directory entry", err, dir.display().to_string())
         })?;
         let rfc_path = rfc_dir.path();
-        if !rfc_path.is_dir()
-            || rfc_path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| name.starts_with('.'))
-        {
+        if !rfc_path.is_dir() {
             continue;
         }
         let Some(rfc_id) = rfc_path.file_name().and_then(|name| name.to_str()) else {

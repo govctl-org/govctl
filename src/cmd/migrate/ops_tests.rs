@@ -125,3 +125,38 @@ fn execute_ops_retains_backup_and_reports_e0903_when_rollback_fails()
     assert!(config.gov_root.join(".migrate-backup").exists());
     Ok(())
 }
+
+#[test]
+fn execute_ops_renames_back_when_a_later_rename_target_exists()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let first = config.gov_root.join("ADR-0001-first.toml");
+    let second = config.gov_root.join("ADR-0002-second.toml");
+    let occupied = config.gov_root.join("ADR-0002.toml");
+    fs::write(&first, "first")?;
+    fs::write(&second, "second")?;
+    fs::write(&occupied, "kept")?;
+
+    let result = execute_ops(
+        &config,
+        &[
+            FileOp::Rename {
+                from: first.clone(),
+                to: config.gov_root.join("ADR-0001.toml"),
+            },
+            FileOp::Rename {
+                from: second.clone(),
+                to: occupied.clone(),
+            },
+        ],
+    );
+
+    assert!(result.is_err());
+    assert_eq!(fs::read_to_string(&first)?, "first");
+    assert_eq!(fs::read_to_string(&second)?, "second");
+    assert_eq!(fs::read_to_string(&occupied)?, "kept");
+    assert!(!config.gov_root.join("ADR-0001.toml").exists());
+    Ok(())
+}

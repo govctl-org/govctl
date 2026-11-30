@@ -28,15 +28,16 @@ Release entries are curated summaries for readers. Work item traceability remain
 - render --check returns success when every selected projection matches the file on disk and leaves those files unchanged (WI-2026-11-29-001)
 - render --check returns an error for each missing or different selected projection, including a later one after an earlier mismatch, and still writes nothing (WI-2026-11-29-001)
 - render --check cannot be combined with --dry-run and does not acquire the gov-root write lock (WI-2026-11-29-001)
-- adr new writes gov/adr/{id}.toml and does not overwrite an existing file at that path (WI-2026-11-29-002)
-- merge-driver unions notes and refs in order, and a criterion whose sides are done and pending becomes done (WI-2026-11-29-002)
-- a scalar changed on both sides is reported with both values and the command exits non-zero (WI-2026-11-29-002)
-- a docs markdown path is replaced with the rendered projection and is not line-merged (WI-2026-11-29-002)
+- adr new writes {id}.toml and fails without modifying an existing file at that path (WI-2026-12-01-001)
+- govctl check on a schema version 6 project rejects an ADR or Work Item whose file stem differs from its ID and names the expected file (WI-2026-12-01-001)
+- govctl migrate from schema version 5 renames each mismatched ADR and Work Item file to {id}.toml with unchanged content and bumps the schema version to 6 (WI-2026-12-01-001)
+- migration fails without mutation on an unloadable file, a duplicate ID, or an occupied target, and dry-run reports each planned rename (WI-2026-12-01-001)
 
 ### Changed
 
 - check, init, and migrate treat local-state paths as satisfied when version control already excludes them (WI-2026-10-18-001)
 - An update to an existing Work Item preserves comments and fields the command does not change (WI-2026-11-10-002)
+- normal commands reject a schema version 5 project and instruct the user to run govctl migrate (WI-2026-12-01-001)
 
 ### Fixed
 

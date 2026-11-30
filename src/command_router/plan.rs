@@ -52,13 +52,6 @@ pub enum BuiltinOp {
         check: bool,
         force: bool,
     },
-    MergeDriverInstall,
-    MergeDriverMerge {
-        ancestor: PathBuf,
-        current: PathBuf,
-        other: PathBuf,
-        path: String,
-    },
     Migrate,
     Verify {
         guard_ids: Vec<String>,
@@ -221,9 +214,6 @@ impl BuiltinOp {
             // [[RFC-0002:C-GLOBAL-COMMANDS]]: `render --check` compares
             // projections and must not take the gov-root write lock.
             Self::RenderGlobal { check: true, .. } => true,
-            // [[RFC-0002:C-MERGE-DRIVER]]: the driver writes the file the
-            // version-control tool names, not the gov tree under the lock.
-            Self::MergeDriverInstall | Self::MergeDriverMerge { .. } => true,
             #[cfg(feature = "tui")]
             Self::Tui => true,
             _ => false,

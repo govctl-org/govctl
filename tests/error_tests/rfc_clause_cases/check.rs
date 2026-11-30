@@ -40,10 +40,7 @@ fn write_clause_toml_for(
 }
 
 fn write_adr_toml(project_dir: &std::path::Path, content: &str) -> common::TestResult {
-    fs::write(
-        project_dir.join("gov/adr/ADR-0001-lower-authority.toml"),
-        content,
-    )?;
+    fs::write(project_dir.join("gov/adr/ADR-0001.toml"), content)?;
     Ok(())
 }
 
@@ -915,7 +912,7 @@ consequences = "Consequences"
     )?;
 
     fs::write(
-        temp_dir.path().join("gov/work/2026-01-01-task.toml"),
+        temp_dir.path().join("gov/work/WI-2026-01-01-001.toml"),
         r#"[govctl]
 id = "WI-2026-01-01-001"
 title = "Execution task"

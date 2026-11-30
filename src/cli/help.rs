@@ -60,16 +60,6 @@ NOTES:
     - `--check` writes nothing. It fails when a selected projection is missing or different.
 "#;
 
-pub(super) const MERGE_DRIVER: &str = r#"EXAMPLES:
-    govctl merge-driver install
-    govctl merge-driver merge <ancestor> <current> <other> <path>
-
-NOTES:
-    - install registers the driver for gov/**/*.toml and docs/**/*.md.
-    - merge writes its result into <current>.
-    - A docs path is regenerated from the source artifact.
-"#;
-
 pub(super) const MIGRATE: &str = r#"EXAMPLES:
     govctl migrate
     govctl --dry-run migrate

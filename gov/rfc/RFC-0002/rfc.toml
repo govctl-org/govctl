@@ -3,12 +3,12 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "3.14.1"
+version = "4.0.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-01-19"
-updated = "2026-11-30"
+updated = "2026-12-01"
 tags = [
     "cli",
     "editing",
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "ac31af667225a86eb58d3413bcbec9e51552fbadf67be569daa02de98cfba99c"
+signature = "b5dedc298320268cca04f0a6586fa7035bf849d9605ce57077e7d2cf54ec096d"
 
 [[sections]]
 title = "Summary"
@@ -44,8 +44,8 @@ clauses = [
     "clauses/C-WORK-FILE-STABILITY.toml",
     "clauses/C-WORK-OWNERS.toml",
     "clauses/C-PASS-RECORD-COMMAND.toml",
-    "clauses/C-ADR-FILE.toml",
-    "clauses/C-MERGE-DRIVER.toml",
+    "clauses/C-ARTIFACT-FILE.toml",
+    "clauses/C-ARTIFACT-FILE-MIGRATION.toml",
 ]
 
 [[sections]]
@@ -56,19 +56,14 @@ clauses = [
 ]
 
 [[changelog]]
-version = "3.14.1"
-date = "2026-11-30"
-notes = "Render a docs projection from the merged source"
-fixed = ["Include every source change a merge keeps in the docs projection"]
-
-[[changelog]]
-version = "3.14.0"
-date = "2026-11-29"
-notes = "Add an ADR ID file name and a field merge driver"
+version = "4.0.0"
+date = "2026-12-01"
+notes = "Breaking: name ADR and Work Item files by ID and require migration from schema version 5 to version 6"
 added = [
-    "Name new ADR files by their ID",
-    "Merge gov TOML by field and regenerate docs projections",
+    "ADR and Work Item files are named exactly by ID",
+    "The schema version 6 migration renames existing ADR and Work Item files to their IDs",
 ]
+changed = ["Normal project commands reject schema version 5 repositories until govctl migrate runs"]
 
 [[changelog]]
 version = "3.13.0"

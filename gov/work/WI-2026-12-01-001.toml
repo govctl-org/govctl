@@ -1,0 +1,38 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-01-001"
+title = "Name ADR and Work Item files by ID with a schema version 6 migration"
+status = "done"
+created = "2026-12-01"
+started = "2026-12-01"
+refs = ["RFC-0002:C-ARTIFACT-FILE", "RFC-0002:C-ARTIFACT-FILE-MIGRATION", "RFC-0002:C-COMPATIBILITY-BOUNDARY", "ADR-0076"]
+completed = "2026-12-01"
+
+[content]
+description = "ADR and Work Item files use their ID as the file name. Schema version 6 validates that name, and govctl migrate renames existing slug-named files so a title edit never implies a rename."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "adr new writes {id}.toml and fails without modifying an existing file at that path"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "govctl check on a schema version 6 project rejects an ADR or Work Item whose file stem differs from its ID and names the expected file"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "govctl migrate from schema version 5 renames each mismatched ADR and Work Item file to {id}.toml with unchanged content and bumps the schema version to 6"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "migration fails without mutation on an unloadable file, a duplicate ID, or an occupied target, and dry-run reports each planned rename"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "normal commands reject a schema version 5 project and instruct the user to run govctl migrate"

@@ -7,7 +7,7 @@ fn write_adr_with_title(
     context: &str,
 ) -> common::TestResult {
     fs::write(
-        dir.join("gov/adr/ADR-0001-projection.toml"),
+        dir.join("gov/adr/ADR-0001.toml"),
         format!(
             r#"[govctl]
 id = "ADR-0001"

@@ -731,7 +731,7 @@ fn test_migrate_v4_source_excludes_to_govignore() -> TestResult {
 
     let output = run_commands(temp_dir.path(), &[&["migrate"]])?;
     assert!(output.contains("v4 -> v5"), "{output}");
-    assert_eq!(current_schema_version(temp_dir.path())?, 5);
+    assert_eq!(current_schema_version(temp_dir.path())?, 6);
     let config = fs::read_to_string(temp_dir.path().join("gov/config.toml"))?;
     assert!(!config.contains("exclude"), "{config}");
     assert_eq!(
@@ -768,7 +768,7 @@ fn test_migrate_v4_preserves_config_comments_and_section_order() -> TestResult {
         .map(str::to_owned)
         .collect::<Vec<_>>();
     assert!(
-        migrated.contains("version = 5 # schema version"),
+        migrated.contains("version = 6 # schema version"),
         "{migrated}"
     );
     assert!(migrated.contains("# source scan settings"), "{migrated}");
@@ -784,7 +784,7 @@ fn test_migrate_v4_empty_excludes_does_not_create_govignore() -> TestResult {
 
     let output = run_commands(temp_dir.path(), &[&["migrate"]])?;
     assert!(output.contains("v4 -> v5"), "{output}");
-    assert_eq!(current_schema_version(temp_dir.path())?, 5);
+    assert_eq!(current_schema_version(temp_dir.path())?, 6);
     assert!(!temp_dir.path().join(".govignore").exists());
     let config = fs::read_to_string(temp_dir.path().join("gov/config.toml"))?;
     assert!(!config.contains("exclude"), "{config}");
@@ -897,5 +897,233 @@ fn test_schema_v4_gate_precedes_full_config_load_but_not_project_independent_com
     assert!(output.contains("\"schema_version\": 1"), "{output}");
     assert!(output.contains("_govctl()"), "{output}");
     assert_eq!(fs::read_dir(temp_dir.path().join("gov/work"))?.count(), 0);
+    Ok(())
+}
+
+fn set_schema_version(dir: &Path, version: i64) -> TestResult {
+    let config_path = dir.join("gov/config.toml");
+    let mut config: toml::Value = toml::from_str(&fs::read_to_string(&config_path)?)?;
+    config["schema"]["version"] = toml::Value::Integer(version);
+    fs::write(config_path, toml::to_string_pretty(&config)?)?;
+    Ok(())
+}
+
+/// Create one ADR and one Work Item, then give both title-slug file names.
+fn slug_named_project() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
+    let temp_dir = init_project()?;
+    run_commands(
+        temp_dir.path(),
+        &[&["adr", "new", "Slug ADR"], &["work", "new", "Slug work"]],
+    )?;
+    let adr_dir = temp_dir.path().join("gov/adr");
+    fs::rename(
+        adr_dir.join("ADR-0001.toml"),
+        adr_dir.join("ADR-0001-slug-adr.toml"),
+    )?;
+    let work_dir = temp_dir.path().join("gov/work");
+    let work = fs::read_dir(&work_dir)?
+        .next()
+        .ok_or("work item missing")??
+        .path();
+    let stem = work
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .ok_or("work item file name")?
+        .to_string();
+    fs::rename(&work, work_dir.join(format!("{stem}-slug-work.toml")))?;
+    set_schema_version(temp_dir.path(), 5)?;
+    Ok(temp_dir)
+}
+
+fn dir_snapshot(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, Box<dyn std::error::Error>> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_file() {
+            let name = path
+                .file_name()
+                .ok_or("file name")?
+                .to_string_lossy()
+                .into_owned();
+            files.push((name, fs::read(&path)?));
+        }
+    }
+    files.sort();
+    Ok(files)
+}
+
+fn renamed_to_ids(
+    before: &[(String, Vec<u8>)],
+    after: &[(String, Vec<u8>)],
+) -> Result<bool, Box<dyn std::error::Error>> {
+    let mut expected = Vec::new();
+    for (_, bytes) in before {
+        let parsed: toml::Value = toml::from_str(std::str::from_utf8(bytes)?)?;
+        let id = parsed["govctl"]["id"].as_str().ok_or("id")?;
+        expected.push((format!("{id}.toml"), bytes.clone()));
+    }
+    expected.sort();
+    Ok(expected == after)
+}
+
+// [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]]
+#[test]
+fn test_migrate_v5_renames_adr_and_work_files_to_ids() -> TestResult {
+    let temp_dir = slug_named_project()?;
+    let adr_dir = temp_dir.path().join("gov/adr");
+    let work_dir = temp_dir.path().join("gov/work");
+    let adrs = dir_snapshot(&adr_dir)?;
+    let work = dir_snapshot(&work_dir)?;
+
+    let preview = run_commands(temp_dir.path(), &[&["migrate", "--dry-run"]])?;
+    assert!(
+        preview.contains("Would rename: gov/adr/ADR-0001-slug-adr.toml -> gov/adr/ADR-0001.toml"),
+        "{preview}"
+    );
+    assert!(
+        preview.contains("-slug-work.toml -> gov/work/WI-"),
+        "{preview}"
+    );
+    assert_eq!(dir_snapshot(&adr_dir)?, adrs);
+    assert_eq!(dir_snapshot(&work_dir)?, work);
+    assert_eq!(current_schema_version(temp_dir.path())?, 5);
+
+    let output = run_commands(temp_dir.path(), &[&["migrate"], &["check"]])?;
+    assert!(output.contains("v5 -> v6"), "{output}");
+    assert!(output.contains("2 file(s) renamed"), "{output}");
+    assert!(!output.contains("error["), "{output}");
+    assert_eq!(current_schema_version(temp_dir.path())?, 6);
+    assert!(renamed_to_ids(&adrs, &dir_snapshot(&adr_dir)?)?);
+    assert!(renamed_to_ids(&work, &dir_snapshot(&work_dir)?)?);
+    Ok(())
+}
+
+// [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]]
+#[test]
+fn test_migrate_v5_rejects_rename_conflicts_without_mutation() -> TestResult {
+    type Setup = fn(&Path) -> TestResult;
+    let cases: [(&str, Setup); 3] = [
+        ("cannot be loaded", |dir| {
+            fs::write(dir.join("gov/adr/ADR-0009-broken.toml"), "not = [valid")?;
+            Ok(())
+        }),
+        ("duplicate ID ADR-0001", |dir| {
+            let adr = dir.join("gov/adr");
+            fs::copy(
+                adr.join("ADR-0001-slug-adr.toml"),
+                adr.join("ADR-0001-copy.toml"),
+            )?;
+            Ok(())
+        }),
+        ("is occupied by another file", |dir| {
+            let adr = dir.join("gov/adr");
+            let text = fs::read_to_string(adr.join("ADR-0001-slug-adr.toml"))?
+                .replace("ADR-0001", "ADR-0002");
+            fs::write(adr.join("ADR-0001.toml"), text)?;
+            Ok(())
+        }),
+    ];
+    for (expected, setup) in cases {
+        let temp_dir = slug_named_project()?;
+        setup(temp_dir.path())?;
+        let adr_dir = temp_dir.path().join("gov/adr");
+        let work_dir = temp_dir.path().join("gov/work");
+        let adrs = dir_snapshot(&adr_dir)?;
+        let work = dir_snapshot(&work_dir)?;
+
+        let output = run_commands(temp_dir.path(), &[&["migrate"]])?;
+        assert!(output.contains("error[E0504]"), "{expected}: {output}");
+        assert!(output.contains(expected), "{expected}: {output}");
+        assert_eq!(dir_snapshot(&adr_dir)?, adrs, "{expected}");
+        assert_eq!(dir_snapshot(&work_dir)?, work, "{expected}");
+        assert_eq!(current_schema_version(temp_dir.path())?, 5, "{expected}");
+    }
+    Ok(())
+}
+
+// [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]
+#[test]
+fn test_schema_v5_normal_command_requires_migration_without_mutation() -> TestResult {
+    let temp_dir = slug_named_project()?;
+    let adr_dir = temp_dir.path().join("gov/adr");
+    let adrs = dir_snapshot(&adr_dir)?;
+
+    let output = run_commands(
+        temp_dir.path(),
+        &[&["adr", "new", "Must not be created"], &["check"]],
+    )?;
+    assert_eq!(output.matches("error[E0505]").count(), 2, "{output}");
+    assert!(output.contains("govctl migrate"), "{output}");
+    assert_eq!(dir_snapshot(&adr_dir)?, adrs);
+    Ok(())
+}
+
+// [[RFC-0002:C-ARTIFACT-FILE]]
+#[test]
+fn test_check_rejects_adr_and_work_file_names_that_differ_from_ids() -> TestResult {
+    let temp_dir = slug_named_project()?;
+    set_schema_version(temp_dir.path(), 6)?;
+
+    let output = run_commands(temp_dir.path(), &[&["check"]])?;
+    assert!(
+        output.contains("error[E0301]: ADR ADR-0001 must be stored in gov/adr/ADR-0001.toml"),
+        "{output}"
+    );
+    assert!(output.contains("error[E0401]: Work Item WI-"), "{output}");
+    Ok(())
+}
+
+// [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]]: a symlink or directory at the
+// target occupies it, and migration must not replace it.
+#[cfg(unix)]
+#[test]
+fn test_migrate_v5_rejects_symlink_and_directory_targets_without_mutation() -> TestResult {
+    type Setup = fn(&Path) -> TestResult;
+    let cases: [(&str, Setup); 2] = [
+        ("dangling symlink", |adr| {
+            std::os::unix::fs::symlink(adr.join("missing.toml"), adr.join("ADR-0001.toml"))?;
+            Ok(())
+        }),
+        ("directory", |adr| {
+            fs::create_dir(adr.join("ADR-0001.toml"))?;
+            Ok(())
+        }),
+    ];
+    for (label, setup) in cases {
+        let temp_dir = slug_named_project()?;
+        let adr_dir = temp_dir.path().join("gov/adr");
+        setup(&adr_dir)?;
+        let adrs = dir_snapshot(&adr_dir)?;
+
+        let output = run_commands(temp_dir.path(), &[&["migrate"]])?;
+        assert!(
+            output.contains("is occupied by another file"),
+            "{label}: {output}"
+        );
+        assert_eq!(dir_snapshot(&adr_dir)?, adrs, "{label}");
+        assert!(
+            fs::symlink_metadata(adr_dir.join("ADR-0001.toml")).is_ok(),
+            "{label}"
+        );
+        assert_eq!(current_schema_version(temp_dir.path())?, 5, "{label}");
+    }
+    Ok(())
+}
+
+// [[RFC-0002:C-ARTIFACT-FILE]]: a dangling symlink at the allocated path
+// makes creation fail without writing through the link.
+#[cfg(unix)]
+#[test]
+fn test_work_new_fails_when_a_dangling_symlink_occupies_the_id_path() -> TestResult {
+    let temp_dir = init_project()?;
+    let work_dir = temp_dir.path().join("gov/work");
+    let referent = temp_dir.path().join("referent.toml");
+    let link = work_dir.join(format!("WI-{}-001.toml", common::today()));
+    std::os::unix::fs::symlink(&referent, &link)?;
+
+    let output = run_commands(temp_dir.path(), &[&["work", "new", "Blocked"]])?;
+    assert!(output.contains("already exists"), "{output}");
+    assert!(!referent.exists());
+    assert!(fs::symlink_metadata(&link)?.file_type().is_symlink());
     Ok(())
 }

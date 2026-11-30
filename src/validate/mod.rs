@@ -10,6 +10,7 @@ use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::model::{AdrStatus, ProjectIndex};
 
 mod adr_projection;
+mod artifact_files;
 mod artifact_refs;
 mod bracket_refs;
 pub(crate) mod conformance;
@@ -107,6 +108,8 @@ pub fn validate_project(index: &ProjectIndex, config: &Config) -> ValidationResu
                 .extend(validate_adr_projection_ownership(adr, adr_path_display));
         }
     }
+
+    artifact_files::validate_artifact_file_names(index, config, &mut result);
 
     // Validate artifact references (refs fields)
     validate_artifact_refs(index, config, &mut result);

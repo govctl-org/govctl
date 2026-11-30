@@ -13,7 +13,6 @@ pub(crate) mod guard_refs;
 pub mod lifecycle;
 pub mod list;
 pub mod loop_cmd;
-pub mod merge_driver;
 pub mod migrate;
 #[path = "move_.rs"]
 pub mod move_;

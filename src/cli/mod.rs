@@ -8,8 +8,7 @@ mod recovery;
 mod resources;
 
 pub(crate) use commands::{
-    AgentCommand, AgentHookEvent, ClaimCommand, Commands, MergeDriverCommand, ReleaseArgs,
-    ReleaseCommand,
+    AgentCommand, AgentHookEvent, ClaimCommand, Commands, ReleaseArgs, ReleaseCommand,
 };
 pub(crate) use common::*;
 pub(crate) use loop_cmd::LoopCommand;
