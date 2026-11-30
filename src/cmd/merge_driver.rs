@@ -9,19 +9,8 @@ use crate::ui;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const ATTRIBUTES: &[&str] = &[
-    "gov/**/*.toml merge=govctl",
-    "docs/rfc/**/*.md merge=govctl",
-    "docs/adr/**/*.md merge=govctl",
-    "docs/work/**/*.md merge=govctl",
-];
+const GOVERNED_TOML_ATTRIBUTE: &str = "gov/**/*.toml merge=govctl";
 const OBSOLETE_ATTRIBUTES: &[&str] = &["docs/**/*.md merge=govctl"];
-const ATTRIBUTE_SAMPLES: &[&str] = &[
-    "gov/adr/ADR-0001.toml",
-    "docs/rfc/RFC-0001.md",
-    "docs/adr/ADR-0001.md",
-    "docs/work/WI-2026-01-01-001.md",
-];
 
 pub fn install(config: &Config, op: crate::write::WriteOp) -> DiagnosticResult<Diagnostics> {
     let root = git_root(config)?;
@@ -37,7 +26,9 @@ pub fn install(config: &Config, op: crate::write::WriteOp) -> DiagnosticResult<D
             ));
         }
     };
-    let (mut text, changed) = normalize_attributes(&text);
+    let required = attribute_lines(config);
+    let samples = attribute_samples(config);
+    let (mut text, changed) = normalize_attributes(&text, &required);
     let exe = std::env::current_exe()
         .map_err(|err| Diagnostic::io_error("locate govctl", err, "merge-driver install"))?;
     let driver = format!("{} merge-driver merge %O %A %B %P", quote_exe(&exe));
@@ -51,16 +42,22 @@ pub fn install(config: &Config, op: crate::write::WriteOp) -> DiagnosticResult<D
         ui::info("Dry run: would register the govctl merge driver");
         return Ok(vec![]);
     }
+    // Publish the driver command before .gitattributes selects it. A name-only
+    // entry makes Git abort when it tries to run the driver.
+    if !driver_registered {
+        git_config(&root, "merge.govctl.driver", &driver)?;
+        git_config(&root, "merge.govctl.name", "govctl field merge")?;
+    }
     if changed {
         write_attributes(&attributes, &text)?;
     }
-    if !attributes_are_effective(&root) {
+    if !attributes_are_effective(&root, &samples) {
         // A later `merge=` rule overrides an earlier one. Putting the govctl
         // lines last makes the registration take effect.
-        text = promote_attributes(&text);
+        text = promote_attributes(&text, &required);
         write_attributes(&attributes, &text)?;
     }
-    if let Some(sample) = ineffective_sample(&root) {
+    if let Some(sample) = ineffective_sample(&root, &samples) {
         return Err(Diagnostic::new(
             DiagnosticCode::E0822UnsupportedOperation,
             format!(
@@ -69,45 +66,84 @@ pub fn install(config: &Config, op: crate::write::WriteOp) -> DiagnosticResult<D
             attributes.display().to_string(),
         ));
     }
-    if !driver_registered {
-        git_config(&root, "merge.govctl.name", "govctl field merge")?;
-        git_config(&root, "merge.govctl.driver", &driver)?;
-    }
     ui::info("Registered the govctl merge driver");
     Ok(vec![])
 }
 
-fn normalize_attributes(text: &str) -> (String, bool) {
+fn docs_output_rel(config: &Config) -> String {
+    let output = &config.paths.docs_output;
+    let relative = output
+        .strip_prefix(config.project_root())
+        .unwrap_or(output.as_path());
+    let mut text = relative.to_string_lossy().replace('\\', "/");
+    while text.ends_with('/') {
+        text.pop();
+    }
+    if text.is_empty() {
+        "docs".to_string()
+    } else {
+        text
+    }
+}
+
+fn attribute_lines(config: &Config) -> Vec<String> {
+    let docs = docs_output_rel(config);
+    vec![
+        GOVERNED_TOML_ATTRIBUTE.to_string(),
+        format!("{docs}/rfc/**/*.md merge=govctl"),
+        format!("{docs}/adr/**/*.md merge=govctl"),
+        format!("{docs}/work/**/*.md merge=govctl"),
+    ]
+}
+
+fn attribute_samples(config: &Config) -> Vec<String> {
+    let docs = docs_output_rel(config);
+    vec![
+        "gov/adr/ADR-0001.toml".to_string(),
+        format!("{docs}/rfc/RFC-0001.md"),
+        format!("{docs}/adr/ADR-0001.md"),
+        format!("{docs}/work/WI-2026-01-01-001.md"),
+    ]
+}
+
+fn normalize_attributes(text: &str, required: &[String]) -> (String, bool) {
     let mut lines: Vec<String> = Vec::new();
     let mut changed = false;
     for line in text.lines() {
-        if OBSOLETE_ATTRIBUTES.contains(&line.trim()) {
+        let trimmed = line.trim();
+        if OBSOLETE_ATTRIBUTES.contains(&trimmed) || is_stale_projection_rule(trimmed, required) {
             changed = true;
             continue;
         }
         lines.push(line.to_string());
     }
-    for required in ATTRIBUTES {
-        if !lines.iter().any(|line| line.trim() == *required) {
-            lines.push((*required).to_string());
+    for rule in required {
+        if !lines.iter().any(|line| line.trim() == rule) {
+            lines.push(rule.clone());
             changed = true;
         }
     }
     (join_attribute_lines(&lines), changed)
 }
 
-fn promote_attributes(text: &str) -> String {
+fn is_stale_projection_rule(line: &str, required: &[String]) -> bool {
+    line.ends_with(" merge=govctl")
+        && line.contains(".md")
+        && !required.iter().any(|rule| rule == line)
+}
+
+fn promote_attributes(text: &str, required: &[String]) -> String {
     let mut lines: Vec<String> = text
         .lines()
         .filter(|line| {
             let trimmed = line.trim();
-            !ATTRIBUTES.contains(&trimmed) && !OBSOLETE_ATTRIBUTES.contains(&trimmed)
+            !required.iter().any(|rule| rule == trimmed)
+                && !OBSOLETE_ATTRIBUTES.contains(&trimmed)
+                && !is_stale_projection_rule(trimmed, required)
         })
         .map(str::to_string)
         .collect();
-    for required in ATTRIBUTES {
-        lines.push((*required).to_string());
-    }
+    lines.extend(required.iter().cloned());
     join_attribute_lines(&lines)
 }
 
@@ -126,14 +162,14 @@ fn write_attributes(path: &Path, text: &str) -> DiagnosticResult<()> {
     })
 }
 
-fn attributes_are_effective(root: &Path) -> bool {
-    ineffective_sample(root).is_none()
+fn attributes_are_effective(root: &Path, samples: &[String]) -> bool {
+    ineffective_sample(root, samples).is_none()
 }
 
-fn ineffective_sample(root: &Path) -> Option<String> {
-    ATTRIBUTE_SAMPLES.iter().find_map(|sample| {
+fn ineffective_sample(root: &Path, samples: &[String]) -> Option<String> {
+    samples.iter().find_map(|sample| {
         let value = merge_attribute(root, sample)?;
-        (value != "govctl").then(|| (*sample).to_string())
+        (value != "govctl").then(|| sample.clone())
     })
 }
 
@@ -151,7 +187,7 @@ pub fn merge(
     path: &str,
     op: crate::write::WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
-    if is_docs_markdown(path) {
+    if is_docs_markdown(config, path) {
         let rendered = render_docs_projection(config, path)?;
         return write_merge_result(current, &rendered, op);
     }
@@ -228,9 +264,10 @@ fn render_docs_projection(config: &Config, path: &str) -> DiagnosticResult<Strin
             )
         })?;
     let root = config.project_root();
-    let raw = if path_has(path, "docs/rfc/") {
+    let docs = docs_output_rel(config);
+    let raw = if path_has(path, &format!("{docs}/rfc/")) {
         render_staged_rfc(config, root, &format!("gov/rfc/{file_name}"))?
-    } else if path_has(path, "docs/adr/") {
+    } else if path_has(path, &format!("{docs}/adr/")) {
         let rel = merged_artifact_path(root, "gov/adr", file_name, path)?;
         render_staged_file(root, &rel, |staged| {
             let adr = crate::parse::load_adr(config, staged)?;
@@ -239,7 +276,7 @@ fn render_docs_projection(config: &Config, path: &str) -> DiagnosticResult<Strin
                 crate::render::RenderProjection::Archive,
             )
         })?
-    } else if path_has(path, "docs/work/") {
+    } else if path_has(path, &format!("{docs}/work/")) {
         let rel = merged_artifact_path(root, "gov/work", file_name, path)?;
         render_staged_file(root, &rel, |staged| {
             let item = crate::parse::load_work_item(config, staged)?;
@@ -397,12 +434,21 @@ fn source_paths(root: &Path, prefix: &str) -> Vec<String> {
     if let Some(listed) = git_stdout(root, &["ls-files", "-z", "--full-name", "--", prefix]) {
         push_nul_paths(&mut paths, &listed);
     }
-    for commit in tip_commits(root) {
-        if let Some(listed) = git_stdout(
-            root,
-            &["ls-tree", "-r", "-z", "--name-only", &commit, prefix],
-        ) {
-            push_nul_paths(&mut paths, &listed);
+    if let Some(unmerged) = git_stdout(root, &["ls-files", "-u", "-z", "--full-name", "--", prefix])
+    {
+        push_unmerged_paths(&mut paths, &unmerged);
+    }
+    // A resolved deletion is absent from the index. During a retry, do not add
+    // that path back from HEAD. The in-progress driver still needs both commits
+    // so a file that exists only on the other side is included.
+    if !retry_after_merge_driver(root) {
+        for commit in tip_commits(root) {
+            if let Some(listed) = git_stdout(
+                root,
+                &["ls-tree", "-r", "-z", "--name-only", &commit, prefix],
+            ) {
+                push_nul_paths(&mut paths, &listed);
+            }
         }
     }
     if paths.is_empty() {
@@ -420,6 +466,86 @@ fn push_nul_paths(paths: &mut Vec<String>, listed: &str) {
             continue;
         }
         paths.push(path.to_string());
+    }
+}
+
+fn push_unmerged_paths(paths: &mut Vec<String>, listed: &str) {
+    for record in listed.split('\0') {
+        let Some(path) = record.split('\t').nth(1) else {
+            continue;
+        };
+        if path.is_empty() || paths.iter().any(|existing| existing == path) {
+            continue;
+        }
+        paths.push(path.to_string());
+    }
+}
+
+fn retry_after_merge_driver(root: &Path) -> bool {
+    commits_being_merged().is_empty() && pick_head(root).is_none() && merge_head(root).is_some()
+}
+
+/// Cherry-pick and rebase apply a commit without exporting `GITHEAD_<oid>`.
+/// Some Git versions also call the merge driver before writing `CHERRY_PICK_HEAD`.
+fn pick_head(root: &Path) -> Option<String> {
+    for name in ["CHERRY_PICK_HEAD", "REBASE_HEAD"] {
+        if let Some(oid) = verified_commit(root, name) {
+            return Some(oid);
+        }
+    }
+    #[cfg(unix)]
+    {
+        if let Some(oid) = cherry_pick_from_parent(root) {
+            return Some(oid);
+        }
+    }
+    None
+}
+
+fn verified_commit(root: &Path, name: &str) -> Option<String> {
+    let oid = git_stdout(root, &["rev-parse", "-q", "--verify", name])?;
+    let oid = oid.trim();
+    if oid.is_empty() {
+        None
+    } else {
+        Some(oid.to_string())
+    }
+}
+
+#[cfg(unix)]
+fn cherry_pick_from_parent(root: &Path) -> Option<String> {
+    let ppid = std::os::unix::process::parent_id();
+    let output = Command::new("ps")
+        .args(["-o", "args=", "-p", &ppid.to_string()])
+        .output()
+        .ok()?;
+    let args = String::from_utf8_lossy(&output.stdout);
+    if !args.split_whitespace().any(|token| token == "cherry-pick") {
+        return None;
+    }
+    let mut picked = None;
+    for token in args.split_whitespace() {
+        if token == "git"
+            || token.ends_with("/git")
+            || token == "cherry-pick"
+            || token.starts_with('-')
+        {
+            continue;
+        }
+        if let Some(oid) = verified_commit(root, &format!("{token}^{{commit}}")) {
+            picked = Some(oid);
+        }
+    }
+    picked
+}
+
+fn merge_head(root: &Path) -> Option<String> {
+    let oid = git_stdout(root, &["rev-parse", "-q", "--verify", "MERGE_HEAD"])?;
+    let oid = oid.trim();
+    if oid.is_empty() {
+        None
+    } else {
+        Some(oid.to_string())
     }
 }
 
@@ -442,12 +568,14 @@ fn tip_commits(root: &Path) -> Vec<String> {
 fn other_commits(root: &Path) -> Vec<String> {
     let mut others = commits_being_merged();
     if others.is_empty()
-        && let Some(merge_head) = git_stdout(root, &["rev-parse", "-q", "--verify", "MERGE_HEAD"])
+        && let Some(oid) = pick_head(root)
     {
-        let merge_head = merge_head.trim().to_string();
-        if !merge_head.is_empty() {
-            others.push(merge_head);
-        }
+        others.push(oid);
+    }
+    if others.is_empty()
+        && let Some(oid) = merge_head(root)
+    {
+        others.push(oid);
     }
     others
 }
@@ -461,7 +589,24 @@ fn merged_file_text(root: &Path, rel: &str) -> DiagnosticResult<String> {
         if let Some(merged) = merged_file_from_heads(root, rel) {
             return merged;
         }
-    } else if git_stdout(root, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_some() {
+    } else if pick_head(root).is_some() {
+        let current = stage_text(root, rel, 2);
+        let other = stage_text(root, rel, 3);
+        if current.is_some() || other.is_some() {
+            return merged_file_from_index(root, rel);
+        }
+        // The sequencer has not written the merge result yet, so stage 0 is
+        // still the pre-pick blob. A staged resolution differs from that blob.
+        if let Some(staged) = stage_text(root, rel, 0) {
+            let head = blob_text(root, "HEAD", rel);
+            if !head.trim().is_empty() && staged != head {
+                return Ok(staged);
+            }
+        }
+        if let Some(merged) = merged_file_from_heads(root, rel) {
+            return merged;
+        }
+    } else if merge_head(root).is_some() {
         return merged_file_from_index(root, rel);
     }
     merged_file_from_index(root, rel)
@@ -493,15 +638,24 @@ fn merged_file_from_heads(root: &Path, rel: &str) -> Option<DiagnosticResult<Str
     let mut current = blob_text(root, "HEAD", rel);
     let mut saw = !current.trim().is_empty();
     for other_commit in others {
-        let base = git_stdout(root, &["merge-base", "HEAD", &other_commit])?;
-        let base = base.trim();
-        let mut ancestor = blob_text(root, base, rel);
+        // `merge-base` fails when the histories are unrelated. That ancestor is
+        // empty, and the field merge still unions both tips.
+        let base = git_stdout(root, &["merge-base", "HEAD", &other_commit]);
+        let mut ancestor = match base.as_deref().map(str::trim) {
+            Some(base) if !base.is_empty() => blob_text(root, base, rel),
+            _ => String::new(),
+        };
         let mut other = blob_text(root, &other_commit, rel);
         let id = artifact_id(&current)
             .or_else(|| artifact_id(&other))
             .or_else(|| artifact_id(&ancestor));
         if let Some(id) = id {
-            if ancestor.trim().is_empty() {
+            if ancestor.trim().is_empty()
+                && let Some(base) = base
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|base| !base.is_empty())
+            {
                 ancestor = blob_with_id(root, base, rel, &id).unwrap_or(ancestor);
             }
             if current.trim().is_empty() {
@@ -1044,9 +1198,12 @@ fn read_side(path: &Path, label: &str) -> DiagnosticResult<String> {
     })
 }
 
-fn is_docs_markdown(path: &str) -> bool {
+fn is_docs_markdown(config: &Config, path: &str) -> bool {
     let normalized = path.replace('\\', "/");
-    normalized.contains("docs/") && normalized.ends_with(".md")
+    let docs = docs_output_rel(config);
+    normalized.ends_with(".md")
+        && (normalized.starts_with(&format!("{docs}/"))
+            || normalized.contains(&format!("/{docs}/")))
 }
 
 fn is_gov_toml(path: &str) -> bool {
@@ -1483,6 +1640,34 @@ acceptance_criteria = [
         let merged = super::merged_file_text(root, rel).unwrap();
         assert!(merged.contains("Resolved"), "{merged}");
         assert!(!merged.contains("<<<<<<<"), "{merged}");
+    }
+
+    #[test]
+    fn a_retry_does_not_reload_a_clause_deleted_from_the_index() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        git(root, &["init", "-b", "main"]);
+        git(root, &["config", "user.email", "dev@example.com"]);
+        git(root, &["config", "user.name", "Dev"]);
+        let keep = "gov/rfc/RFC-0001/clauses/C-KEEP.toml";
+        let old = "gov/rfc/RFC-0001/clauses/C-OLD.toml";
+        std::fs::create_dir_all(root.join("gov/rfc/RFC-0001/clauses")).unwrap();
+        std::fs::write(root.join(keep), "id = \"C-KEEP\"\n").unwrap();
+        std::fs::write(root.join(old), "id = \"C-OLD\"\n").unwrap();
+        git(root, &["add", "gov/rfc"]);
+        git(root, &["commit", "-m", "base"]);
+        git(root, &["rm", "--cached", old]);
+        let other = git_text(root, &["rev-parse", "HEAD"]);
+        std::fs::write(root.join(".git/MERGE_HEAD"), format!("{other}\n")).unwrap();
+        let paths = super::source_paths(root, "gov/rfc/RFC-0001");
+        assert!(
+            paths.iter().any(|path| path.ends_with("C-KEEP.toml")),
+            "{paths:?}"
+        );
+        assert!(
+            !paths.iter().any(|path| path.ends_with("C-OLD.toml")),
+            "{paths:?}"
+        );
     }
 
     #[test]

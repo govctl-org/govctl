@@ -928,6 +928,153 @@ fn a_rename_keeps_the_other_sides_edit_in_the_projection() -> TestResult {
     Ok(())
 }
 
+#[test]
+fn merge_driver_uses_the_configured_docs_output() -> TestResult {
+    let temp = init_project()?;
+    let dir = temp.path();
+    let config = dir.join("gov/config.toml");
+    let text = fs::read_to_string(&config)?
+        .replace("docs_output = \"docs\"", "docs_output = \"docs/generated\"");
+    fs::write(&config, text)?;
+    Command::new("git")
+        .args(["init"])
+        .current_dir(dir)
+        .status()?;
+    let installed = run_commands(dir, &[&["merge-driver", "install"]])?;
+    assert!(installed.contains("exit: 0"), "{installed}");
+    let attributes = fs::read_to_string(dir.join(".gitattributes"))?;
+    assert!(
+        attributes.contains("docs/generated/adr/**/*.md merge=govctl"),
+        "{attributes}"
+    );
+    assert!(
+        !attributes.contains("docs/adr/**/*.md merge=govctl"),
+        "{attributes}"
+    );
+
+    fs::create_dir_all(dir.join("gov/adr"))?;
+    fs::write(
+        dir.join("gov/adr/ADR-0001.toml"),
+        adr_toml("ADR-0001", "Base", "[\"RFC-0001\"]"),
+    )?;
+    let rendered = run_commands(dir, &[&["adr", "render", "ADR-0001"]])?;
+    assert!(rendered.contains("exit: 0"), "{rendered}");
+    let projection = dir.join("docs/generated/adr/ADR-0001.md");
+    let expected = fs::read_to_string(&projection)?;
+    let current = dir.join("current.md");
+    fs::write(&current, "junk\n")?;
+    fs::write(dir.join("ancestor.md"), "ancestor\n")?;
+    fs::write(dir.join("other.md"), "other\n")?;
+    let output = run_commands(
+        dir,
+        &[&[
+            "merge-driver",
+            "merge",
+            "ancestor.md",
+            "current.md",
+            "other.md",
+            "docs/generated/adr/ADR-0001.md",
+        ]],
+    )?;
+    assert!(output.contains("exit: 0"), "{output}");
+    assert_eq!(fs::read_to_string(&current)?, expected);
+    Ok(())
+}
+
+#[test]
+fn cherry_pick_keeps_both_sides_in_the_projection() -> TestResult {
+    let temp = init_project()?;
+    let dir = temp.path();
+    init_git(dir)?;
+    fs::create_dir_all(dir.join("gov/adr"))?;
+    let adr = dir.join("gov/adr/ADR-0001.toml");
+    fs::write(&adr, adr_toml("ADR-0001", "Base", "[\"RFC-0001\"]"))?;
+    assert!(run_commands(dir, &[&["adr", "render", "ADR-0001"]])?.contains("exit: 0"));
+    commit_all(dir, "base")?;
+
+    Command::new("git")
+        .args(["checkout", "-b", "picked"])
+        .current_dir(dir)
+        .status()?;
+    fs::write(
+        &adr,
+        fs::read_to_string(&adr)?.replace("consequences = \"Base\"", "consequences = \"Picked\""),
+    )?;
+    assert!(run_commands(dir, &[&["adr", "render", "ADR-0001"]])?.contains("exit: 0"));
+    commit_all(dir, "picked")?;
+
+    Command::new("git")
+        .args(["checkout", "main"])
+        .current_dir(dir)
+        .status()?;
+    fs::write(
+        &adr,
+        fs::read_to_string(&adr)?.replace("decision = \"Base\"", "decision = \"Current\""),
+    )?;
+    assert!(run_commands(dir, &[&["adr", "render", "ADR-0001"]])?.contains("exit: 0"));
+    commit_all(dir, "current")?;
+    assert!(run_commands(dir, &[&["merge-driver", "install"]])?.contains("exit: 0"));
+
+    let pick = Command::new("git")
+        .args(["cherry-pick", "picked"])
+        .current_dir(dir)
+        .output()?;
+    let pick_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&pick.stdout),
+        String::from_utf8_lossy(&pick.stderr)
+    );
+    assert!(pick.status.success(), "{pick_text}");
+    let rendered = fs::read_to_string(dir.join("docs/adr/ADR-0001.md"))?;
+    let toml = fs::read_to_string(&adr)?;
+    assert!(
+        rendered.contains("Picked"),
+        "toml:\n{toml}\nmarkdown:\n{rendered}\npick:\n{pick_text}"
+    );
+    assert!(rendered.contains("Current"), "{rendered}");
+    Ok(())
+}
+
+#[test]
+fn unrelated_histories_keep_both_ref_lists_in_the_projection() -> TestResult {
+    let temp = init_project()?;
+    let dir = temp.path();
+    init_git(dir)?;
+    fs::create_dir_all(dir.join("gov/adr"))?;
+    let adr = dir.join("gov/adr/ADR-0001.toml");
+    fs::write(&adr, adr_toml("ADR-0001", "Base", "[\"RFC-0001\"]"))?;
+    assert!(run_commands(dir, &[&["adr", "render", "ADR-0001"]])?.contains("exit: 0"));
+    commit_all(dir, "main")?;
+
+    Command::new("git")
+        .args(["checkout", "--orphan", "side"])
+        .current_dir(dir)
+        .status()?;
+    fs::write(&adr, adr_toml("ADR-0001", "Base", "[\"RFC-0002\"]"))?;
+    assert!(run_commands(dir, &[&["adr", "render", "ADR-0001"]])?.contains("exit: 0"));
+    commit_all(dir, "side")?;
+
+    Command::new("git")
+        .args(["checkout", "main"])
+        .current_dir(dir)
+        .status()?;
+    assert!(run_commands(dir, &[&["merge-driver", "install"]])?.contains("exit: 0"));
+    let merge = Command::new("git")
+        .args(["merge", "side", "--allow-unrelated-histories", "--no-edit"])
+        .current_dir(dir)
+        .output()?;
+    let merge_text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&merge.stdout),
+        String::from_utf8_lossy(&merge.stderr)
+    );
+    assert!(merge.status.success(), "{merge_text}");
+    let rendered = fs::read_to_string(dir.join("docs/adr/ADR-0001.md"))?;
+    assert!(rendered.contains("RFC-0001"), "{rendered}\n{merge_text}");
+    assert!(rendered.contains("RFC-0002"), "{rendered}");
+    Ok(())
+}
+
 fn adr_toml(id: &str, decision: &str, refs: &str) -> String {
     format!(
         r#"[govctl]
