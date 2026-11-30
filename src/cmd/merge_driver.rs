@@ -514,15 +514,24 @@ fn verified_commit(root: &Path, name: &str) -> Option<String> {
 
 #[cfg(unix)]
 fn cherry_pick_from_parent(root: &Path) -> Option<String> {
-    let ppid = std::os::unix::process::parent_id();
-    let output = Command::new("ps")
-        .args(["-o", "args=", "-p", &ppid.to_string()])
-        .output()
-        .ok()?;
-    let args = String::from_utf8_lossy(&output.stdout);
-    if !args.split_whitespace().any(|token| token == "cherry-pick") {
-        return None;
+    // Git runs the driver through a shell, so the `cherry-pick` command can be
+    // a grandparent rather than the direct parent. Linux CI does that.
+    let mut pid = std::os::unix::process::parent_id();
+    for _ in 0..6 {
+        let args = process_args(pid)?;
+        if args.split_whitespace().any(|token| token == "cherry-pick") {
+            return commit_from_cherry_pick_args(root, &args);
+        }
+        pid = parent_pid(pid)?;
+        if pid <= 1 {
+            break;
+        }
     }
+    None
+}
+
+#[cfg(unix)]
+fn commit_from_cherry_pick_args(root: &Path, args: &str) -> Option<String> {
     let mut picked = None;
     for token in args.split_whitespace() {
         if token == "git"
@@ -537,6 +546,44 @@ fn cherry_pick_from_parent(root: &Path) -> Option<String> {
         }
     }
     picked
+}
+
+#[cfg(unix)]
+fn process_args(pid: u32) -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        let raw = std::fs::read(format!("/proc/{pid}/cmdline")).ok()?;
+        let text = String::from_utf8_lossy(&raw).replace('\0', " ");
+        if !text.trim().is_empty() {
+            return Some(text);
+        }
+    }
+    let output = Command::new("ps")
+        .args(["-o", "args=", "-p", &pid.to_string()])
+        .output()
+        .ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if text.is_empty() { None } else { Some(text) }
+}
+
+#[cfg(unix)]
+fn parent_pid(pid: u32) -> Option<u32> {
+    #[cfg(target_os = "linux")]
+    {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        let rest = stat.rsplit_once(')')?.1;
+        let ppid = rest.split_whitespace().nth(1)?;
+        return ppid.parse().ok();
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let output = Command::new("ps")
+            .args(["-o", "ppid=", "-p", &pid.to_string()])
+            .output()
+            .ok()?;
+        let text = String::from_utf8_lossy(&output.stdout);
+        text.trim().parse().ok()
+    }
 }
 
 fn merge_head(root: &Path) -> Option<String> {
