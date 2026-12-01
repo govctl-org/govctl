@@ -160,15 +160,7 @@ fn commit_ops(
                     }
                 }
                 FileOp::Rename { from, to } => {
-                    if to.symlink_metadata().is_ok() && !is_same_entry(from, to) {
-                        return Err(Diagnostic::new(
-                            DiagnosticCode::E0504PathConflict,
-                            format!("Rename target already exists: {}", to.display()),
-                            to.display().to_string(),
-                        ));
-                    }
-                    fs::rename(from, to)
-                        .map_err(|err| io_error(from, "rename migrated file", err))?;
+                    move_no_replace(from, to).map_err(|err| rename_error(from, to, err))?;
                     applied.push(AppliedOp::RenameBack {
                         from: from.clone(),
                         to: to.clone(),
@@ -226,8 +218,9 @@ fn rollback_applied(applied: &[AppliedOp]) -> DiagnosticResult<()> {
                     err,
                 )),
             },
-            AppliedOp::RenameBack { from, to } => fs::rename(to, from)
-                .map_err(|err| io_error(to, "rename file back during migration rollback", err)),
+            AppliedOp::RenameBack { from, to } => {
+                move_no_replace(to, from).map_err(|err| rename_error(to, from, err))
+            }
         };
         if first_error.is_none() {
             first_error = result.err();
@@ -268,8 +261,35 @@ enum CommitFailure {
     },
 }
 
-/// A case-only rename on a case-insensitive file system sees its own source
-/// at the target path. Any other entry there must not be replaced.
+/// Move `from` to `to` without ever replacing an entry at `to`.
+///
+/// `hard_link` fails atomically when anything already occupies `to`, so a file
+/// created there after planning is never overwritten. A case-only rename on a
+/// case-insensitive file system sees its own source at `to` and is the only
+/// move that may use `rename`.
+fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
+    if is_same_entry(from, to) {
+        return fs::rename(from, to);
+    }
+    fs::hard_link(from, to)?;
+    if let Err(err) = fs::remove_file(from) {
+        let _ = fs::remove_file(to);
+        return Err(err);
+    }
+    Ok(())
+}
+
+fn rename_error(from: &Path, to: &Path, err: io::Error) -> Diagnostic {
+    if err.kind() == io::ErrorKind::AlreadyExists {
+        return Diagnostic::new(
+            DiagnosticCode::E0504PathConflict,
+            format!("Rename target already exists: {}", to.display()),
+            to.display().to_string(),
+        );
+    }
+    io_error(from, "rename migrated file", err)
+}
+
 fn is_same_entry(from: &Path, to: &Path) -> bool {
     #[cfg(unix)]
     {

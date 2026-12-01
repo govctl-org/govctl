@@ -160,3 +160,60 @@ fn execute_ops_renames_back_when_a_later_rename_target_exists()
     assert!(!config.gov_root.join("ADR-0001.toml").exists());
     Ok(())
 }
+
+#[cfg(unix)]
+#[test]
+fn execute_ops_never_replaces_a_dangling_symlink_at_the_rename_target()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let source = config.gov_root.join("ADR-0001-slug.toml");
+    let target = config.gov_root.join("ADR-0001.toml");
+    fs::write(&source, "source")?;
+    std::os::unix::fs::symlink(config.gov_root.join("missing.toml"), &target)?;
+
+    let result = execute_ops(
+        &config,
+        &[FileOp::Rename {
+            from: source.clone(),
+            to: target.clone(),
+        }],
+    );
+
+    let Err(err) = result else {
+        return Err("an occupied rename target must be rejected".into());
+    };
+    assert!(err.message.contains("already exists"), "{}", err.message);
+    assert_eq!(fs::read_to_string(&source)?, "source");
+    assert!(fs::symlink_metadata(&target)?.file_type().is_symlink());
+    Ok(())
+}
+
+#[test]
+fn execute_ops_renames_a_file_whose_name_differs_only_in_case()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let source = config.gov_root.join("adr-0001.toml");
+    let target = config.gov_root.join("ADR-0001.toml");
+    fs::write(&source, "content")?;
+
+    execute_ops(
+        &config,
+        &[FileOp::Rename {
+            from: source,
+            to: target.clone(),
+        }],
+    )?;
+
+    let names: Vec<String> = fs::read_dir(&config.gov_root)?
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".toml"))
+        .collect();
+    assert_eq!(names, vec!["ADR-0001.toml".to_string()]);
+    assert_eq!(fs::read_to_string(&target)?, "content");
+    Ok(())
+}
