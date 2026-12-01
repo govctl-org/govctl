@@ -263,12 +263,12 @@ enum CommitFailure {
 
 /// Move `from` to `to` without ever replacing an entry at `to`.
 ///
-/// `hard_link` fails atomically when anything already occupies `to`, so a file
-/// created there after planning is never overwritten. A case-only rename on a
-/// case-insensitive file system sees its own source at `to` and is the only
-/// move that may use `rename`.
+/// `hard_link` fails atomically when anything already occupies `to`, including
+/// another hard link to the same file, so an entry created there after planning
+/// is never overwritten. Only a case-only rename on a case-insensitive file
+/// system, where `to` resolves to the source's own entry, uses `rename`.
 fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
-    if is_same_entry(from, to) {
+    if is_case_alias(from, to) {
         return fs::rename(from, to);
     }
     fs::hard_link(from, to)?;
@@ -290,25 +290,29 @@ fn rename_error(from: &Path, to: &Path, err: io::Error) -> Diagnostic {
     io_error(from, "rename migrated file", err)
 }
 
-fn is_same_entry(from: &Path, to: &Path) -> bool {
-    #[cfg(unix)]
+/// `to` is the source's own directory entry seen through a case-insensitive
+/// file system: the names differ only in ASCII case, `to` resolves, and the
+/// directory holds no separate entry with exactly `to`'s name.
+fn is_case_alias(from: &Path, to: &Path) -> bool {
+    let (Some(parent), Some(from_name), Some(to_name)) =
+        (from.parent(), from.file_name(), to.file_name())
+    else {
+        return false;
+    };
+    if to.parent() != Some(parent)
+        || from_name == to_name
+        || !from_name
+            .to_string_lossy()
+            .eq_ignore_ascii_case(&to_name.to_string_lossy())
+        || to.symlink_metadata().is_err()
     {
-        use std::os::unix::fs::MetadataExt;
-        match (fs::symlink_metadata(from), fs::symlink_metadata(to)) {
-            (Ok(from), Ok(to)) => from.dev() == to.dev() && from.ino() == to.ino(),
-            _ => false,
-        }
+        return false;
     }
-    #[cfg(not(unix))]
-    {
-        from.parent() == to.parent()
-            && match (from.file_name(), to.file_name()) {
-                (Some(from), Some(to)) => from
-                    .to_string_lossy()
-                    .eq_ignore_ascii_case(&to.to_string_lossy()),
-                _ => false,
-            }
-    }
+    fs::read_dir(parent).is_ok_and(|entries| {
+        !entries
+            .filter_map(Result::ok)
+            .any(|entry| entry.file_name() == to_name)
+    })
 }
 
 fn io_error(path: &Path, action: &str, err: io::Error) -> Diagnostic {

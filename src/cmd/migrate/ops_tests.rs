@@ -217,3 +217,60 @@ fn execute_ops_renames_a_file_whose_name_differs_only_in_case()
     assert_eq!(fs::read_to_string(&target)?, "content");
     Ok(())
 }
+
+/// A hard link to the source that appears at the target after planning
+/// occupies the target. The move must fail and leave both names in place
+/// rather than treat the link as the source itself.
+#[test]
+fn execute_ops_rejects_a_hard_link_created_at_the_target_after_planning()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let source = config.gov_root.join("ADR-0001-slug.toml");
+    let target = config.gov_root.join("ADR-0001.toml");
+    fs::write(&source, "source")?;
+    let ops = [FileOp::Rename {
+        from: source.clone(),
+        to: target.clone(),
+    }];
+    fs::hard_link(&source, &target)?;
+
+    let Err(err) = execute_ops(&config, &ops) else {
+        return Err("a hard link at the target must be rejected".into());
+    };
+    assert!(err.message.contains("already exists"), "{}", err.message);
+    assert_eq!(fs::read_to_string(&source)?, "source");
+    assert_eq!(fs::read_to_string(&target)?, "source");
+    Ok(())
+}
+
+/// On a case-sensitive file system, a hard link whose name differs from the
+/// source only in case is a separate entry, not a case alias.
+#[test]
+fn execute_ops_rejects_a_case_variant_hard_link_at_the_target()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let source = config.gov_root.join("adr-0001.toml");
+    let target = config.gov_root.join("ADR-0001.toml");
+    fs::write(&source, "source")?;
+    if fs::hard_link(&source, &target).is_err() {
+        // Case-insensitive file system: both names are one entry.
+        return Ok(());
+    }
+
+    let Err(err) = execute_ops(
+        &config,
+        &[FileOp::Rename {
+            from: source.clone(),
+            to: target.clone(),
+        }],
+    ) else {
+        return Err("a case-variant hard link at the target must be rejected".into());
+    };
+    assert!(err.message.contains("already exists"), "{}", err.message);
+    assert!(source.exists() && target.exists());
+    Ok(())
+}
