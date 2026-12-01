@@ -53,15 +53,6 @@ pub(super) fn create(
     // The file name is the ID. A title slug is not part of the name, and a
     // second counter is not used when two titles match.
     let work_path = work_dir.join(format!("{work_id}.toml"));
-    // [[RFC-0002:C-ARTIFACT-FILE]]: any directory entry, including a dangling
-    // symlink, occupies the path.
-    if work_path.symlink_metadata().is_ok() {
-        return Err(Diagnostic::new(
-            DiagnosticCode::E0401WorkSchemaInvalid,
-            format!("Work item file already exists: {}", work_path.display()),
-            work_id,
-        ));
-    }
 
     let (status, started) = if active {
         (WorkItemStatus::Active, Some(date.clone()))

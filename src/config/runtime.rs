@@ -90,9 +90,11 @@ impl Config {
                 schema_version,
                 config_path.display().to_string(),
             )?;
-            // [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]: versions 4 and 5 must migrate
-            // before normal commands load the project.
-            if matches!(schema_version, 4 | 5) && !allow_outdated_schema {
+            // [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]: from version 4, an outdated
+            // project must migrate before normal commands load it.
+            if (4..crate::cmd::migrate::CURRENT_SCHEMA_VERSION).contains(&schema_version)
+                && !allow_outdated_schema
+            {
                 return Err(Diagnostic::new(
                     DiagnosticCode::E0505MigrationRequired,
                     format!(

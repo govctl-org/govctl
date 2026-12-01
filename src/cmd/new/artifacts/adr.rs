@@ -39,13 +39,6 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
     let adr_id = format!("ADR-{next_num:04}");
     // [[RFC-0002:C-ARTIFACT-FILE]]: the file name is the ID. The title is not part of it.
     let adr_path = adr_dir.join(format!("{adr_id}.toml"));
-    if adr_path.symlink_metadata().is_ok() {
-        return Err(Diagnostic::new(
-            DiagnosticCode::E0301AdrSchemaInvalid,
-            format!("ADR file already exists: {}", adr_path.display()),
-            adr_id,
-        ));
-    }
 
     let spec = AdrSpec {
         govctl: AdrMeta::new(adr_id.clone(), title, AdrStatus::Proposed, today()),

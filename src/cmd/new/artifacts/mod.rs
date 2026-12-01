@@ -26,7 +26,8 @@ pub(super) fn write_new_artifact_toml<T: Serialize>(
     write_file(path, &content, op, Some(&config.display_path(path)))
 }
 
-/// Like [`write_new_artifact_toml`], but fails when any entry already occupies `path`.
+/// Like [`write_new_artifact_toml`], but fails when any entry already occupies
+/// `path`, including a dangling symlink. [[RFC-0002:C-ARTIFACT-FILE]]
 pub(super) fn write_new_artifact_toml_exclusive<T: Serialize>(
     config: &Config,
     path: &Path,
@@ -36,6 +37,17 @@ pub(super) fn write_new_artifact_toml_exclusive<T: Serialize>(
     label: &str,
     op: WriteOp,
 ) -> DiagnosticResult<()> {
+    if path.symlink_metadata().is_ok() {
+        let mut kind = label.to_string();
+        if let Some(first) = kind.get_mut(..1) {
+            first.make_ascii_uppercase();
+        }
+        return Err(Diagnostic::new(
+            schema_error,
+            format!("{kind} file already exists: {}", path.display()),
+            config.display_path(path).display().to_string(),
+        ));
+    }
     let content = render_new_artifact_toml(config, path, value, schema, schema_error, label)?;
     crate::write::write_file_create_new(path, &content, op, Some(&config.display_path(path)))
 }

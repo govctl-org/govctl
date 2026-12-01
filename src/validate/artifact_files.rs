@@ -4,7 +4,6 @@ use super::ValidationResult;
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::model::ProjectIndex;
-use std::path::Path;
 
 /// From schema version 6, each ADR and Work Item file is named `{id}.toml`.
 pub(super) fn validate_artifact_file_names(
@@ -39,13 +38,11 @@ pub(super) fn validate_artifact_file_names(
             code,
             format!(
                 "{kind} {id} must be stored in {}",
-                config.display_path(&expected_path(path, id)).display()
+                config
+                    .display_path(&path.with_file_name(format!("{id}.toml")))
+                    .display()
             ),
             config.display_path(path).display().to_string(),
         ));
     }
-}
-
-fn expected_path(path: &Path, id: &str) -> std::path::PathBuf {
-    path.with_file_name(format!("{id}.toml"))
 }
