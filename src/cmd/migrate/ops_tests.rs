@@ -274,3 +274,50 @@ fn execute_ops_rejects_a_case_variant_hard_link_at_the_target()
     assert!(source.exists() && target.exists());
     Ok(())
 }
+
+fn staged_leftovers(dir: &std::path::Path) -> Result<Vec<String>, std::io::Error> {
+    Ok(fs::read_dir(dir)?
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with(".govctl-move-"))
+        .collect())
+}
+
+/// The temporary link used to move a file is removed whether the move
+/// succeeds or the target turns out to be occupied.
+#[test]
+fn execute_ops_leaves_no_staged_link_after_success_or_rejection()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let moved = config.gov_root.join("ADR-0001-slug.toml");
+    let blocked = config.gov_root.join("ADR-0002-slug.toml");
+    let occupied = config.gov_root.join("ADR-0002.toml");
+    fs::write(&moved, "moved")?;
+    fs::write(&blocked, "blocked")?;
+    fs::write(&occupied, "kept")?;
+
+    execute_ops(
+        &config,
+        &[FileOp::Rename {
+            from: moved,
+            to: config.gov_root.join("ADR-0001.toml"),
+        }],
+    )?;
+    assert!(
+        execute_ops(
+            &config,
+            &[FileOp::Rename {
+                from: blocked.clone(),
+                to: occupied.clone(),
+            }],
+        )
+        .is_err()
+    );
+
+    assert_eq!(staged_leftovers(&config.gov_root)?, Vec::<String>::new());
+    assert_eq!(fs::read_to_string(&blocked)?, "blocked");
+    assert_eq!(fs::read_to_string(&occupied)?, "kept");
+    Ok(())
+}

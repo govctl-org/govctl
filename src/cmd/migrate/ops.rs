@@ -263,17 +263,34 @@ enum CommitFailure {
 
 /// Move `from` to `to` without ever replacing an entry at `to`.
 ///
-/// `hard_link` fails atomically when anything already occupies `to`, including
-/// another hard link to the same file, so an entry created there after planning
-/// is never overwritten. Only a case-only rename on a case-insensitive file
-/// system, where `to` resolves to the source's own entry, uses `rename`.
+/// The source is first linked to a unique temporary name and its own name is
+/// removed. Claiming `to` is then a single `hard_link`, which fails atomically
+/// when anything occupies it, including another hard link to the same file.
+/// There is no check-then-act step for a concurrent change to slip into. Because
+/// the source name is already gone, a case-only rename on a case-insensitive
+/// file system needs no special case. If `to` is occupied, the source name is
+/// restored from the temporary link.
 fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
-    if is_case_alias(from, to) {
-        return fs::rename(from, to);
-    }
-    fs::hard_link(from, to)?;
-    if let Err(err) = fs::remove_file(from) {
-        let _ = fs::remove_file(to);
+    let parent = from
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    // Removed on drop.
+    let staged = tempfile::Builder::new()
+        .prefix(".govctl-move-")
+        .make_in(parent, |path| fs::hard_link(from, path))?;
+    fs::remove_file(from)?;
+    if let Err(err) = fs::hard_link(staged.path(), to) {
+        if let Err(restore) = fs::hard_link(staged.path(), from) {
+            let kept = staged.into_temp_path().keep().map_err(|err| err.error)?;
+            return Err(io::Error::new(
+                restore.kind(),
+                format!(
+                    "{err}; the source could not be restored ({restore}); its content is kept at {}",
+                    kept.display()
+                ),
+            ));
+        }
         return Err(err);
     }
     Ok(())
@@ -288,31 +305,6 @@ fn rename_error(from: &Path, to: &Path, err: io::Error) -> Diagnostic {
         );
     }
     io_error(from, "rename migrated file", err)
-}
-
-/// `to` is the source's own directory entry seen through a case-insensitive
-/// file system: the names differ only in ASCII case, `to` resolves, and the
-/// directory holds no separate entry with exactly `to`'s name.
-fn is_case_alias(from: &Path, to: &Path) -> bool {
-    let (Some(parent), Some(from_name), Some(to_name)) =
-        (from.parent(), from.file_name(), to.file_name())
-    else {
-        return false;
-    };
-    if to.parent() != Some(parent)
-        || from_name == to_name
-        || !from_name
-            .to_string_lossy()
-            .eq_ignore_ascii_case(&to_name.to_string_lossy())
-        || to.symlink_metadata().is_err()
-    {
-        return false;
-    }
-    fs::read_dir(parent).is_ok_and(|entries| {
-        !entries
-            .filter_map(Result::ok)
-            .any(|entry| entry.file_name() == to_name)
-    })
 }
 
 fn io_error(path: &Path, action: &str, err: io::Error) -> Diagnostic {
