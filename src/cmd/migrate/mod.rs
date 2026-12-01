@@ -383,14 +383,16 @@ fn migrate_inner(config: &Config, op: WriteOp) -> DiagnosticResult<Diagnostics> 
             .iter()
             .filter(|o| matches!(o, FileOp::Rename { .. }))
             .count();
-        if writes > 0 || deletes > 0 || renames > 0 {
-            let mut parts = vec![format!("{writes} file(s) written")];
-            if deletes > 0 {
-                parts.push(format!("{deletes} file(s) deleted"));
-            }
-            if renames > 0 {
-                parts.push(format!("{renames} file(s) renamed"));
-            }
+        let parts: Vec<String> = [
+            (writes, "written"),
+            (deletes, "deleted"),
+            (renames, "renamed"),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, verb)| format!("{count} file(s) {verb}"))
+        .collect();
+        if !parts.is_empty() {
             ui::success(format!("Migrated: {}", parts.join(", ")));
         } else {
             ui::success(format!("Schema version bumped to {CURRENT_SCHEMA_VERSION}"));

@@ -36,3 +36,6 @@ text = "migration fails without mutation on an unloadable file, a duplicate ID, 
 category = "changed"
 status = "done"
 text = "normal commands reject a schema version 5 project and instruct the user to run govctl migrate"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

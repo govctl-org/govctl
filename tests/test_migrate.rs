@@ -935,7 +935,9 @@ fn slug_named_project() -> Result<tempfile::TempDir, Box<dyn std::error::Error>>
     Ok(temp_dir)
 }
 
-fn dir_snapshot(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, Box<dyn std::error::Error>> {
+type DirSnapshot = Vec<(String, Vec<u8>)>;
+
+fn dir_snapshot(dir: &Path) -> Result<DirSnapshot, Box<dyn std::error::Error>> {
     let mut files = Vec::new();
     for entry in fs::read_dir(dir)? {
         let path = entry?.path();
@@ -953,8 +955,8 @@ fn dir_snapshot(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, Box<dyn std::error
 }
 
 fn renamed_to_ids(
-    before: &[(String, Vec<u8>)],
-    after: &[(String, Vec<u8>)],
+    before: &DirSnapshot,
+    after: &DirSnapshot,
 ) -> Result<bool, Box<dyn std::error::Error>> {
     let mut expected = Vec::new();
     for (_, bytes) in before {
@@ -963,7 +965,7 @@ fn renamed_to_ids(
         expected.push((format!("{id}.toml"), bytes.clone()));
     }
     expected.sort();
-    Ok(expected == after)
+    Ok(expected == *after)
 }
 
 // [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]]

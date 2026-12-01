@@ -160,7 +160,7 @@ fn commit_ops(
                     }
                 }
                 FileOp::Rename { from, to } => {
-                    if to.symlink_metadata().is_ok() && !is_case_alias(from, to) {
+                    if to.symlink_metadata().is_ok() && !is_same_entry(from, to) {
                         return Err(Diagnostic::new(
                             DiagnosticCode::E0504PathConflict,
                             format!("Rename target already exists: {}", to.display()),
@@ -269,15 +269,26 @@ enum CommitFailure {
 }
 
 /// A case-only rename on a case-insensitive file system sees its own source
-/// at the target path.
-fn is_case_alias(from: &Path, to: &Path) -> bool {
-    from.parent() == to.parent()
-        && match (from.file_name(), to.file_name()) {
-            (Some(from), Some(to)) => from
-                .to_string_lossy()
-                .eq_ignore_ascii_case(&to.to_string_lossy()),
+/// at the target path. Any other entry there must not be replaced.
+fn is_same_entry(from: &Path, to: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::symlink_metadata(from), fs::symlink_metadata(to)) {
+            (Ok(from), Ok(to)) => from.dev() == to.dev() && from.ino() == to.ino(),
             _ => false,
         }
+    }
+    #[cfg(not(unix))]
+    {
+        from.parent() == to.parent()
+            && match (from.file_name(), to.file_name()) {
+                (Some(from), Some(to)) => from
+                    .to_string_lossy()
+                    .eq_ignore_ascii_case(&to.to_string_lossy()),
+                _ => false,
+            }
+    }
 }
 
 fn io_error(path: &Path, action: &str, err: io::Error) -> Diagnostic {
