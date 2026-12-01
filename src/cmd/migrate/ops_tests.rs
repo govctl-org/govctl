@@ -321,3 +321,41 @@ fn execute_ops_leaves_no_staged_link_after_success_or_rejection()
     assert_eq!(fs::read_to_string(&occupied)?, "kept");
     Ok(())
 }
+
+/// When the target is occupied and the source name is also taken before it
+/// can be restored, the content survives under the temporary name and the
+/// diagnostic says where.
+#[test]
+fn move_reports_where_content_is_kept_when_the_source_cannot_be_restored()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let source = temp_dir.path().join("ADR-0001-slug.toml");
+    let target = temp_dir.path().join("ADR-0001.toml");
+    fs::write(&source, "original")?;
+
+    let result = move_no_replace_with(&source, &target, || {
+        let _ = fs::write(&target, "occupant");
+        let _ = fs::write(&source, "intruder");
+    });
+    let Err(err) = result else {
+        return Err("an occupied target must be rejected".into());
+    };
+    let diagnostic = rename_error(&source, &target, err);
+
+    assert_eq!(
+        diagnostic.code,
+        crate::diagnostic::DiagnosticCode::E0903UnexpectedError
+    );
+    let kept = std::path::PathBuf::from(&diagnostic.file);
+    assert!(
+        kept.file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with(".govctl-move-")),
+        "{}",
+        diagnostic.message
+    );
+    assert!(diagnostic.message.contains(&kept.display().to_string()));
+    assert_eq!(fs::read_to_string(&kept)?, "original");
+    assert_eq!(fs::read_to_string(&source)?, "intruder");
+    assert_eq!(fs::read_to_string(&target)?, "occupant");
+    Ok(())
+}

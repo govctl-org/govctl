@@ -270,7 +270,17 @@ enum CommitFailure {
 /// the source name is already gone, a case-only rename on a case-insensitive
 /// file system needs no special case. If `to` is occupied, the source name is
 /// restored from the temporary link.
-fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
+fn move_no_replace(from: &Path, to: &Path) -> Result<(), MoveError> {
+    move_no_replace_with(from, to, || {})
+}
+
+/// [`move_no_replace`] with a hook that runs just before the target is claimed,
+/// so tests can change both paths at that point.
+fn move_no_replace_with(
+    from: &Path,
+    to: &Path,
+    before_claim: impl FnOnce(),
+) -> Result<(), MoveError> {
     let parent = from
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -278,33 +288,72 @@ fn move_no_replace(from: &Path, to: &Path) -> io::Result<()> {
     // Removed on drop.
     let staged = tempfile::Builder::new()
         .prefix(".govctl-move-")
-        .make_in(parent, |path| fs::hard_link(from, path))?;
-    fs::remove_file(from)?;
-    if let Err(err) = fs::hard_link(staged.path(), to) {
-        if let Err(restore) = fs::hard_link(staged.path(), from) {
-            let kept = staged.into_temp_path().keep().map_err(|err| err.error)?;
-            return Err(io::Error::new(
-                restore.kind(),
-                format!(
-                    "{err}; the source could not be restored ({restore}); its content is kept at {}",
-                    kept.display()
-                ),
-            ));
-        }
-        return Err(err);
+        .make_in(parent, |path| fs::hard_link(from, path))
+        .map_err(MoveError::Io)?;
+    fs::remove_file(from).map_err(MoveError::Io)?;
+    before_claim();
+    let Err(claim) = fs::hard_link(staged.path(), to) else {
+        return Ok(());
+    };
+    if let Err(restore) = fs::hard_link(staged.path(), from) {
+        // Keep the only remaining name for the content.
+        let kept = match staged.into_temp_path().keep() {
+            Ok(path) => path,
+            Err(err) => {
+                let path = err.path.to_path_buf();
+                std::mem::forget(err.path);
+                path
+            }
+        };
+        return Err(MoveError::Unrestored {
+            claim,
+            restore,
+            kept,
+        });
     }
-    Ok(())
+    Err(if claim.kind() == io::ErrorKind::AlreadyExists {
+        MoveError::TargetOccupied
+    } else {
+        MoveError::Io(claim)
+    })
 }
 
-fn rename_error(from: &Path, to: &Path, err: io::Error) -> Diagnostic {
-    if err.kind() == io::ErrorKind::AlreadyExists {
-        return Diagnostic::new(
+enum MoveError {
+    TargetOccupied,
+    /// The target could not be claimed and the source name could not be
+    /// restored; the content survives only at `kept`.
+    Unrestored {
+        claim: io::Error,
+        restore: io::Error,
+        kept: PathBuf,
+    },
+    Io(io::Error),
+}
+
+fn rename_error(from: &Path, to: &Path, err: MoveError) -> Diagnostic {
+    match err {
+        MoveError::TargetOccupied => Diagnostic::new(
             DiagnosticCode::E0504PathConflict,
             format!("Rename target already exists: {}", to.display()),
             to.display().to_string(),
-        );
+        ),
+        MoveError::Unrestored {
+            claim,
+            restore,
+            kept,
+        } => Diagnostic::new(
+            DiagnosticCode::E0903UnexpectedError,
+            format!(
+                "Cannot rename {} to {} ({claim}), and {} could not be restored ({restore}); its content is kept at {}",
+                from.display(),
+                to.display(),
+                from.display(),
+                kept.display()
+            ),
+            kept.display().to_string(),
+        ),
+        MoveError::Io(err) => io_error(from, "rename migrated file", err),
     }
-    io_error(from, "rename migrated file", err)
 }
 
 fn io_error(path: &Path, action: &str, err: io::Error) -> Diagnostic {
