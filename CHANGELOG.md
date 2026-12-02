@@ -34,6 +34,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - migration fails without mutation on an unloadable file, a duplicate ID, or an occupied target, and dry-run reports each planned rename (WI-2026-12-01-001)
 - a test checks that the bundled JSON Schema ID patterns match the shared ID patterns (WI-2026-12-02-002)
 - the failure names every unloadable file of the kinds the command loads (WI-2026-12-02-004)
+- guard new writes {id}.toml and fails without modifying an existing entry at that path (WI-2026-12-02-006)
+- govctl check on a schema version 6 project rejects a Guard whose file stem differs from its ID and names the expected file (WI-2026-12-02-006)
+- govctl migrate from schema version 5 renames each mismatched Guard file to {id}.toml with unchanged content (WI-2026-12-02-006)
 
 ### Changed
 
@@ -54,6 +57,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - non-test code converts a path for diagnostics through one Config helper instead of display_path(..).display().to_string() (WI-2026-12-02-005)
 - edit commands decide which Work Item fields are lifecycle-owned from the generated edit rules (WI-2026-12-02-005)
 - the agent hook path check derives governed artifact directories from ArtifactKind (WI-2026-12-02-005)
+- this repository's Guard files are named by ID (WI-2026-12-02-006)
 
 ### Removed
 

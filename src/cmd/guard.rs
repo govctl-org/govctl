@@ -7,7 +7,7 @@ use crate::cmd::output::{print_json, print_toml, print_yaml, table_with_bold_hea
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
 use crate::model::{GuardCheck, GuardMeta, GuardSpec};
-use crate::parse::{load_guards, write_guard};
+use crate::parse::load_guards;
 use crate::ui;
 use crate::write::{WriteOp, create_dir_all};
 use slug::slugify;
@@ -41,8 +41,8 @@ pub fn new_guard(config: &Config, title: &str, op: WriteOp) -> DiagnosticResult<
         ));
     }
 
-    let filename = slug.to_lowercase().replace('_', "-");
-    let path = guard_dir.join(format!("{filename}.toml"));
+    // [[RFC-0002:C-ARTIFACT-FILE]]: the file name is the ID.
+    let path = guard_dir.join(format!("{id}.toml"));
 
     let spec = GuardSpec {
         govctl: GuardMeta::new(id.clone(), title),
@@ -53,7 +53,15 @@ pub fn new_guard(config: &Config, title: &str, op: WriteOp) -> DiagnosticResult<
         },
     };
 
-    write_guard(&path, &spec, op, Some(&config.display_path(&path)))?;
+    crate::cmd::new::write_new_artifact_toml_exclusive(
+        config,
+        &path,
+        &spec,
+        crate::schema::ArtifactSchema::Guard,
+        DiagnosticCode::E1001GuardSchemaInvalid,
+        "guard",
+        op,
+    )?;
 
     if !op.is_preview() {
         ui::info(format!(

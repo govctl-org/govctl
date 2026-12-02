@@ -1,0 +1,36 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-02-006"
+title = "Name Guard files by ID in schema version 6"
+status = "done"
+created = "2026-12-02"
+started = "2026-12-02"
+refs = ["RFC-0002:C-ARTIFACT-FILE", "RFC-0002:C-ARTIFACT-FILE-MIGRATION", "ADR-0076"]
+completed = "2026-12-02"
+
+[content]
+description = "Extend the schema version 6 file-name contract from ADRs and Work Items to Guards. guard new writes {id}.toml, govctl check rejects a Guard whose file stem differs from its ID, and the version 5 to version 6 migration renames Guard files. Schema version 6 has not been released, so it absorbs this change without another schema version."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "guard new writes {id}.toml and fails without modifying an existing entry at that path"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "govctl check on a schema version 6 project rejects a Guard whose file stem differs from its ID and names the expected file"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "govctl migrate from schema version 5 renames each mismatched Guard file to {id}.toml with unchanged content"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "this repository's Guard files are named by ID"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

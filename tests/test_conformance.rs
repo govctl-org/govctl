@@ -713,7 +713,12 @@ fn clause_and_guard_deletion_report_conformance_case_referrers() -> common::Test
             .join("gov/rfc/RFC-0001/clauses/C-REQ.toml")
             .exists()
     );
-    assert!(temp_dir.path().join("gov/guard/trace-guard.toml").exists());
+    assert!(
+        temp_dir
+            .path()
+            .join("gov/guard/GUARD-TRACE-GUARD.toml")
+            .exists()
+    );
     Ok(())
 }
 

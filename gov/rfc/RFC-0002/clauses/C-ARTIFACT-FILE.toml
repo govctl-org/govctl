@@ -2,18 +2,18 @@
 
 [govctl]
 id = "C-ARTIFACT-FILE"
-title = "ADR and Work Item file names"
+title = "ADR, Work Item, and Guard file names"
 kind = "normative"
 status = "active"
 since = "4.0.0"
 
 [content]
 text = """
-`govctl adr new` MUST write the new ADR to `{id}.toml` in the configured ADR directory, and `govctl work new` MUST write the new Work Item to `{id}.toml` in the configured Work Item directory, where `{id}` is the allocated ID. The file name MUST be exactly `{id}.toml` and MUST NOT include a title-derived suffix. When that path already exists, the command MUST fail and MUST NOT modify the existing file.
+`govctl adr new`, `govctl work new`, and `govctl guard new` MUST write the new ADR, Work Item, or Guard to `{id}.toml` in the configured directory for that kind, where `{id}` is the new artifact's ID. The file name MUST be exactly `{id}.toml` and MUST NOT include a title-derived suffix. When that path already exists, the command MUST fail and MUST NOT modify the existing file.
 
-A command that updates an existing ADR or Work Item MUST NOT rename its file, including when the update changes the title.
+A command that updates an existing ADR, Work Item, or Guard MUST NOT rename its file, including when the update changes the title.
 
-In a project at schema version 6 or later, `govctl check` MUST reject each ADR or Work Item whose file name stem differs from its `id` field. The diagnostic MUST identify the file and the expected file name.
+In a project at schema version 6 or later, `govctl check` MUST reject each ADR, Work Item, or Guard whose file name stem differs from its `id` field. The diagnostic MUST identify the file and the expected file name.
 
 **Rationale:**
 A file name that does not change when the title changes keeps parallel edits of one artifact as content edits rather than renames."""

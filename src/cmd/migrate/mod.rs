@@ -76,7 +76,7 @@ const MIGRATIONS: &[MigrationStep] = &[
     MigrationStep {
         from: 5,
         to: 6,
-        name: "name ADR and Work Item files by ID",
+        name: "name ADR, Work Item, and Guard files by ID",
         plan_fn: plan_v5_to_v6,
     },
 ];
@@ -142,7 +142,7 @@ fn plan_v4_to_v5(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
     }])
 }
 
-/// Rename ADR and Work Item files to `{id}.toml`. [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]]
+/// Rename ADR, Work Item, and Guard files to `{id}.toml`. [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]]
 fn plan_v5_to_v6(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
     let mut ops = Vec::new();
     let mut problems = Vec::new();
@@ -160,13 +160,20 @@ fn plan_v5_to_v6(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
         &mut ops,
         &mut problems,
     )?;
+    plan_id_renames(
+        config,
+        &config.guard_dir(),
+        |path| crate::parse::load_guard(config, path).map(|guard| guard.spec.govctl.id),
+        &mut ops,
+        &mut problems,
+    )?;
     if problems.is_empty() {
         return Ok(ops);
     }
     Err(Diagnostic::new(
         crate::diagnostic::DiagnosticCode::E0504PathConflict,
         format!(
-            "Cannot rename ADR and Work Item files to their IDs:\n  {}",
+            "Cannot rename ADR, Work Item, and Guard files to their IDs:\n  {}",
             problems.join("\n  ")
         ),
         config.display_string(&config.gov_root),
