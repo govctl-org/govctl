@@ -323,21 +323,21 @@ enum MoveError {
 /// allow hard links. FAT and some network mounts report `ENOTSUP` or
 /// `EOPNOTSUPP` (not always mapped to `Unsupported`, e.g. on macOS) or
 /// `EPERM`; Windows reports `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`.
+/// `EACCES` (no write permission) is an ordinary permission error and is not
+/// matched, although Rust maps it to `PermissionDenied` like `EPERM`.
 fn links_unsupported(err: &io::Error) -> bool {
     #[cfg(target_os = "macos")]
-    const UNSUPPORTED_CODES: &[i32] = &[45, 102];
+    const UNSUPPORTED_CODES: &[i32] = &[1, 45, 102];
     #[cfg(target_os = "linux")]
-    const UNSUPPORTED_CODES: &[i32] = &[95];
+    const UNSUPPORTED_CODES: &[i32] = &[1, 95];
     #[cfg(windows)]
     const UNSUPPORTED_CODES: &[i32] = &[1, 50];
     #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     const UNSUPPORTED_CODES: &[i32] = &[];
-    matches!(
-        err.kind(),
-        io::ErrorKind::Unsupported | io::ErrorKind::PermissionDenied
-    ) || err
-        .raw_os_error()
-        .is_some_and(|code| UNSUPPORTED_CODES.contains(&code))
+    err.kind() == io::ErrorKind::Unsupported
+        || err
+            .raw_os_error()
+            .is_some_and(|code| UNSUPPORTED_CODES.contains(&code))
 }
 
 fn rename_error(from: &Path, to: &Path, err: MoveError) -> Diagnostic {
@@ -365,7 +365,7 @@ fn rename_error(from: &Path, to: &Path, err: MoveError) -> Diagnostic {
         MoveError::LinksUnsupported(err) => Diagnostic::new(
             DiagnosticCode::E0901IoError,
             format!(
-                "Cannot create a hard link next to {} ({err}). govctl migrate renames files through hard links so it never overwrites a file, and this file system may not support or allow them. Migration stopped before renaming this file. Run govctl migrate in a clone on a file system that supports hard links, or rename the files listed by `govctl migrate --dry-run` by hand.",
+                "Cannot create a hard link next to {} ({err}). govctl migrate renames files through hard links so it never overwrites a file, and this file system may not support or allow them. Migration stopped before renaming this file. Run govctl migrate in a clone on a file system that supports hard links, or rename the files listed by `govctl migrate --dry-run` by hand and then run `govctl migrate` again to finish the schema update.",
                 from.display()
             ),
             from.display().to_string(),

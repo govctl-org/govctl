@@ -367,12 +367,27 @@ fn move_reports_where_content_is_kept_when_the_source_cannot_be_restored()
 #[test]
 fn unsupported_hard_links_get_an_explanatory_diagnostic() {
     use std::io;
-    for kind in [io::ErrorKind::Unsupported, io::ErrorKind::PermissionDenied] {
-        assert!(super::links_unsupported(&io::Error::from(kind)), "{kind:?}");
-    }
+    assert!(super::links_unsupported(&io::Error::from(
+        io::ErrorKind::Unsupported
+    )));
     assert!(!super::links_unsupported(&io::Error::from(
         io::ErrorKind::NotFound
     )));
+    #[cfg(unix)]
+    {
+        assert!(
+            super::links_unsupported(&io::Error::from_raw_os_error(1)),
+            "EPERM"
+        );
+        assert!(
+            !super::links_unsupported(&io::Error::from_raw_os_error(13)),
+            "EACCES"
+        );
+    }
+    #[cfg(target_os = "macos")]
+    assert!(super::links_unsupported(&io::Error::from_raw_os_error(45)));
+    #[cfg(target_os = "linux")]
+    assert!(super::links_unsupported(&io::Error::from_raw_os_error(95)));
 
     let diagnostic = super::rename_error(
         Path::new("gov/adr/ADR-0001-slug.toml"),
@@ -391,4 +406,34 @@ fn unsupported_hard_links_get_an_explanatory_diagnostic() {
             .contains("file system that supports hard links")
     );
     assert!(diagnostic.message.contains("govctl migrate --dry-run"));
+    assert!(diagnostic.message.contains("run `govctl migrate` again"));
+}
+
+/// A failing first hard link stops the move before the source is touched.
+/// An unwritable directory makes the link fail with `EACCES`, an ordinary
+/// permission error rather than missing hard-link support.
+#[cfg(unix)]
+#[test]
+fn a_failing_first_link_leaves_the_source_untouched() -> Result<(), Box<dyn std::error::Error>> {
+    use std::os::unix::fs::PermissionsExt;
+    let temp = tempfile::tempdir()?;
+    let dir = temp.path().join("adr");
+    fs::create_dir(&dir)?;
+    let from = dir.join("ADR-0001-slug.toml");
+    fs::write(&from, "content")?;
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o555))?;
+
+    let result = super::move_no_replace(&from, &dir.join("ADR-0001.toml"));
+    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755))?;
+    match result {
+        // Permission checks do not apply, for example when running as root.
+        Ok(()) => return Ok(()),
+        Err(super::MoveError::Io(err)) => {
+            assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
+        }
+        Err(_) => return Err("expected a plain I/O error".into()),
+    }
+    assert_eq!(fs::read_to_string(&from)?, "content");
+    assert!(!dir.join("ADR-0001.toml").exists());
+    Ok(())
 }
