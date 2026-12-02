@@ -1,13 +1,14 @@
-use crate::artifact_catalog::{CatalogKind, CatalogRecord};
+use crate::artifact_catalog::CatalogRecord;
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticResult};
 use crate::load::{load_clause, load_rfc};
+use crate::model::ArtifactKind;
 use crate::model::{AdrEntry, ClauseEntry, ConformanceEntry, GuardEntry, RfcIndex, WorkItemEntry};
 use crate::parse::{load_adr, load_conformance_case, load_guard, load_work_item};
 
 #[derive(Debug, Clone)]
 pub(super) struct SearchDocument {
-    pub(super) kind: CatalogKind,
+    pub(super) kind: ArtifactKind,
     pub(super) id: String,
     pub(super) title: String,
     pub(super) path: String,
@@ -19,27 +20,27 @@ pub(super) struct SearchDocument {
 pub(super) fn build(config: &Config, record: &CatalogRecord) -> DiagnosticResult<SearchDocument> {
     let path = record.absolute_path(config);
     match record.kind {
-        CatalogKind::Rfc => {
+        ArtifactKind::Rfc => {
             let entry = load_rfc(config, &path).map_err(Diagnostic::from)?;
             Ok(rfc_document(config, &entry))
         }
-        CatalogKind::Clause => {
+        ArtifactKind::Clause => {
             let entry = load_clause(config, &path).map_err(Diagnostic::from)?;
             Ok(clause_document(config, record, &entry))
         }
-        CatalogKind::Adr => {
+        ArtifactKind::Adr => {
             let entry = load_adr(config, &path)?;
             Ok(adr_document(config, &entry))
         }
-        CatalogKind::Work => {
+        ArtifactKind::Work => {
             let entry = load_work_item(config, &path)?;
             Ok(work_document(config, &entry))
         }
-        CatalogKind::Guard => {
+        ArtifactKind::Guard => {
             let entry = load_guard(config, &path)?;
             Ok(guard_document(config, &entry))
         }
-        CatalogKind::Conformance => {
+        ArtifactKind::Conformance => {
             let entry = load_conformance_case(config, &path)?;
             Ok(conformance_document(config, &entry))
         }
@@ -76,7 +77,7 @@ fn rfc_document(config: &Config, entry: &RfcIndex) -> SearchDocument {
         parts.extend(changelog.security.iter().cloned());
     }
     SearchDocument {
-        kind: CatalogKind::Rfc,
+        kind: ArtifactKind::Rfc,
         id: rfc.rfc_id.clone(),
         title: rfc.title.clone(),
         path: config.display_path(&entry.path).display().to_string(),
@@ -105,7 +106,7 @@ fn clause_document(config: &Config, record: &CatalogRecord, entry: &ClauseEntry)
         parts.push(superseded_by.clone());
     }
     SearchDocument {
-        kind: CatalogKind::Clause,
+        kind: ArtifactKind::Clause,
         id: record.id.clone(),
         title: clause.title.clone(),
         path: config.display_path(&entry.path).display().to_string(),
@@ -142,7 +143,7 @@ fn adr_document(config: &Config, entry: &AdrEntry) -> SearchDocument {
         }
     }
     SearchDocument {
-        kind: CatalogKind::Adr,
+        kind: ArtifactKind::Adr,
         id: meta.id.clone(),
         title: meta.title.clone(),
         path: config.display_path(&entry.path).display().to_string(),
@@ -171,7 +172,7 @@ fn work_document(config: &Config, entry: &WorkItemEntry) -> SearchDocument {
     }
     parts.extend(content.notes.iter().cloned());
     SearchDocument {
-        kind: CatalogKind::Work,
+        kind: ArtifactKind::Work,
         id: meta.id.clone(),
         title: meta.title.clone(),
         path: config.display_path(&entry.path).display().to_string(),
@@ -194,7 +195,7 @@ fn guard_document(config: &Config, entry: &GuardEntry) -> SearchDocument {
         parts.push(pattern.clone());
     }
     SearchDocument {
-        kind: CatalogKind::Guard,
+        kind: ArtifactKind::Guard,
         id: meta.id.clone(),
         title: meta.title.clone(),
         path: config.display_path(&entry.path).display().to_string(),
@@ -219,7 +220,7 @@ fn conformance_document(config: &Config, entry: &ConformanceEntry) -> SearchDocu
         parts.push(requirement.version.clone());
     }
     SearchDocument {
-        kind: CatalogKind::Conformance,
+        kind: ArtifactKind::Conformance,
         id: meta.id.clone(),
         title: meta.title.clone(),
         path: config.display_path(&entry.path).display().to_string(),

@@ -8,7 +8,7 @@ pub use self::list::{
 use self::render::render_nested_node;
 use self::traverse::{descend_get, descend_mut, ensure_node_path_mut};
 use super::support::value_at_path;
-use crate::cmd::edit::ArtifactType;
+use crate::cmd::edit::ArtifactKind;
 use crate::cmd::edit::path::FieldPath;
 use crate::cmd::edit::rules::{
     self as edit_rules, NestedNodeKind, NestedRootRule, NestedScalarMode, Verb,
@@ -17,21 +17,21 @@ use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use serde_json::Value;
 
 fn resolve_nested_root(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     root: &str,
     id: &str,
 ) -> DiagnosticResult<&'static NestedRootRule> {
-    edit_rules::nested_root_rule(artifact.rule_key(), root).ok_or_else(|| {
+    edit_rules::nested_root_rule(artifact.as_str(), root).ok_or_else(|| {
         Diagnostic::new(
             DiagnosticCode::E0815PathFieldNotFound,
-            format!("Unknown nested root '{}' for {}", root, artifact.rule_key()),
+            format!("Unknown nested root '{}' for {}", root, artifact.as_str()),
             id,
         )
     })
 }
 
 pub fn get_nested_field(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &Value,
     fp: &FieldPath,
     id: &str,
@@ -51,7 +51,7 @@ pub fn get_nested_field(
 }
 
 pub fn get_nested_value(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &Value,
     fp: &FieldPath,
     id: &str,
@@ -71,7 +71,7 @@ pub fn get_nested_value(
 }
 
 pub fn set_nested_field(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     fp: &FieldPath,
     value: &str,

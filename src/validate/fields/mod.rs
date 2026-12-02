@@ -2,7 +2,7 @@ use crate::cmd::edit::rules as edit_rules;
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use crate::load::find_clause_toml;
-use crate::model::ClauseStatus;
+use crate::model::{ArtifactKind, ClauseStatus};
 use crate::validate::reference_hierarchy::{ReferenceSurface, check_ref_hierarchy};
 use crate::write::read_clause;
 
@@ -10,22 +10,6 @@ struct ValidationContext<'a> {
     config: &'a Config,
     /// The artifact being modified (e.g., "RFC-0001:C-NAME").
     artifact_id: &'a str,
-}
-
-/// Artifact kinds for validation dispatch.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ArtifactKind {
-    Rfc,
-    Clause,
-}
-
-impl ArtifactKind {
-    fn as_ssot_artifact(self) -> &'static str {
-        match self {
-            Self::Rfc => "rfc",
-            Self::Clause => "clause",
-        }
-    }
 }
 
 #[derive(Debug, Clone)]
@@ -45,7 +29,7 @@ enum FieldValidation {
 impl FieldValidation {
     /// Get the validation rule for a field.
     fn for_field(kind: ArtifactKind, field: &str) -> Self {
-        match edit_rules::field_validation_kind(kind.as_ssot_artifact(), field) {
+        match edit_rules::field_validation_kind(kind.as_str(), field) {
             Some(edit_rules::ValidationKind::Semver) => Self::Semver,
             Some(edit_rules::ValidationKind::ClauseSupersededBy) => Self::ClauseSupersededBy,
             Some(edit_rules::ValidationKind::ArtifactRef) => Self::ArtifactRef,
@@ -178,7 +162,8 @@ fn validate_artifact_ref(ctx: &ValidationContext, ref_id: &str) -> DiagnosticRes
     use crate::load::find_rfc_toml;
     use crate::parse::{load_adrs, load_work_items};
 
-    if ref_id.starts_with("RFC-") {
+    let kind = ArtifactKind::from_id(ref_id);
+    if matches!(kind, Some(ArtifactKind::Rfc | ArtifactKind::Clause)) {
         if find_rfc_toml(ctx.config, ref_id).is_none() {
             return Err(Diagnostic::new(
                 DiagnosticCode::E0102RfcNotFound,
@@ -186,7 +171,7 @@ fn validate_artifact_ref(ctx: &ValidationContext, ref_id: &str) -> DiagnosticRes
                 ref_id,
             ));
         }
-    } else if ref_id.starts_with("ADR-") {
+    } else if kind == Some(ArtifactKind::Adr) {
         let adrs = load_adrs(ctx.config)?;
         if !adrs.iter().any(|a| a.spec.govctl.id == ref_id) {
             return Err(Diagnostic::new(
@@ -195,7 +180,7 @@ fn validate_artifact_ref(ctx: &ValidationContext, ref_id: &str) -> DiagnosticRes
                 ref_id,
             ));
         }
-    } else if ref_id.starts_with("WI-") {
+    } else if kind == Some(ArtifactKind::Work) {
         let items = load_work_items(ctx.config)?;
         if !items.iter().any(|w| w.spec.govctl.id == ref_id) {
             return Err(Diagnostic::new(

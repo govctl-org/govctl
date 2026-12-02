@@ -5,15 +5,15 @@ use super::{
 use crate::cmd;
 use crate::command_router::plan_create;
 use crate::diagnostic::DiagnosticResult;
-use crate::{ClauseCommand, ListTarget};
+use crate::{ArtifactKind, ClauseCommand};
 
 impl ToPlan for ClauseCommand {
     fn to_plan(&self) -> DiagnosticResult<crate::command_router::CommandPlan> {
         match self {
-            ClauseCommand::List(args) => Ok(compile_common_list(ListTarget::Clause, args)),
+            ClauseCommand::List(args) => Ok(compile_common_list(ArtifactKind::Clause, args)),
             ClauseCommand::Get(args) => compile_common_get(args),
             ClauseCommand::Show(args) => {
-                Ok(compile_common_show(cmd::edit::ArtifactType::Clause, args))
+                Ok(compile_common_show(cmd::edit::ArtifactKind::Clause, args))
             }
             ClauseCommand::New {
                 clause_id,
@@ -21,7 +21,7 @@ impl ToPlan for ClauseCommand {
                 section,
                 kind,
             } => Ok(plan_create(
-                ListTarget::Clause,
+                ArtifactKind::Clause,
                 crate::command_router::CreateOp::Clause {
                     clause_id: clause_id.clone(),
                     title: title.clone(),
@@ -31,13 +31,13 @@ impl ToPlan for ClauseCommand {
             )),
             ClauseCommand::Edit(args) => compile_common_edit(args),
             ClauseCommand::Delete(args) => {
-                compile_common_delete(cmd::edit::ArtifactType::Clause, args)
+                compile_common_delete(cmd::edit::ArtifactKind::Clause, args)
             }
             ClauseCommand::Deprecate(args) => {
-                compile_common_deprecate(cmd::edit::ArtifactType::Clause, args)
+                compile_common_deprecate(cmd::edit::ArtifactKind::Clause, args)
             }
             ClauseCommand::Supersede(args) => {
-                compile_common_supersede(cmd::edit::ArtifactType::Clause, args)
+                compile_common_supersede(cmd::edit::ArtifactKind::Clause, args)
             }
         }
     }

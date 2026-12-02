@@ -21,7 +21,7 @@ fn test_from_clause_command_uses_canonical_edit_when_path_is_present()
     assert!(matches!(
         plan.scope,
         Scope::Target {
-            artifact: cmd::edit::ArtifactType::Clause,
+            artifact: cmd::edit::ArtifactKind::Clause,
             ..
         }
     ));

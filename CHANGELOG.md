@@ -32,6 +32,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - govctl check on a schema version 6 project rejects an ADR or Work Item whose file stem differs from its ID and names the expected file (WI-2026-12-01-001)
 - govctl migrate from schema version 5 renames each mismatched ADR and Work Item file to {id}.toml with unchanged content and bumps the schema version to 6 (WI-2026-12-01-001)
 - migration fails without mutation on an unloadable file, a duplicate ID, or an occupied target, and dry-run reports each planned rename (WI-2026-12-01-001)
+- a test checks that the bundled JSON Schema ID patterns match the shared ID patterns (WI-2026-12-02-002)
 
 ### Changed
 
@@ -41,6 +42,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - every config-file path and config diagnostic location in non-test code comes from one Config accessor (WI-2026-12-02-001)
 - schema-version thresholds are named constants next to CURRENT_SCHEMA_VERSION (WI-2026-12-02-001)
 - diagnostic code strings and levels are derived from the variant name, and a test rejects a variant whose name does not start with a level letter and four digits (WI-2026-12-02-001)
+- editing, the catalog, list targets, and field validation use one ArtifactKind enum (WI-2026-12-02-002)
+- the default reference pattern, the bare-reference check, Work Item ID validation, and registry ID recognition are built from one set of per-kind ID patterns (WI-2026-12-02-002)
+- rendering links, reference validation, the reference hierarchy, and conformance trace targets classify IDs through ArtifactKind::from_id (WI-2026-12-02-002)
 
 ### Removed
 

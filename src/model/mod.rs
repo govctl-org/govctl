@@ -11,6 +11,7 @@
 //! Lifecycle state machines per [[RFC-0001]].
 
 mod adr;
+pub mod artifact_kind;
 mod changelog;
 mod clause;
 mod conformance;
@@ -23,6 +24,7 @@ mod tests;
 mod work;
 
 pub use adr::{AdrContent, AdrMeta, AdrSpec, AdrStatus, Alternative, AlternativeStatus};
+pub use artifact_kind::ArtifactKind;
 pub use changelog::{ChangelogCategory, ChangelogEntry};
 pub use clause::{ClauseKind, ClauseSpec, ClauseStatus, ClauseWire};
 pub use conformance::{

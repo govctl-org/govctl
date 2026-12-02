@@ -1,4 +1,4 @@
-use super::ArtifactType;
+use super::ArtifactKind;
 use super::engine as edit_engine;
 use super::path::FieldPath;
 use crate::config::Config;
@@ -15,15 +15,15 @@ pub(super) fn is_refs_target(target: &edit_engine::ResolvedTarget) -> bool {
 
 pub(super) fn validate_ref_edit(
     config: &Config,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     owner_id: &str,
     ref_id: &str,
 ) -> DiagnosticResult<()> {
     match artifact {
-        ArtifactType::Rfc | ArtifactType::Adr | ArtifactType::WorkItem => {
+        ArtifactKind::Rfc | ArtifactKind::Adr | ArtifactKind::Work => {
             crate::validate::validate_artifact_ref_edit(config, owner_id, ref_id, owner_id)
         }
-        ArtifactType::Clause | ArtifactType::Guard | ArtifactType::Conformance => Ok(()),
+        ArtifactKind::Clause | ArtifactKind::Guard | ArtifactKind::Conformance => Ok(()),
     }
 }
 

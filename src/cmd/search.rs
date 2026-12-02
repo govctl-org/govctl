@@ -2,11 +2,11 @@ mod document;
 mod index;
 mod query;
 
-use crate::artifact_catalog::CatalogKind;
+use crate::OutputFormat;
 use crate::cmd::output::{command_table, print_json_array};
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
-use crate::{ListTarget, OutputFormat};
+use crate::model::ArtifactKind;
 use comfy_table::{Attribute, Cell};
 use serde::Serialize;
 
@@ -30,7 +30,7 @@ pub(crate) struct SearchResult {
 pub fn search(
     config: &Config,
     query: &[String],
-    type_filters: &[ListTarget],
+    type_filters: &[ArtifactKind],
     tag_filters: &[String],
     limit: Option<usize>,
     output: OutputFormat,
@@ -49,7 +49,7 @@ pub fn search(
 pub(crate) fn search_with_diagnostics(
     config: &Config,
     query: &[String],
-    type_filters: &[ListTarget],
+    type_filters: &[ArtifactKind],
     tag_filters: &[String],
     limit: Option<usize>,
     reindex: bool,
@@ -87,21 +87,14 @@ fn query_terms(query: &[String]) -> DiagnosticResult<Vec<String>> {
     Ok(terms)
 }
 
-fn kinds_for_filters(type_filters: &[ListTarget]) -> Vec<CatalogKind> {
+fn kinds_for_filters(type_filters: &[ArtifactKind]) -> Vec<ArtifactKind> {
     if type_filters.is_empty() {
-        return CatalogKind::ALL.to_vec();
+        return ArtifactKind::ALL.to_vec();
     }
 
     let mut kinds = Vec::new();
     for filter in type_filters {
-        let kind = match filter {
-            ListTarget::Rfc => CatalogKind::Rfc,
-            ListTarget::Clause => CatalogKind::Clause,
-            ListTarget::Adr => CatalogKind::Adr,
-            ListTarget::Work => CatalogKind::Work,
-            ListTarget::Guard => CatalogKind::Guard,
-            ListTarget::Conformance => CatalogKind::Conformance,
-        };
+        let kind = *filter;
         if !kinds.contains(&kind) {
             kinds.push(kind);
         }
@@ -166,21 +159,21 @@ mod tests {
     #[test]
     fn kind_filters_map_all_targets_and_deduplicate() {
         let kinds = kinds_for_filters(&[
-            ListTarget::Rfc,
-            ListTarget::Clause,
-            ListTarget::Adr,
-            ListTarget::Work,
-            ListTarget::Guard,
-            ListTarget::Adr,
+            ArtifactKind::Rfc,
+            ArtifactKind::Clause,
+            ArtifactKind::Adr,
+            ArtifactKind::Work,
+            ArtifactKind::Guard,
+            ArtifactKind::Adr,
         ]);
         assert_eq!(
             kinds,
             vec![
-                CatalogKind::Rfc,
-                CatalogKind::Clause,
-                CatalogKind::Adr,
-                CatalogKind::Work,
-                CatalogKind::Guard
+                ArtifactKind::Rfc,
+                ArtifactKind::Clause,
+                ArtifactKind::Adr,
+                ArtifactKind::Work,
+                ArtifactKind::Guard
             ]
         );
     }

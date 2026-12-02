@@ -1,14 +1,14 @@
 use super::super::engine as edit_engine;
 use super::super::matching::{MatchOptions, MatchUse, resolve_match_indices};
 use super::super::runtime as edit_runtime;
-use super::super::{ArtifactType, unexpected_edit_state};
+use super::super::{ArtifactKind, unexpected_edit_state};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 
 const TICK_NESTED_PATH_ERROR: &str =
     "tick only supports checklist root paths or indexed checklist items";
 
 pub(super) fn tick_target_in_doc(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut serde_json::Value,
     id: &str,
     target: &edit_engine::ResolvedTarget,
@@ -88,7 +88,7 @@ pub(super) fn tick_target_in_doc(
 }
 
 fn tick_simple_target(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut serde_json::Value,
     id: &str,
     field: &str,
@@ -113,7 +113,7 @@ fn tick_simple_target(
 }
 
 fn tick_nested_target(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut serde_json::Value,
     id: &str,
     path: &crate::cmd::edit::path::FieldPath,

@@ -1,4 +1,4 @@
-use super::ArtifactType;
+use super::ArtifactKind;
 use crate::diagnostic::DiagnosticCode;
 
 #[derive(Clone, Copy)]
@@ -44,7 +44,7 @@ pub(super) struct StatusListSpec {
 
 #[derive(Clone, Copy)]
 pub(super) struct RuntimeFieldEntry {
-    pub artifact: ArtifactType,
+    pub artifact: ArtifactKind,
     pub field: &'static str,
     pub get: Option<SimpleFieldSpec>,
     pub set: Option<SimpleSetSpec>,

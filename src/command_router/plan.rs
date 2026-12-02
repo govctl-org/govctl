@@ -5,7 +5,7 @@ use crate::diagnostic::{DiagnosticResult, Diagnostics};
 use crate::model::{ClauseKind, RfcPhase, WorkItemStatus};
 use crate::write::{BumpLevel, WriteOp};
 use crate::{
-    FinalizeStatus, GetOutputFormat, ListOutputFormat, ListTarget, OutputFormat, RenderTarget,
+    ArtifactKind, FinalizeStatus, GetOutputFormat, ListOutputFormat, OutputFormat, RenderTarget,
     ShowOutputFormat, TraceOutputFormat,
 };
 use std::path::PathBuf;
@@ -14,14 +14,14 @@ use std::path::PathBuf;
 pub enum Scope {
     Global,
     Collection {
-        target: ListTarget,
+        target: ArtifactKind,
     },
     Artifact {
-        artifact: cmd::edit::ArtifactType,
+        artifact: cmd::edit::ArtifactKind,
         id: String,
     },
     Target {
-        artifact: cmd::edit::ArtifactType,
+        artifact: cmd::edit::ArtifactKind,
         id: String,
         target: cmd::edit::engine::ResolvedTarget,
     },
@@ -60,7 +60,7 @@ pub enum BuiltinOp {
     },
     Search {
         query: Vec<String>,
-        types: Vec<ListTarget>,
+        types: Vec<ArtifactKind>,
         tags: Vec<String>,
         limit: Option<usize>,
         output: OutputFormat,

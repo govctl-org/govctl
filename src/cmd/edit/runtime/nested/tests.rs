@@ -17,14 +17,14 @@ fn test_add_nested_object_list_value_deduplicates_by_text() -> Result<(), Box<dy
     });
 
     add_nested_list_value(
-        ArtifactType::Adr,
+        ArtifactKind::Adr,
         &mut doc,
         &path("alternatives")?,
         "Option A",
         "ADR-0001",
     )?;
     add_nested_list_value(
-        ArtifactType::Adr,
+        ArtifactKind::Adr,
         &mut doc,
         &path("alternatives")?,
         "Option B",
@@ -51,7 +51,7 @@ fn test_set_nested_field_rejects_list_path_without_index() -> Result<(), Box<dyn
     });
 
     let result = set_nested_field(
-        ArtifactType::Adr,
+        ArtifactKind::Adr,
         &mut doc,
         &path("alternatives[0].pros")?,
         "oops",
@@ -81,7 +81,7 @@ fn test_get_nested_field_renders_object_item_with_scalar_lists()
     });
 
     let rendered = get_nested_field(
-        ArtifactType::Adr,
+        ArtifactKind::Adr,
         &doc,
         &path("alternatives[0]")?,
         "ADR-0001",

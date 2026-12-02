@@ -1,4 +1,4 @@
-use crate::cmd::edit::ArtifactType;
+use crate::cmd::edit::ArtifactKind;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use serde_json::Value;
 
@@ -119,14 +119,14 @@ where
     Ok(removed)
 }
 
-pub(super) fn unknown_field_error(artifact: ArtifactType, field: &str, id: &str) -> Diagnostic {
+pub(super) fn unknown_field_error(artifact: ArtifactKind, field: &str, id: &str) -> Diagnostic {
     let msg = match artifact {
-        ArtifactType::Rfc => format!("Unknown RFC field: {field}"),
-        ArtifactType::Clause => format!("Unknown clause field: {field}"),
-        ArtifactType::Adr => format!("Unknown ADR field: {field}"),
-        ArtifactType::WorkItem => format!("Unknown work item field: {field}"),
-        ArtifactType::Guard => format!("Unknown guard field: {field}"),
-        ArtifactType::Conformance => format!("Unknown Conformance Case field: {field}"),
+        ArtifactKind::Rfc => format!("Unknown RFC field: {field}"),
+        ArtifactKind::Clause => format!("Unknown clause field: {field}"),
+        ArtifactKind::Adr => format!("Unknown ADR field: {field}"),
+        ArtifactKind::Work => format!("Unknown work item field: {field}"),
+        ArtifactKind::Guard => format!("Unknown guard field: {field}"),
+        ArtifactKind::Conformance => format!("Unknown Conformance Case field: {field}"),
     };
     Diagnostic::new(DiagnosticCode::E0803UnknownField, msg, id)
 }

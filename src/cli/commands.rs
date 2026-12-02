@@ -1,6 +1,6 @@
 use super::help;
 use super::{
-    AdrCommand, ClauseCommand, ConformanceCommand, GuardCommand, ListTarget, LoopCommand,
+    AdrCommand, ArtifactKind, ClauseCommand, ConformanceCommand, GuardCommand, LoopCommand,
     OutputFormat, RenderTarget, RfcCommand, SkillFormat, TagCommand, WorkCommand,
 };
 use clap::{Args, Subcommand};
@@ -190,7 +190,7 @@ pub(crate) enum Commands {
         /// [[RFC-0002:C-SEARCH-COMMAND]]: searches all supported artifact
         /// kinds unless one or more `--type` filters are provided.
         #[arg(long = "type", value_enum)]
-        types: Vec<ListTarget>,
+        types: Vec<ArtifactKind>,
         /// Filter by tag (repeatable; artifact must have ALL specified tags).
         ///
         /// [[RFC-0002:C-SEARCH-COMMAND]]: multiple `--tag` values use ALL-tag

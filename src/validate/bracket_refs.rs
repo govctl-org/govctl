@@ -8,7 +8,13 @@ use crate::reference_pattern;
 use regex::Regex;
 use std::collections::HashSet;
 
-const BARE_ARTIFACT_ID_PATTERN: &str = r"\b(RFC-\d{4}(?::C-[A-Z][A-Z0-9-]*)?|ADR-\d{4}|WI-\d{4}-\d{2}-\d{2}-(?:[a-f0-9]{4}(?:-\d{3})?|\d{3})|CONF-[A-Z][A-Z0-9-]*)\b";
+/// Known artifact IDs written without `[[...]]`.
+fn bare_artifact_id_pattern() -> String {
+    format!(
+        r"\b({})\b",
+        crate::model::artifact_kind::referenceable_id_alternation()
+    )
+}
 
 struct ReferenceScanner {
     bracket_re: Regex,
@@ -50,7 +56,7 @@ pub(super) fn validate_bracket_reference_hierarchy(
                 return;
             }
         };
-    let bare_re = match Regex::new(BARE_ARTIFACT_ID_PATTERN) {
+    let bare_re = match Regex::new(&bare_artifact_id_pattern()) {
         Ok(r) => r,
         Err(e) => {
             result.diagnostics.push(Diagnostic::new(
@@ -394,10 +400,7 @@ mod tests {
     use crate::diagnostic::DiagnosticResult;
 
     fn bracket_re() -> DiagnosticResult<Regex> {
-        Regex::new(
-            r"\[\[(RFC-\d{4}(?::C-[A-Z][A-Z0-9-]*)?|ADR-\d{4}|WI-\d{4}-\d{2}-\d{2}-(?:[a-f0-9]{4}(?:-\d{3})?|\d{3}))\]\]",
-        )
-        .map_err(|err| {
+        Regex::new(&crate::config::SourceScanConfig::default().pattern).map_err(|err| {
             Diagnostic::new(
                 DiagnosticCode::E0903UnexpectedError,
                 format!("test bracket regex must compile: {err}"),
@@ -407,7 +410,7 @@ mod tests {
     }
 
     fn bare_re() -> DiagnosticResult<Regex> {
-        Regex::new(BARE_ARTIFACT_ID_PATTERN).map_err(|err| {
+        Regex::new(&bare_artifact_id_pattern()).map_err(|err| {
             Diagnostic::new(
                 DiagnosticCode::E0903UnexpectedError,
                 format!("test bare regex must compile: {err}"),

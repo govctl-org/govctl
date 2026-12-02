@@ -1491,47 +1491,7 @@ fn extract_ids(diff: &str) -> Vec<String> {
 }
 
 /// Whether `id` is a sequentially numbered artifact ID (RFC/ADR/work item).
-fn is_artifact_id(id: &str) -> bool {
-    numbered_id(id, "RFC-") || numbered_id(id, "ADR-") || work_id(id)
-}
-
-fn numbered_id(id: &str, prefix: &str) -> bool {
-    id.strip_prefix(prefix)
-        .is_some_and(|num| num.len() == 4 && num.bytes().all(|byte| byte.is_ascii_digit()))
-}
-
-/// WI-YYYY-MM-DD-NNN, WI-YYYY-MM-DD-HHHH, or WI-YYYY-MM-DD-HHHH-NNN.
-fn work_id(id: &str) -> bool {
-    let Some(rest) = id.strip_prefix("WI-") else {
-        return false;
-    };
-    let mut segments = rest.split('-');
-    let (Some(year), Some(month), Some(day)) = (segments.next(), segments.next(), segments.next())
-    else {
-        return false;
-    };
-    let date_ok = year.len() == 4
-        && year.bytes().all(|byte| byte.is_ascii_digit())
-        && [month, day]
-            .into_iter()
-            .all(|part| part.len() == 2 && part.bytes().all(|byte| byte.is_ascii_digit()));
-    if !date_ok {
-        return false;
-    }
-    let sequence = |part: &str| part.len() == 3 && part.bytes().all(|b| b.is_ascii_digit());
-    let hash = |part: &str| {
-        part.len() == 4
-            && part
-                .bytes()
-                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
-    };
-    let tail: Vec<&str> = segments.collect();
-    match tail.as_slice() {
-        [part] => sequence(part) || hash(part),
-        [author, seq] => hash(author) && sequence(seq),
-        _ => false,
-    }
-}
+use crate::model::artifact_kind::is_allocated_id as is_artifact_id;
 
 #[cfg(test)]
 mod tests {

@@ -11,7 +11,7 @@ mod plan;
 
 use crate::cmd;
 use crate::diagnostic::DiagnosticResult;
-use crate::{GetOutputFormat, ListOutputFormat, ListTarget, ShowOutputFormat};
+use crate::{ArtifactKind, GetOutputFormat, ListOutputFormat, ShowOutputFormat};
 
 pub(crate) type OwnedMatchOptions = cmd::edit::MatchOptionsOwned;
 pub(crate) type OwnedEditAction = cmd::edit::OwnedEditAction;
@@ -21,7 +21,7 @@ pub use plan::{
     BuiltinOp, CommandPlan, CommandScope, CreateOp, EditOp, LifecycleOp, LockDisposition, Op, Scope,
 };
 
-fn artifact_scope(artifact: cmd::edit::ArtifactType, id: &str) -> Scope {
+fn artifact_scope(artifact: cmd::edit::ArtifactKind, id: &str) -> Scope {
     Scope::Artifact {
         artifact,
         id: id.to_string(),
@@ -44,11 +44,11 @@ fn global(op: Op) -> CommandPlan {
     CommandPlan::new(Scope::Global, op)
 }
 
-fn collection(target: ListTarget, op: Op) -> CommandPlan {
+fn collection(target: ArtifactKind, op: Op) -> CommandPlan {
     CommandPlan::new(Scope::Collection { target }, op)
 }
 
-pub(crate) fn artifact(artifact: cmd::edit::ArtifactType, id: &str, op: Op) -> CommandPlan {
+pub(crate) fn artifact(artifact: cmd::edit::ArtifactKind, id: &str, op: Op) -> CommandPlan {
     CommandPlan::new(artifact_scope(artifact, id), op)
 }
 
@@ -56,12 +56,12 @@ fn target(id: &str, field: Option<&str>, op: Op) -> DiagnosticResult<CommandPlan
     Ok(CommandPlan::new(resolve_scope(id, field)?, op))
 }
 
-pub(crate) fn plan_create(collection_target: ListTarget, create: CreateOp) -> CommandPlan {
+pub(crate) fn plan_create(collection_target: ArtifactKind, create: CreateOp) -> CommandPlan {
     collection(collection_target, Op::Create(create))
 }
 
 pub(crate) fn plan_list(
-    target_kind: ListTarget,
+    target_kind: ArtifactKind,
     filter: Option<String>,
     limit: Option<usize>,
     output: Option<ListOutputFormat>,
@@ -89,7 +89,7 @@ pub(crate) fn plan_get(
 }
 
 pub(crate) fn plan_show(
-    artifact_type: cmd::edit::ArtifactType,
+    artifact_type: cmd::edit::ArtifactKind,
     id: &str,
     output: ShowOutputFormat,
     history: bool,
@@ -106,7 +106,7 @@ pub(crate) fn plan_edit(
 }
 
 pub(crate) fn plan_lifecycle(
-    artifact_type: cmd::edit::ArtifactType,
+    artifact_type: cmd::edit::ArtifactKind,
     id: &str,
     lifecycle: LifecycleOp,
 ) -> CommandPlan {
@@ -114,7 +114,7 @@ pub(crate) fn plan_lifecycle(
 }
 
 pub(crate) fn plan_artifact_render(
-    artifact_type: cmd::edit::ArtifactType,
+    artifact_type: cmd::edit::ArtifactKind,
     id: &str,
     dry_run: bool,
 ) -> CommandPlan {
@@ -122,7 +122,7 @@ pub(crate) fn plan_artifact_render(
 }
 
 pub(crate) fn plan_delete(
-    artifact_type: cmd::edit::ArtifactType,
+    artifact_type: cmd::edit::ArtifactKind,
     id: &str,
     force: bool,
 ) -> CommandPlan {

@@ -75,7 +75,7 @@ fn test_mutating_commands_are_branch_content_scoped() -> Result<(), Box<dyn std:
     );
     assert_eq!(
         plan_lifecycle(
-            cmd::edit::ArtifactType::WorkItem,
+            cmd::edit::ArtifactKind::Work,
             "WI-2026-09-08-001",
             LifecycleOp::MoveWork {
                 file_or_id: std::path::PathBuf::from("WI-2026-09-08-001"),
@@ -117,7 +117,7 @@ fn test_read_only_commands_are_workspace_scoped() -> Result<(), Box<dyn std::err
     );
     assert_eq!(
         plan_show(
-            cmd::edit::ArtifactType::Rfc,
+            cmd::edit::ArtifactKind::Rfc,
             "RFC-0010",
             crate::ShowOutputFormat::Table,
             false,

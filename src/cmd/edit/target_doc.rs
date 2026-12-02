@@ -1,4 +1,4 @@
-use super::ArtifactType;
+use super::ArtifactKind;
 use super::engine as edit_engine;
 use super::runtime as edit_runtime;
 use super::unexpected_edit_state;
@@ -19,7 +19,7 @@ pub(super) fn cannot_add_to_field_error(id: &str, field: &str) -> Diagnostic {
 }
 
 pub(super) fn render_target_from_doc(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &serde_json::Value,
     target: &edit_engine::ResolvedTarget,
     id: &str,
@@ -74,7 +74,7 @@ pub(super) fn render_target_from_doc(
 }
 
 pub(super) fn value_target_from_doc(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &serde_json::Value,
     target: &edit_engine::ResolvedTarget,
     id: &str,
@@ -143,7 +143,7 @@ fn simple_get_path<'a>(
 }
 
 pub(super) fn add_to_target_doc(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut serde_json::Value,
     target: &edit_engine::ResolvedTarget,
     value: &str,

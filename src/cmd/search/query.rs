@@ -1,8 +1,8 @@
 use super::SearchResult;
-use crate::artifact_catalog::CatalogKind;
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use crate::local_index::{database_path, sqlite_diagnostic};
+use crate::model::ArtifactKind;
 use rusqlite::{Connection, params};
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
@@ -18,7 +18,7 @@ pub(super) fn query_index(
     config: &Config,
     connection: &Connection,
     terms: &[String],
-    kinds: &[CatalogKind],
+    kinds: &[ArtifactKind],
     tag_filters: &[String],
     limit: usize,
 ) -> DiagnosticResult<Vec<SearchResult>> {

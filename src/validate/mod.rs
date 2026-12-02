@@ -35,7 +35,7 @@ use work_items::validate_work_item_descriptions;
 pub(crate) use adr_projection::validate_adr_projection_ownership as validate_adr_projection;
 pub use artifact_refs::validate_artifact_ref_edit;
 pub(crate) use fields::normalize_clause_supersession_target;
-pub use fields::{ArtifactKind, validate_field};
+pub use fields::validate_field;
 pub use lifecycle::{
     is_valid_adr_transition, is_valid_phase_transition, is_valid_status_transition,
     is_valid_work_transition,

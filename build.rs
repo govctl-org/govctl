@@ -450,12 +450,12 @@ fn render_edit_runtime(spec: &EditOpsSpec) -> Result<String, Box<dyn Error>> {
 
 fn runtime_artifact_expr(artifact: &str) -> Result<&'static str, Box<dyn Error>> {
     match artifact {
-        "rfc" => Ok("ArtifactType::Rfc"),
-        "clause" => Ok("ArtifactType::Clause"),
-        "adr" => Ok("ArtifactType::Adr"),
-        "work" => Ok("ArtifactType::WorkItem"),
-        "guard" => Ok("ArtifactType::Guard"),
-        "conformance" => Ok("ArtifactType::Conformance"),
+        "rfc" => Ok("ArtifactKind::Rfc"),
+        "clause" => Ok("ArtifactKind::Clause"),
+        "adr" => Ok("ArtifactKind::Adr"),
+        "work" => Ok("ArtifactKind::Work"),
+        "guard" => Ok("ArtifactKind::Guard"),
+        "conformance" => Ok("ArtifactKind::Conformance"),
         other => Err(format!("unknown runtime artifact in SSOT: {other}").into()),
     }
 }

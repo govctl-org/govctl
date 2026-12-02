@@ -29,7 +29,7 @@ mod toml_target;
 mod value_codec;
 
 use self::add::{AddFieldRequest, add_to_field};
-pub use self::artifact::ArtifactType;
+pub use self::artifact::{edit_target_kind, unknown_artifact_error};
 pub use self::get::get_field;
 pub use self::remove::remove_from_field;
 pub use self::request::{EditFieldRequest, OwnedEditAction};
@@ -38,6 +38,7 @@ pub(crate) use self::set::set_field_direct;
 pub use self::tick::tick_item;
 use self::{engine as edit_engine, path::FieldPath, rules as edit_rules};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
+pub use crate::model::ArtifactKind;
 use crate::ui;
 pub use delete::{delete_clause, delete_work_item};
 pub use matching::{MatchOptions, MatchOptionsOwned};
@@ -76,7 +77,7 @@ pub(super) fn unexpected_edit_state(id: &str, message: impl Into<String>) -> Dia
 }
 
 pub(super) struct PlannedMutation {
-    pub(super) artifact: ArtifactType,
+    pub(super) artifact: ArtifactKind,
     pub(super) field_path: FieldPath,
     pub(super) target: edit_engine::ResolvedTarget,
 }

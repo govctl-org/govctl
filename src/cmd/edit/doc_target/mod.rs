@@ -1,4 +1,4 @@
-use super::ArtifactType;
+use super::ArtifactKind;
 use super::adapter::DocAdapter;
 use super::deserialize_edit_doc;
 use super::engine as edit_engine;
@@ -33,17 +33,17 @@ struct SetDocRequest<'a> {
 }
 
 impl DocTargetKind {
-    fn artifact(self) -> ArtifactType {
+    fn artifact(self) -> ArtifactKind {
         match self {
-            Self::Rfc => ArtifactType::Rfc,
-            Self::Clause => ArtifactType::Clause,
+            Self::Rfc => ArtifactKind::Rfc,
+            Self::Clause => ArtifactKind::Clause,
         }
     }
 
-    fn validate_kind(self) -> crate::validate::ArtifactKind {
+    fn validate_kind(self) -> crate::model::ArtifactKind {
         match self {
-            Self::Rfc => crate::validate::ArtifactKind::Rfc,
-            Self::Clause => crate::validate::ArtifactKind::Clause,
+            Self::Rfc => crate::model::ArtifactKind::Rfc,
+            Self::Clause => crate::model::ArtifactKind::Clause,
         }
     }
 
@@ -90,7 +90,7 @@ pub(super) fn get_doc_field<A>(
     config: &Config,
     id: &str,
     target: Option<&edit_engine::ResolvedTarget>,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     nested_error: &str,
 ) -> DiagnosticResult<serde_json::Value>
 where
@@ -118,7 +118,7 @@ pub(super) fn add_doc_simple_list_field<A>(
     target: &edit_engine::ResolvedTarget,
     value: &str,
     op: WriteOp,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     nested_error: &str,
 ) -> DiagnosticResult<()>
 where
@@ -155,7 +155,7 @@ pub(super) fn remove_doc_simple_list_field<A>(
     target: &edit_engine::ResolvedTarget,
     opts: &MatchOptions,
     op: WriteOp,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     nested_error: &str,
 ) -> DiagnosticResult<()>
 where

@@ -9,7 +9,7 @@ use super::rules as edit_rules;
 use super::tags::validate_tag_edit;
 use super::target_doc::add_to_target_doc;
 use super::toml_target::{is_work_dependency_target, validate_work_dependency_edit};
-use super::{ArtifactType, deserialize_edit_doc, plan_mutation_target, serialize_edit_doc};
+use super::{ArtifactKind, deserialize_edit_doc, plan_mutation_target, serialize_edit_doc};
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use crate::model::{AdrEntry, WorkItemEntry};
@@ -84,7 +84,7 @@ fn work_add_acceptance_criteria(entry: &mut WorkItemEntry, value: &str) -> Diagn
 
 fn add_to_serialized_doc<T>(
     spec: &mut T,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     target: &edit_engine::ResolvedTarget,
     value: &str,
     id: &str,
@@ -120,30 +120,30 @@ pub fn add_to_field(request: AddFieldRequest<'_>) -> DiagnosticResult<Vec<Diagno
     }
 
     match artifact {
-        ArtifactType::Adr => {
+        ArtifactKind::Adr => {
             let mut entry = AdrTomlAdapter::load(config, id)?;
             if fp.as_simple() == Some("alternatives") {
                 adr_add_alternatives(&mut entry, value);
             } else {
-                add_to_serialized_doc(&mut entry.spec, ArtifactType::Adr, target, value, id)?;
+                add_to_serialized_doc(&mut entry.spec, ArtifactKind::Adr, target, value, id)?;
             }
             AdrTomlAdapter::write(config, &entry, op)?;
         }
-        ArtifactType::WorkItem => {
+        ArtifactKind::Work => {
             let mut entry = WorkTomlAdapter::load(config, id)?;
             let prepared = super::owners::prepare_owner_value(&entry, target, value, id)?;
             let value = prepared.as_deref().unwrap_or(value);
             if fp.as_simple() == Some("acceptance_criteria") {
                 work_add_acceptance_criteria(&mut entry, value)?;
             } else {
-                add_to_serialized_doc(&mut entry.spec, ArtifactType::WorkItem, target, value, id)?;
+                add_to_serialized_doc(&mut entry.spec, ArtifactKind::Work, target, value, id)?;
             }
             if is_work_dependency_target(target) {
                 validate_work_dependency_edit(config, &entry)?;
             }
             WorkTomlAdapter::write(config, &entry, op)?;
         }
-        ArtifactType::Rfc => {
+        ArtifactKind::Rfc => {
             if rfc_changelog::is_target(target) {
                 rfc_changelog::add(config, id, target, value, op)?;
             } else {
@@ -153,30 +153,30 @@ pub fn add_to_field(request: AddFieldRequest<'_>) -> DiagnosticResult<Vec<Diagno
                     target,
                     value,
                     op,
-                    ArtifactType::Rfc,
+                    ArtifactKind::Rfc,
                     "RFC fields do not support nested paths for add",
                 )?;
             }
         }
-        ArtifactType::Clause => add_doc_simple_list_field::<ClauseTomlAdapter>(
+        ArtifactKind::Clause => add_doc_simple_list_field::<ClauseTomlAdapter>(
             config,
             id,
             target,
             value,
             op,
-            ArtifactType::Clause,
+            ArtifactKind::Clause,
             "Clause fields do not support nested paths for add",
         )?,
-        ArtifactType::Guard => {
+        ArtifactKind::Guard => {
             let mut entry = GuardTomlAdapter::load(config, id)?;
-            add_to_serialized_doc(&mut entry.spec, ArtifactType::Guard, target, value, id)?;
+            add_to_serialized_doc(&mut entry.spec, ArtifactKind::Guard, target, value, id)?;
             GuardTomlAdapter::write(config, &entry, op)?;
         }
-        ArtifactType::Conformance => {
+        ArtifactKind::Conformance => {
             let mut entry = ConformanceTomlAdapter::load(config, id)?;
             add_to_serialized_doc(
                 &mut entry.spec,
-                ArtifactType::Conformance,
+                ArtifactKind::Conformance,
                 target,
                 value,
                 id,

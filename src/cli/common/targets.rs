@@ -1,6 +1,9 @@
 use crate::model::ClauseKind;
 use clap::{Subcommand, ValueEnum};
 
+/// Artifact kinds double as list and search targets on the CLI.
+pub(crate) use crate::model::ArtifactKind;
+
 #[derive(Subcommand, Clone, Debug)]
 pub(crate) enum NewTarget {
     /// Create a new RFC
@@ -37,16 +40,6 @@ pub(crate) enum NewTarget {
         #[arg(long)]
         active: bool,
     },
-}
-
-#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ListTarget {
-    Rfc,
-    Clause,
-    Adr,
-    Work,
-    Guard,
-    Conformance,
 }
 
 /// Output format for CLI command output per [[RFC-0002:C-OUTPUT-FORMAT]].

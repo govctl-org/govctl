@@ -4,7 +4,7 @@ use super::super::matching::MatchOptions;
 use super::super::runtime as edit_runtime;
 use super::super::target_doc::{NestedGetMode, add_to_target_doc, render_target_from_doc};
 use super::super::target_doc_remove::{notify_removed, remove_target_from_doc};
-use super::{ArtifactType, deserialize_edit_doc, serialize_edit_doc};
+use super::{ArtifactKind, deserialize_edit_doc, serialize_edit_doc};
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use crate::model::ChangelogEntry;
@@ -63,7 +63,7 @@ pub(in crate::cmd::edit) fn get(
 
     let root_only = target.path().segments.len() == 1 && target.path().segments[0].index.is_none();
     if !root_only {
-        render_target_from_doc(ArtifactType::Rfc, &doc, target, id, NestedGetMode::Allow)?;
+        render_target_from_doc(ArtifactKind::Rfc, &doc, target, id, NestedGetMode::Allow)?;
         return Err(Diagnostic::new(
             DiagnosticCode::E0804FieldNotEditable,
             "RFC changelog get supports only the current-entry root path",
@@ -86,7 +86,7 @@ pub(in crate::cmd::edit) fn set(
 ) -> DiagnosticResult<()> {
     let mut loaded = RfcTomlAdapter::load(config, id)?;
     let mut doc = current_changelog_doc(&loaded.data, id)?;
-    edit_runtime::set_nested_field(ArtifactType::Rfc, &mut doc, target.path(), value, id)?;
+    edit_runtime::set_nested_field(ArtifactKind::Rfc, &mut doc, target.path(), value, id)?;
     apply_current_changelog_doc(&mut loaded.data, doc, id)?;
     RfcTomlAdapter::write(config, &loaded, op)
 }
@@ -100,7 +100,7 @@ pub(in crate::cmd::edit) fn add(
 ) -> DiagnosticResult<()> {
     let mut loaded = RfcTomlAdapter::load(config, id)?;
     let mut doc = current_changelog_doc(&loaded.data, id)?;
-    add_to_target_doc(ArtifactType::Rfc, &mut doc, target, value, id)?;
+    add_to_target_doc(ArtifactKind::Rfc, &mut doc, target, value, id)?;
     apply_current_changelog_doc(&mut loaded.data, doc, id)?;
     RfcTomlAdapter::write(config, &loaded, op)
 }
@@ -115,7 +115,7 @@ pub(in crate::cmd::edit) fn remove(
     let mut loaded = RfcTomlAdapter::load(config, id)?;
     let mut doc = current_changelog_doc(&loaded.data, id)?;
     let (display_field, removed) =
-        remove_target_from_doc(ArtifactType::Rfc, &mut doc, id, target, opts)?;
+        remove_target_from_doc(ArtifactKind::Rfc, &mut doc, id, target, opts)?;
     apply_current_changelog_doc(&mut loaded.data, doc, id)?;
     RfcTomlAdapter::write(config, &loaded, op)?;
     notify_removed(id, &display_field, &removed, op);

@@ -8,7 +8,7 @@ use super::path::FieldPath;
 use super::rules as edit_rules;
 use super::tags::validate_tag_edit;
 use super::toml_target::{set_toml_field, set_work_toml_field};
-use super::{ArtifactType, plan_mutation_target};
+use super::{ArtifactKind, plan_mutation_target};
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use crate::write::WriteOp;
@@ -28,7 +28,7 @@ pub(super) fn apply_set_field(
     config: &Config,
     id: &str,
     target: &edit_engine::ResolvedTarget,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     value: &str,
     op: WriteOp,
     enforce_verb_ownership: bool,
@@ -40,20 +40,20 @@ pub(super) fn apply_set_field(
     }
     validate_tag_edit(config, target, value, id)?;
     // Implements [[ADR-0063]]: block setting `decision` without any alternatives
-    if artifact == ArtifactType::Adr && fp.as_simple() == Some("decision") {
+    if artifact == ArtifactKind::Adr && fp.as_simple() == Some("decision") {
         crate::cmd::lifecycle::validate_adr_has_alternatives(config, id)?;
     }
     match artifact {
-        ArtifactType::Adr => set_toml_field::<AdrTomlAdapter>(
+        ArtifactKind::Adr => set_toml_field::<AdrTomlAdapter>(
             config,
             id,
             target,
             value,
             op,
-            ArtifactType::Adr,
+            ArtifactKind::Adr,
             !enforce_verb_ownership,
         )?,
-        ArtifactType::WorkItem => {
+        ArtifactKind::Work => {
             if fp.as_simple() == Some("notes") {
                 return Err(Diagnostic::new(
                     DiagnosticCode::E0804FieldNotEditable,
@@ -66,10 +66,10 @@ pub(super) fn apply_set_field(
             let value = prepared.as_deref().unwrap_or(value);
             set_work_toml_field(config, id, target, value, op, !enforce_verb_ownership)?
         }
-        ArtifactType::Rfc => {
+        ArtifactKind::Rfc => {
             set_rfc_field::<RfcTomlAdapter>(config, id, target, value, op, !enforce_verb_ownership)?
         }
-        ArtifactType::Clause => set_clause_field::<ClauseTomlAdapter>(
+        ArtifactKind::Clause => set_clause_field::<ClauseTomlAdapter>(
             config,
             id,
             target,
@@ -77,32 +77,32 @@ pub(super) fn apply_set_field(
             op,
             !enforce_verb_ownership,
         )?,
-        ArtifactType::Guard => set_toml_field::<GuardTomlAdapter>(
+        ArtifactKind::Guard => set_toml_field::<GuardTomlAdapter>(
             config,
             id,
             target,
             value,
             op,
-            ArtifactType::Guard,
+            ArtifactKind::Guard,
             !enforce_verb_ownership,
         )?,
-        ArtifactType::Conformance => set_toml_field::<ConformanceTomlAdapter>(
+        ArtifactKind::Conformance => set_toml_field::<ConformanceTomlAdapter>(
             config,
             id,
             target,
             value,
             op,
-            ArtifactType::Conformance,
+            ArtifactKind::Conformance,
             !enforce_verb_ownership,
         )?,
     }
     Ok(())
 }
 
-fn reject_verb_owned_set(artifact: ArtifactType, fp: &FieldPath, id: &str) -> DiagnosticResult<()> {
+fn reject_verb_owned_set(artifact: ArtifactKind, fp: &FieldPath, id: &str) -> DiagnosticResult<()> {
     let path = fp.to_string();
     let msg = match artifact {
-        ArtifactType::Rfc => match fp.as_simple() {
+        ArtifactKind::Rfc => match fp.as_simple() {
             Some("status") => Some(
                 "RFC status is lifecycle-owned. Use `govctl rfc finalize`, `govctl rfc deprecate`, or `govctl rfc supersede`.",
             ),
@@ -110,7 +110,7 @@ fn reject_verb_owned_set(artifact: ArtifactType, fp: &FieldPath, id: &str) -> Di
             Some("version") => Some("RFC version is lifecycle-owned. Use `govctl rfc bump`."),
             _ => None,
         },
-        ArtifactType::Clause => match fp.as_simple() {
+        ArtifactKind::Clause => match fp.as_simple() {
             Some("status") => Some(
                 "Clause status is lifecycle-owned. Use `govctl clause deprecate` or `govctl clause supersede`.",
             ),
@@ -122,7 +122,7 @@ fn reject_verb_owned_set(artifact: ArtifactType, fp: &FieldPath, id: &str) -> Di
             ),
             _ => None,
         },
-        ArtifactType::Adr => {
+        ArtifactKind::Adr => {
             if fp.as_simple() == Some("status") || fp.as_simple() == Some("superseded_by") {
                 Some(
                     "ADR lifecycle fields are verb-owned. Use `govctl adr accept`, `govctl adr reject`, or `govctl adr supersede`.",
@@ -138,7 +138,7 @@ fn reject_verb_owned_set(artifact: ArtifactType, fp: &FieldPath, id: &str) -> Di
                 None
             }
         }
-        ArtifactType::WorkItem => {
+        ArtifactKind::Work => {
             if fp.as_simple() == Some("status") {
                 Some("Work item status is lifecycle-owned. Use `govctl work move`.")
             } else if fp.segments.len() == 2
@@ -152,8 +152,8 @@ fn reject_verb_owned_set(artifact: ArtifactType, fp: &FieldPath, id: &str) -> Di
                 None
             }
         }
-        ArtifactType::Guard => None,
-        ArtifactType::Conformance => None,
+        ArtifactKind::Guard => None,
+        ArtifactKind::Conformance => None,
     };
 
     if let Some(message) = msg {
