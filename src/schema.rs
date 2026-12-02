@@ -194,7 +194,9 @@ fn validate_value(
     let schema_path = config.schema_dir().join(kind.filename());
     let schema_display = config.display_path(&schema_path).display().to_string();
 
-    let schema_text = if kind == ArtifactSchema::Conformance && config.schema.version < 4 {
+    let schema_text = if kind == ArtifactSchema::Conformance
+        && config.schema.version < crate::cmd::migrate::CONFORMANCE_SCHEMA_VERSION
+    {
         Cow::Borrowed(kind.bundled_content())
     } else {
         match std::fs::read_to_string(&schema_path) {

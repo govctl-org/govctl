@@ -55,7 +55,9 @@ pub fn load_project_with_warnings(config: &Config) -> Result<ProjectLoadResult, 
 pub(crate) fn reject_unmigrated_conformance(
     config: &Config,
 ) -> crate::diagnostic::DiagnosticResult<()> {
-    if config.schema.version == 3 && conformance_files_present(config)? {
+    if config.schema.version < crate::cmd::migrate::CONFORMANCE_SCHEMA_VERSION
+        && conformance_files_present(config)?
+    {
         return Err(Diagnostic::new(
             crate::diagnostic::DiagnosticCode::E0505MigrationRequired,
             "Schema version 3 cannot load Conformance Cases. Run `govctl migrate`.",

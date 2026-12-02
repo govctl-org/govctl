@@ -1,4 +1,4 @@
-use super::Config;
+use super::{CONFIG_FILE, Config, GOV_DIR};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use std::path::{Path, PathBuf};
 
@@ -39,8 +39,8 @@ impl Config {
                 .join(start)
         };
         loop {
-            let gov_root = current.join("gov");
-            if path_entry_exists(&gov_root.join("config.toml"))?
+            let gov_root = current.join(GOV_DIR);
+            if path_entry_exists(&gov_root.join(CONFIG_FILE))?
                 || contains_governance_state(&gov_root)?
             {
                 return Ok(Some(current));
@@ -59,7 +59,7 @@ impl Config {
             }
             path
         } else {
-            Self::find_config()?.unwrap_or_else(|| PathBuf::from("gov/config.toml"))
+            Self::find_config()?.unwrap_or_else(|| project_config_path(Path::new("")))
         };
 
         if path_entry_exists(&config_path)? {
@@ -92,7 +92,9 @@ impl Config {
             )?;
             // [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]: from version 4, an outdated
             // project must migrate before normal commands load it.
-            if (4..crate::cmd::migrate::CURRENT_SCHEMA_VERSION).contains(&schema_version)
+            if (crate::cmd::migrate::CONFORMANCE_SCHEMA_VERSION
+                ..crate::cmd::migrate::CURRENT_SCHEMA_VERSION)
+                .contains(&schema_version)
                 && !allow_outdated_schema
             {
                 return Err(Diagnostic::new(
@@ -140,11 +142,11 @@ impl Config {
     pub fn for_init(force: bool) -> DiagnosticResult<Self> {
         let project_root = std::env::current_dir()
             .map_err(|err| Diagnostic::io_error("resolve current directory", err, "."))?;
-        let config_path = project_root.join("gov/config.toml");
+        let config_path = project_config_path(&project_root);
         if path_entry_exists(&config_path)? {
             return Self::load(Some(&config_path));
         }
-        if !force && contains_governance_state(&project_root.join("gov"))? {
+        if !force && contains_governance_state(&project_root.join(GOV_DIR))? {
             return Err(missing_config_diagnostic(&config_path));
         }
         let mut config = Self::default();
@@ -163,7 +165,7 @@ impl Config {
         let Some(project_root) = Self::governed_root_from(&current)? else {
             return Ok(None);
         };
-        let config_path = project_root.join("gov/config.toml");
+        let config_path = project_config_path(&project_root);
         if path_entry_exists(&config_path)? {
             Ok(Some(config_path))
         } else {
@@ -241,6 +243,16 @@ impl Config {
         self.gov_root.join("releases.toml")
     }
 
+    /// The project configuration file, `gov/config.toml`.
+    pub fn config_path(&self) -> PathBuf {
+        self.gov_root.join(CONFIG_FILE)
+    }
+
+    /// [`Self::config_path`] as shown in diagnostics.
+    pub fn config_location(&self) -> String {
+        self.display_path(&self.config_path()).display().to_string()
+    }
+
     /// Path for user-facing display: relative to project root when under it.
     pub fn display_path(&self, path: &Path) -> PathBuf {
         path.strip_prefix(self.project_root())
@@ -249,10 +261,18 @@ impl Config {
     }
 }
 
+/// `gov/config.toml` under `project_root`.
+fn project_config_path(project_root: &Path) -> PathBuf {
+    project_root.join(GOV_DIR).join(CONFIG_FILE)
+}
+
 fn missing_config_diagnostic(config_path: &Path) -> Diagnostic {
     Diagnostic::new(
         DiagnosticCode::E0505MigrationRequired,
-        "gov/config.toml is missing for an existing governance project. Restore the project configuration before using govctl.",
+        format!(
+            "{} is missing for an existing governance project. Restore the project configuration before using govctl.",
+            project_config_path(Path::new("")).display()
+        ),
         config_path.display().to_string(),
     )
 }
@@ -350,7 +370,7 @@ fn resolve_project_paths(config: &mut Config, config_path: &Path) {
     let Some(project_root) = config_path.parent().and_then(|path| path.parent()) else {
         return;
     };
-    config.gov_root = project_root.join("gov");
+    config.gov_root = project_root.join(GOV_DIR);
     if config.paths.docs_output.is_relative() {
         config.paths.docs_output = project_root.join(&config.paths.docs_output);
     }

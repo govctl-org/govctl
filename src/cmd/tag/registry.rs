@@ -95,7 +95,7 @@ pub(crate) fn validate_artifact_tag(
 
 /// Read config.toml as a raw TOML table for in-place modification.
 pub(super) fn read_config_table(config: &Config) -> DiagnosticResult<toml::Table> {
-    let config_path = config.gov_root.join("config.toml");
+    let config_path = config.config_path();
     let content = std::fs::read_to_string(&config_path).map_err(|err| {
         Diagnostic::io_error("read config", err, config_path.display().to_string())
     })?;
@@ -110,7 +110,7 @@ pub(super) fn read_config_table(config: &Config) -> DiagnosticResult<toml::Table
 
 /// Write a modified TOML table back to config.toml.
 pub(super) fn write_config_table(config: &Config, table: &toml::Table) -> DiagnosticResult<()> {
-    let config_path = config.gov_root.join("config.toml");
+    let config_path = config.config_path();
     let content = toml::to_string_pretty(table).map_err(|err| {
         Diagnostic::new(
             DiagnosticCode::E0501ConfigInvalid,
@@ -125,7 +125,10 @@ pub(super) fn write_config_table(config: &Config, table: &toml::Table) -> Diagno
 }
 
 /// Get the current allowed tags array from a TOML table.
-pub(super) fn get_allowed_tags(table: &toml::Table) -> DiagnosticResult<Vec<String>> {
+pub(super) fn get_allowed_tags(
+    table: &toml::Table,
+    config_location: &str,
+) -> DiagnosticResult<Vec<String>> {
     let Some(tags_val) = table.get("tags") else {
         return Ok(vec![]);
     };
@@ -133,7 +136,7 @@ pub(super) fn get_allowed_tags(table: &toml::Table) -> DiagnosticResult<Vec<Stri
         Diagnostic::new(
             DiagnosticCode::E0501ConfigInvalid,
             "'tags' in config.toml must be a table",
-            "gov/config.toml",
+            config_location,
         )
     })?;
     let Some(allowed_val) = tags_table.get("allowed") else {
@@ -143,7 +146,7 @@ pub(super) fn get_allowed_tags(table: &toml::Table) -> DiagnosticResult<Vec<Stri
         Diagnostic::new(
             DiagnosticCode::E0501ConfigInvalid,
             "'tags.allowed' in config.toml must be an array",
-            "gov/config.toml",
+            config_location,
         )
     })?;
     let mut tags = Vec::new();
@@ -152,7 +155,7 @@ pub(super) fn get_allowed_tags(table: &toml::Table) -> DiagnosticResult<Vec<Stri
             Diagnostic::new(
                 DiagnosticCode::E0501ConfigInvalid,
                 "'tags.allowed' items must be strings",
-                "gov/config.toml",
+                config_location,
             )
         })?;
         tags.push(s.to_string());
@@ -161,7 +164,11 @@ pub(super) fn get_allowed_tags(table: &toml::Table) -> DiagnosticResult<Vec<Stri
 }
 
 /// Set the allowed tags array in a TOML table.
-pub(super) fn set_allowed_tags(table: &mut toml::Table, tags: Vec<String>) -> DiagnosticResult<()> {
+pub(super) fn set_allowed_tags(
+    table: &mut toml::Table,
+    tags: Vec<String>,
+    config_location: &str,
+) -> DiagnosticResult<()> {
     let arr: toml::value::Array = tags.into_iter().map(toml::Value::String).collect();
 
     let tags_table = table
@@ -172,7 +179,7 @@ pub(super) fn set_allowed_tags(table: &mut toml::Table, tags: Vec<String>) -> Di
             Diagnostic::new(
                 DiagnosticCode::E0501ConfigInvalid,
                 "'tags' in config.toml must be a table",
-                "gov/config.toml",
+                config_location,
             )
         })?;
 

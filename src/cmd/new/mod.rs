@@ -13,7 +13,7 @@ pub use skills::sync_skills;
 
 /// Initialize govctl project
 pub fn init_project(config: &Config, force: bool, op: WriteOp) -> DiagnosticResult<Diagnostics> {
-    let config_path = config.gov_root.join("config.toml");
+    let config_path = config.config_path();
 
     if config_path.exists() && !force {
         return Err(Diagnostic::new(

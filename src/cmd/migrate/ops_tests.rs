@@ -46,16 +46,17 @@ fn execute_ops_removes_created_files_when_later_apply_fails()
 }
 
 #[test]
-fn execute_ops_restores_modified_and_deleted_files_when_later_apply_fails()
+fn execute_ops_restores_modified_and_renamed_files_when_later_apply_fails()
 -> Result<(), Box<dyn std::error::Error>> {
     let temp_dir = tempfile::tempdir()?;
     let config = test_config(&temp_dir);
     fs::create_dir_all(&config.gov_root)?;
     let modified = config.gov_root.join("modified.txt");
-    let deleted = config.gov_root.join("deleted.txt");
+    let renamed = config.gov_root.join("renamed.txt");
+    let moved = config.gov_root.join("moved.txt");
     let bad_target = config.gov_root.join("bad-target");
     fs::write(&modified, "old")?;
-    fs::write(&deleted, "gone")?;
+    fs::write(&renamed, "kept")?;
     fs::create_dir_all(&bad_target)?;
 
     let result = execute_ops(
@@ -65,8 +66,9 @@ fn execute_ops_restores_modified_and_deleted_files_when_later_apply_fails()
                 path: modified.clone(),
                 content: "new".to_string(),
             },
-            FileOp::Delete {
-                path: deleted.clone(),
+            FileOp::Rename {
+                from: renamed.clone(),
+                to: moved.clone(),
             },
             FileOp::Write {
                 path: bad_target,
@@ -77,7 +79,8 @@ fn execute_ops_restores_modified_and_deleted_files_when_later_apply_fails()
 
     assert!(result.is_err());
     assert_eq!(fs::read_to_string(modified)?, "old");
-    assert_eq!(fs::read_to_string(deleted)?, "gone");
+    assert_eq!(fs::read_to_string(renamed)?, "kept");
+    assert!(!moved.exists());
     assert!(!config.gov_root.join(".migrate-stage").exists());
     assert!(!config.gov_root.join(".migrate-backup").exists());
     Ok(())
@@ -101,8 +104,9 @@ fn execute_ops_retains_backup_and_reports_e0903_when_rollback_fails()
                 path: victim.clone(),
                 content: "new".to_string(),
             },
-            FileOp::Delete {
-                path: victim.clone(),
+            FileOp::Rename {
+                from: victim.clone(),
+                to: config.gov_root.join("victim-moved"),
             },
             FileOp::Write {
                 path: victim.join("child"),

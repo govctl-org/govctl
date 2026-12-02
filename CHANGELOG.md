@@ -38,6 +38,13 @@ Release entries are curated summaries for readers. Work item traceability remain
 - check, init, and migrate treat local-state paths as satisfied when version control already excludes them (WI-2026-10-18-001)
 - An update to an existing Work Item preserves comments and fields the command does not change (WI-2026-11-10-002)
 - normal commands reject a schema version 5 project and instruct the user to run govctl migrate (WI-2026-12-01-001)
+- every config-file path and config diagnostic location in non-test code comes from one Config accessor (WI-2026-12-02-001)
+- schema-version thresholds are named constants next to CURRENT_SCHEMA_VERSION (WI-2026-12-02-001)
+- diagnostic code strings and levels are derived from the variant name, and a test rejects a variant whose name does not start with a level letter and four digits (WI-2026-12-02-001)
+
+### Removed
+
+- the unused FileOp::Delete migration operation (WI-2026-12-02-001)
 
 ### Fixed
 

@@ -482,13 +482,13 @@ fn load_by_id(config: &Config, id: &str) -> DiagnosticResult<ConformanceEntry> {
 }
 
 fn require_schema_v4(config: &Config) -> DiagnosticResult<()> {
-    if config.schema.version >= 4 {
+    if config.schema.version >= crate::cmd::migrate::CONFORMANCE_SCHEMA_VERSION {
         Ok(())
     } else {
         Err(Diagnostic::new(
             DiagnosticCode::E0505MigrationRequired,
             "Conformance Case commands require schema version 4. Run `govctl migrate`.",
-            "gov/config.toml",
+            config.config_location(),
         ))
     }
 }

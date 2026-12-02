@@ -1,7 +1,5 @@
 //! Diagnostic code catalog.
 
-mod metadata;
-
 /// Diagnostic severity level
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DiagnosticLevel {
@@ -10,8 +8,12 @@ pub enum DiagnosticLevel {
     Info,
 }
 
-/// Diagnostic error codes
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Diagnostic error codes.
+///
+/// Each variant name starts with its code: a level letter (`E`rror,
+/// `W`arning, or `I`nfo) and four digits, such as `W0117StaleLocalState`.
+/// The code string and the level are derived from that prefix.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter)]
 pub enum DiagnosticCode {
     // RFC errors (E01xx)
     E0101RfcSchemaInvalid,
@@ -210,11 +212,17 @@ pub enum DiagnosticCode {
 
 impl DiagnosticCode {
     pub fn level(&self) -> DiagnosticLevel {
-        metadata::level(self)
+        match self.code().as_bytes().first() {
+            Some(b'W') => DiagnosticLevel::Warning,
+            Some(b'I') => DiagnosticLevel::Info,
+            _ => DiagnosticLevel::Error,
+        }
     }
 
+    /// The code string, such as `E0101`: the first five characters of the variant name.
     pub fn code(&self) -> &'static str {
-        metadata::code(self)
+        let name: &'static str = self.into();
+        name.get(..5).unwrap_or(name)
     }
 }
 
@@ -271,6 +279,30 @@ mod tests {
             DiagnosticCode::I0401WorkLegacyInlineHistory.level(),
             DiagnosticLevel::Info
         );
+    }
+
+    /// The code string and level come from the variant name, so every name
+    /// must start with a level letter and four digits, and no code may repeat.
+    #[test]
+    fn every_variant_name_starts_with_a_unique_code() {
+        use strum::IntoEnumIterator;
+        let mut seen = std::collections::HashSet::new();
+        for variant in DiagnosticCode::iter() {
+            let name: &'static str = variant.into();
+            let bytes = name.as_bytes();
+            assert!(
+                bytes.len() > 5
+                    && matches!(bytes[0], b'E' | b'W' | b'I')
+                    && bytes[1..5].iter().all(u8::is_ascii_digit)
+                    && bytes[5].is_ascii_uppercase(),
+                "{name} must start with a level letter, four digits, and a capitalized name"
+            );
+            assert!(
+                seen.insert(variant.code()),
+                "duplicate code {}",
+                variant.code()
+            );
+        }
     }
 
     #[test]

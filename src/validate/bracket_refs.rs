@@ -42,19 +42,14 @@ pub(super) fn validate_bracket_reference_hierarchy(
     config: &Config,
     result: &mut ValidationResult,
 ) {
-    let bracket_re = match reference_pattern::compile(
-        &config.source_scan.pattern,
-        config
-            .display_path(&config.gov_root.join("config.toml"))
-            .display()
-            .to_string(),
-    ) {
-        Ok(r) => r,
-        Err(diagnostic) => {
-            result.diagnostics.push(diagnostic);
-            return;
-        }
-    };
+    let bracket_re =
+        match reference_pattern::compile(&config.source_scan.pattern, config.config_location()) {
+            Ok(r) => r,
+            Err(diagnostic) => {
+                result.diagnostics.push(diagnostic);
+                return;
+            }
+        };
     let bare_re = match Regex::new(BARE_ARTIFACT_ID_PATTERN) {
         Ok(r) => r,
         Err(e) => {

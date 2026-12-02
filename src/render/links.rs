@@ -60,7 +60,7 @@ pub(super) fn expand_inline_refs_with_linker<F>(text: &str, pattern: &str, linke
 where
     F: Fn(&str) -> String,
 {
-    let Ok(re) = reference_pattern::compile(pattern, "gov/config.toml") else {
+    let Ok(re) = reference_pattern::compile(pattern, crate::config::CONFIG_FILE) else {
         return text.to_string();
     };
 

@@ -65,7 +65,7 @@ pub fn verify(
         diagnostics.push(Diagnostic::new(
             DiagnosticCode::E0801MissingRequiredArg,
             "No verification guards selected",
-            work_id.unwrap_or("gov/config.toml"),
+            work_id.map_or_else(|| config.config_location(), str::to_string),
         ));
         return Ok(diagnostics);
     }

@@ -83,18 +83,14 @@ pub(crate) fn collect_diagnostics(
                 "Schema version {} is outdated (latest: {}). Run `govctl migrate` to upgrade.",
                 current_schema, latest_schema
             ),
-            "gov/config.toml",
+            config.config_location(),
         ));
     }
     all_diagnostics.extend(installed_schema_diagnostics(config));
     all_diagnostics.extend(crate::cmd::project_support::local_state_gitignore_diagnostics(config));
-    if let Err(diagnostic) = reference_pattern::compile(
-        &config.source_scan.pattern,
-        config
-            .display_path(&config.gov_root.join("config.toml"))
-            .display()
-            .to_string(),
-    ) {
+    if let Err(diagnostic) =
+        reference_pattern::compile(&config.source_scan.pattern, config.config_location())
+    {
         all_diagnostics.push(diagnostic);
     }
 

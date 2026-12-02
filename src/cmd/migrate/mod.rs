@@ -18,6 +18,13 @@ use ops::{FileOp, execute_ops, preview_ops};
 pub const CURRENT_SCHEMA_VERSION: u32 = 6;
 /// Oldest project schema accepted by this binary.
 pub const MIN_SUPPORTED_SCHEMA_VERSION: u32 = 3;
+/// First schema version with Conformance Case storage and validation.
+/// Versions from here up to the current one must migrate before normal
+/// commands run. [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]
+pub const CONFORMANCE_SCHEMA_VERSION: u32 = 4;
+/// First schema version that requires ADR and Work Item files named by ID.
+/// [[RFC-0002:C-ARTIFACT-FILE]]
+pub const ARTIFACT_FILE_NAME_SCHEMA_VERSION: u32 = 6;
 
 pub(crate) fn validate_supported_schema_version(
     version: u32,
@@ -106,10 +113,7 @@ fn plan_v4_to_v5(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
                 format!(
                     "Cannot migrate source_scan.exclude[{index}]: ignore rules cannot contain carriage returns or line feeds"
                 ),
-                config
-                    .display_path(&config.gov_root.join("config.toml"))
-                    .display()
-                    .to_string(),
+                config.config_location(),
             ));
         }
         if pattern.starts_with(['!', '#']) {
@@ -255,13 +259,7 @@ fn plan_id_renames(
 // =============================================================================
 
 pub fn migrate(config: &Config, op: WriteOp) -> DiagnosticResult<Diagnostics> {
-    validate_supported_schema_version(
-        config.schema.version,
-        config
-            .display_path(&config.gov_root.join("config.toml"))
-            .display()
-            .to_string(),
-    )?;
+    validate_supported_schema_version(config.schema.version, config.config_location())?;
     crate::load::reject_legacy_json_storage(config)?;
 
     let mut support_paths = support_paths_to_sync(config)?;
@@ -361,7 +359,7 @@ fn migrate_inner(config: &Config, op: WriteOp) -> DiagnosticResult<Diagnostics> 
         return Ok(vec![]);
     }
 
-    let config_path = config.gov_root.join("config.toml");
+    let config_path = config.config_path();
     all_ops.push(plan_config_version_bump(config, CURRENT_SCHEMA_VERSION)?);
 
     if op.is_preview() {
@@ -375,23 +373,15 @@ fn migrate_inner(config: &Config, op: WriteOp) -> DiagnosticResult<Diagnostics> 
             .iter()
             .filter(|o| matches!(o, FileOp::Write { path, .. } if path != &config_path))
             .count();
-        let deletes = all_ops
-            .iter()
-            .filter(|o| matches!(o, FileOp::Delete { .. }))
-            .count();
         let renames = all_ops
             .iter()
             .filter(|o| matches!(o, FileOp::Rename { .. }))
             .count();
-        let parts: Vec<String> = [
-            (writes, "written"),
-            (deletes, "deleted"),
-            (renames, "renamed"),
-        ]
-        .into_iter()
-        .filter(|(count, _)| *count > 0)
-        .map(|(count, verb)| format!("{count} file(s) {verb}"))
-        .collect();
+        let parts: Vec<String> = [(writes, "written"), (renames, "renamed")]
+            .into_iter()
+            .filter(|(count, _)| *count > 0)
+            .map(|(count, verb)| format!("{count} file(s) {verb}"))
+            .collect();
         if !parts.is_empty() {
             ui::success(format!("Migrated: {}", parts.join(", ")));
         } else {
@@ -427,7 +417,7 @@ fn sync_schemas(config: &Config, op: WriteOp) -> DiagnosticResult<usize> {
 
 /// Plan a `[schema] version` bump in config.toml preserving the rest of the file.
 fn plan_config_version_bump(config: &Config, new_version: u32) -> DiagnosticResult<FileOp> {
-    let path = config.gov_root.join("config.toml");
+    let path = config.config_path();
     let display_path = config.display_path(&path).display().to_string();
     let content = fs::read_to_string(&path)
         .map_err(|err| Diagnostic::io_error("read config for migration", err, &display_path))?;

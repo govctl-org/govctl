@@ -1,0 +1,36 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-02-001"
+title = "Single sources for config location, schema version gates, and diagnostic code metadata"
+status = "done"
+created = "2026-12-02"
+started = "2026-12-02"
+refs = ["RFC-0002:C-COMPATIBILITY-BOUNDARY"]
+completed = "2026-12-02"
+
+[content]
+description = "Remove duplicated encodings found in the code audit. The project config location comes from one Config accessor instead of ad hoc joins and gov/config.toml literals. Schema-version thresholds are named constants. Diagnostic code strings and levels derive from the variant name. The unused migration delete operation is removed. No user-visible behavior changes."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "every config-file path and config diagnostic location in non-test code comes from one Config accessor"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "schema-version thresholds are named constants next to CURRENT_SCHEMA_VERSION"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "diagnostic code strings and levels are derived from the variant name, and a test rejects a variant whose name does not start with a level letter and four digits"
+
+[[content.acceptance_criteria]]
+category = "removed"
+status = "done"
+text = "the unused FileOp::Delete migration operation"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]
