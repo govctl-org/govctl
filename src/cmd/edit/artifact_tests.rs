@@ -42,12 +42,10 @@ fn test_artifact_type_conformance() {
 }
 
 #[test]
-fn test_artifact_type_work_item_by_hyphen() {
-    // Any ID with hyphen that doesn't match a canonical artifact prefix is WorkItem.
-    assert_eq!(
-        edit_target_kind("2026-01-17-add-tests"),
-        Some(ArtifactKind::Work)
-    );
+fn test_hyphenated_names_are_not_work_items() {
+    // [[RFC-0002:C-ARTIFACT-ARGUMENTS]]: only exact IDs resolve.
+    assert_eq!(edit_target_kind("2026-01-17-add-tests"), None);
+    assert_eq!(edit_target_kind("ADR-1:x"), Some(ArtifactKind::Adr));
 }
 
 #[test]

@@ -66,7 +66,8 @@ fn test_work_set_indexed_note() -> common::TestResult {
 }
 
 #[test]
-fn test_work_get_falls_back_to_partial_filename_starting_with_wi() -> common::TestResult {
+/// [[RFC-0002:C-ARTIFACT-ARGUMENTS]]: a partial file name does not resolve.
+fn test_work_get_rejects_a_partial_filename() -> common::TestResult {
     let temp_dir = init_project()?;
     std::fs::write(
         temp_dir.path().join("gov/work/WI-partial-edit.toml"),
@@ -82,7 +83,8 @@ description = "Partial edit lookup"
     )?;
 
     let output = common::run_commands(temp_dir.path(), &[&["work", "get", "WI-partial", "title"]])?;
-    assert!(output.contains("Partial Edit Lookup"), "{output}");
+    assert!(output.contains("exit: 1"), "{output}");
+    assert!(!output.contains("Partial Edit Lookup"), "{output}");
     Ok(())
 }
 

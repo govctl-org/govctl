@@ -77,7 +77,7 @@ impl TomlAdapter for WorkTomlAdapter {
             id,
             config.work_dir(),
             load_work_items,
-            |entry, id| entry.spec.govctl.id == id || entry.path.to_string_lossy().contains(id),
+            |entry, id| entry.spec.govctl.id == id,
             DiagnosticCode::E0402WorkNotFound,
             "Work item",
         )

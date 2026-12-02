@@ -1,0 +1,31 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-02-008"
+title = "Resolve artifact arguments by exact ID only"
+status = "done"
+created = "2026-12-02"
+started = "2026-12-02"
+refs = ["RFC-0002:C-CRUD-VERBS"]
+completed = "2026-12-02"
+
+[content]
+description = "Commands resolved artifact arguments by substring of the file path, and ADR lifecycle and TOML edit lookups took the first match without detecting ambiguity, so adr accept 01 could act on the wrong ADR. Artifact arguments now resolve only by exact ID; work move also keeps accepting a path to a Work Item file."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "ADR lifecycle commands and edit, get, and show commands resolve an artifact argument only when it equals the artifact's ID"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "work move accepts an exact Work Item ID or a path to a Work Item file, and no longer matches part of a file name"
+
+[[content.acceptance_criteria]]
+category = "removed"
+status = "done"
+text = "treating any hyphenated argument as a Work Item in edit commands"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]
