@@ -127,3 +127,12 @@ fn bundled_schema_id_patterns_match_the_shared_grammar() -> Result<(), Box<dyn s
     );
     Ok(())
 }
+
+#[test]
+fn hidden_files_are_not_artifact_files() {
+    use std::path::Path;
+    assert!(is_artifact_file(Path::new("gov/adr/ADR-0001.toml")));
+    assert!(!is_artifact_file(Path::new("gov/adr/._ADR-0001.toml")));
+    assert!(!is_artifact_file(Path::new("gov/adr/.ADR-0001.toml")));
+    assert!(!is_artifact_file(Path::new("gov/adr/ADR-0001.toml.bak")));
+}

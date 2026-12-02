@@ -291,7 +291,7 @@ fn clause_directory_paths(
             message: err.to_string(),
         })?;
         let path = entry.path();
-        if path.extension().and_then(|ext| ext.to_str()) == Some("toml") {
+        if crate::model::artifact_kind::is_artifact_file(&path) {
             canonicalize_contained(
                 &path,
                 resolved_rfc_dir,

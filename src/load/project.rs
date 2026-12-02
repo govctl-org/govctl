@@ -101,11 +101,7 @@ fn conformance_files_present(config: &Config) -> Result<bool, Diagnostic> {
                 config.display_string(&dir),
             )
         })?;
-        if entry
-            .path()
-            .extension()
-            .is_some_and(|extension| extension == "toml")
-        {
+        if crate::model::artifact_kind::is_artifact_file(&entry.path()) {
             return Ok(true);
         }
     }

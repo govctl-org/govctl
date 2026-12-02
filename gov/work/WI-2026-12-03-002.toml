@@ -1,0 +1,26 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-03-002"
+title = "Ignore hidden files in artifact directories"
+status = "done"
+created = "2026-12-03"
+started = "2026-12-03"
+refs = ["RFC-0002:C-ARTIFACT-LOADING"]
+completed = "2026-12-03"
+
+[content]
+description = "On FAT and SMB volumes macOS writes AppleDouble metadata files such as ._ADR-0001.toml next to every file. govctl treated them as artifact files, so under RFC-0002:C-ARTIFACT-LOADING a project on such a volume could not migrate, list, or render. Files whose name begins with a dot are not artifact files and are ignored when scanning artifact directories."
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble ._*.toml files"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "one helper decides whether a directory entry is an artifact file"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]
