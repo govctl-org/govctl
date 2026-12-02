@@ -22,7 +22,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ### Fixed
 
-- commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble ._*.toml files (WI-2026-12-03-002)
+- commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble `._*.toml` files (WI-2026-12-03-002)
 
 ## [0.23.0] - 2026-12-02
 

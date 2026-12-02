@@ -15,7 +15,7 @@ description = "On FAT and SMB volumes macOS writes AppleDouble metadata files su
 [[content.acceptance_criteria]]
 category = "fixed"
 status = "done"
-text = "commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble ._*.toml files"
+text = "commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble `._*.toml` files"
 
 [[content.acceptance_criteria]]
 category = "changed"
