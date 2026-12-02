@@ -126,8 +126,12 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        # Pinned: Rust 1.100 fails to link aarch64-pc-windows-gnullvm in the
+        # zigbuild container (undefined _Unwind_* symbols). Raise deliberately
+        # once every release target builds with the newer toolchain.
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: "1.99.0"
           targets: ${{ matrix.target }}
 
       - name: Build
