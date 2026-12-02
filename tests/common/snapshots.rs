@@ -33,10 +33,14 @@ pub fn normalize_output(output: &str, dir: &Path, date: &str) -> Result<String, 
         .replace_all(&normalized, "WI-<DATE>-$1")
         .to_string();
 
-    // Replace ADR filenames with dates
-    let adr_file_pattern = regex::Regex::new(r"ADR-(\d{4})-")?;
-    normalized = adr_file_pattern
+    // Replace ADR filenames. Slug names keep the title; ID names stay ID-only.
+    let adr_slug_pattern = regex::Regex::new(r"ADR-(\d{4})-")?;
+    normalized = adr_slug_pattern
         .replace_all(&normalized, "ADR-XXXX-")
+        .to_string();
+    let adr_id_file_pattern = regex::Regex::new(r"ADR-(\d{4})\.toml")?;
+    normalized = adr_id_file_pattern
+        .replace_all(&normalized, "ADR-XXXX.toml")
         .to_string();
 
     // Replace signature hashes (date-dependent due to embedded dates in specs)

@@ -134,7 +134,7 @@ fn test_adr_refs_reject_work_item_and_preserve_existing_value() -> common::TestR
         "output: {}",
         output
     );
-    let adr = std::fs::read_to_string(temp_dir.path().join("gov/adr/ADR-0001-test-decision.toml"))?;
+    let adr = std::fs::read_to_string(temp_dir.path().join("gov/adr/ADR-0001.toml"))?;
     assert!(!adr.contains(&work_id), "adr.toml: {}", adr);
     Ok(())
 }

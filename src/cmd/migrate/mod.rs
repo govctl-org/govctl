@@ -15,7 +15,7 @@ mod ops;
 use ops::{FileOp, execute_ops, preview_ops};
 
 /// Latest schema version. Bump when adding a new migration step.
-pub const CURRENT_SCHEMA_VERSION: u32 = 5;
+pub const CURRENT_SCHEMA_VERSION: u32 = 6;
 /// Oldest project schema accepted by this binary.
 pub const MIN_SUPPORTED_SCHEMA_VERSION: u32 = 3;
 
@@ -65,6 +65,12 @@ const MIGRATIONS: &[MigrationStep] = &[
         to: 5,
         name: "adopt source scan ignore files",
         plan_fn: plan_v4_to_v5,
+    },
+    MigrationStep {
+        from: 5,
+        to: 6,
+        name: "name ADR and Work Item files by ID",
+        plan_fn: plan_v5_to_v6,
     },
 ];
 
@@ -130,6 +136,118 @@ fn plan_v4_to_v5(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
         path,
         content: migrated,
     }])
+}
+
+/// Rename ADR and Work Item files to `{id}.toml`. [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]]
+fn plan_v5_to_v6(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
+    let mut ops = Vec::new();
+    let mut problems = Vec::new();
+    plan_id_renames(
+        config,
+        &config.adr_dir(),
+        |path| crate::parse::load_adr(config, path).map(|adr| adr.spec.govctl.id),
+        &mut ops,
+        &mut problems,
+    )?;
+    plan_id_renames(
+        config,
+        &config.work_dir(),
+        |path| crate::parse::load_work_item(config, path).map(|item| item.spec.govctl.id),
+        &mut ops,
+        &mut problems,
+    )?;
+    if problems.is_empty() {
+        return Ok(ops);
+    }
+    Err(Diagnostic::new(
+        crate::diagnostic::DiagnosticCode::E0504PathConflict,
+        format!(
+            "Cannot rename ADR and Work Item files to their IDs:\n  {}",
+            problems.join("\n  ")
+        ),
+        config.display_path(&config.gov_root).display().to_string(),
+    ))
+}
+
+fn plan_id_renames(
+    config: &Config,
+    dir: &std::path::Path,
+    load_id: impl Fn(&std::path::Path) -> Result<String, Diagnostic>,
+    ops: &mut Vec<FileOp>,
+    problems: &mut Vec<String>,
+) -> DiagnosticResult<()> {
+    let entries = match fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(err) => {
+            return Err(Diagnostic::io_error(
+                "read artifact directory for migration",
+                err,
+                config.display_path(dir).display().to_string(),
+            ));
+        }
+    };
+    // Every directory entry can occupy a target, including symlinks and
+    // directories. Only regular files and symlinks are rename candidates.
+    let mut names = Vec::new();
+    let mut candidates = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|err| {
+            Diagnostic::io_error(
+                "read artifact directory entry for migration",
+                err,
+                config.display_path(dir).display().to_string(),
+            )
+        })?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+        if !is_dir && name.ends_with(".toml") {
+            candidates.push(name.clone());
+        }
+        names.push(name);
+    }
+    candidates.sort();
+
+    let mut seen: std::collections::HashMap<String, String> = std::collections::HashMap::new();
+    for name in &candidates {
+        let path = dir.join(name);
+        let display = config.display_path(&path).display().to_string();
+        let id = match load_id(&path) {
+            Ok(id) => id,
+            Err(err) => {
+                problems.push(format!("{display}: cannot be loaded: {}", err.message));
+                continue;
+            }
+        };
+        if let Some(previous) = seen.insert(id.clone(), display.clone()) {
+            problems.push(format!("{display}: duplicate ID {id} (also in {previous})"));
+            continue;
+        }
+        let target_name = format!("{id}.toml");
+        if *name == target_name {
+            continue;
+        }
+        let target = dir.join(&target_name);
+        // On a case-insensitive file system the target can alias the source
+        // itself; only a different directory entry occupies it.
+        let occupied = names.contains(&target_name)
+            || (target.symlink_metadata().is_ok()
+                && names
+                    .iter()
+                    .any(|other| other != name && other.eq_ignore_ascii_case(&target_name)));
+        if occupied {
+            problems.push(format!(
+                "{display}: target {} is occupied by another file",
+                config.display_path(&target).display()
+            ));
+            continue;
+        }
+        ops.push(FileOp::Rename {
+            from: path,
+            to: target,
+        });
+    }
+    Ok(())
 }
 
 // =============================================================================
@@ -261,11 +379,20 @@ fn migrate_inner(config: &Config, op: WriteOp) -> DiagnosticResult<Diagnostics> 
             .iter()
             .filter(|o| matches!(o, FileOp::Delete { .. }))
             .count();
-        if writes > 0 || deletes > 0 {
-            let mut parts = vec![format!("{writes} file(s) written")];
-            if deletes > 0 {
-                parts.push(format!("{deletes} file(s) deleted"));
-            }
+        let renames = all_ops
+            .iter()
+            .filter(|o| matches!(o, FileOp::Rename { .. }))
+            .count();
+        let parts: Vec<String> = [
+            (writes, "written"),
+            (deletes, "deleted"),
+            (renames, "renamed"),
+        ]
+        .into_iter()
+        .filter(|(count, _)| *count > 0)
+        .map(|(count, verb)| format!("{count} file(s) {verb}"))
+        .collect();
+        if !parts.is_empty() {
             ui::success(format!("Migrated: {}", parts.join(", ")));
         } else {
             ui::success(format!("Schema version bumped to {CURRENT_SCHEMA_VERSION}"));

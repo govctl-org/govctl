@@ -110,8 +110,10 @@ mod tests {
 
     #[test]
     fn lock_lives_in_workspace_local_state() {
-        let mut config = Config::default();
-        config.gov_root = PathBuf::from("/project/gov");
+        let config = Config {
+            gov_root: PathBuf::from("/project/gov"),
+            ..Config::default()
+        };
         assert_eq!(
             gov_lock_path(&config),
             PathBuf::from("/project/.govctl/gov.lock")

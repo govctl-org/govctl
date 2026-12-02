@@ -3,7 +3,7 @@ source: tests/lifecycle_tests/adr.rs
 expression: snapshot
 ---
 $ govctl adr new Bad Decision
-Created ADR: gov/adr/ADR-XXXX-bad-decision.toml
+Created ADR: gov/adr/ADR-XXXX.toml
 exit: 0
 
 $ govctl adr reject ADR-0001

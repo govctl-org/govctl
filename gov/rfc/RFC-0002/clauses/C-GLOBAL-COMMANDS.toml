@@ -20,7 +20,7 @@ Syntax: `govctl init [--force]`
 
 Behavior:
 - Creates `gov/` directory structure
-- Generates `gov/config.toml` declaring project schema version 5
+- Generates `gov/config.toml` declaring project schema version 6
 - Creates subdirectories for RFCs, ADRs, Work Items, verification guards, and Conformance Cases
 - Installs bundled JSON Schema files under `gov/schema/`
 - MUST error if already initialized (unless `--force`)

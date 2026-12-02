@@ -78,19 +78,56 @@ pub fn write_file(
     Ok(())
 }
 
-// Write and sync in the target directory before replacing the destination so
-// returned lifecycle errors can restore prior content per
-// [[RFC-0002:C-LIFECYCLE-VERBS]].
-fn atomic_write_file(path: &Path, content: &str, output_path: &Path) -> DiagnosticResult<()> {
-    let (target_path, existing_permissions) = inspect_write_target(path, output_path)?;
-    let parent = target_path
+/// Create a new file. Fails when the destination exists at commit time.
+pub fn write_file_create_new(
+    path: &Path,
+    content: &str,
+    op: WriteOp,
+    display_path: Option<&Path>,
+) -> DiagnosticResult<()> {
+    let output_path = display_path.unwrap_or(path);
+    match op {
+        WriteOp::Execute => atomic_write_create_new(path, content, output_path),
+        WriteOp::Preview => {
+            ui::dry_run_file_preview(output_path, content);
+            Ok(())
+        }
+    }
+}
+
+fn atomic_write_create_new(path: &Path, content: &str, output_path: &Path) -> DiagnosticResult<()> {
+    // `persist_noclobber` fails on any existing entry, including a dangling
+    // symlink, so the link is never written through.
+    let temporary = stage_temporary_file(path, content, None, output_path)?;
+    match temporary.persist_noclobber(path) {
+        Ok(_) => Ok(()),
+        Err(err) if err.error.kind() == std::io::ErrorKind::AlreadyExists => Err(Diagnostic::new(
+            DiagnosticCode::E0901IoError,
+            format!("File already exists: {}", output_path.display()),
+            output_path.display().to_string(),
+        )),
+        Err(err) => Err(Diagnostic::io_error(
+            "create file",
+            err.error,
+            output_path.display().to_string(),
+        )),
+    }
+}
+
+/// Write `content` to a synced temporary file beside `target`, ready to persist.
+fn stage_temporary_file(
+    target: &Path,
+    content: &str,
+    permissions: Option<std::fs::Permissions>,
+    output_path: &Path,
+) -> DiagnosticResult<tempfile::NamedTempFile> {
+    let parent = target
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-
     let mut builder = tempfile::Builder::new();
     builder.prefix(".govctl-write-").suffix(".tmp");
-    if let Some(ref permissions) = existing_permissions {
+    if let Some(ref permissions) = permissions {
         builder.permissions(permissions.clone());
     } else {
         #[cfg(unix)]
@@ -99,7 +136,6 @@ fn atomic_write_file(path: &Path, content: &str, output_path: &Path) -> Diagnost
             builder.permissions(std::fs::Permissions::from_mode(0o666));
         }
     }
-
     let mut temporary = builder.tempfile_in(parent).map_err(|err| {
         Diagnostic::io_error(
             "create temporary file",
@@ -114,7 +150,7 @@ fn atomic_write_file(path: &Path, content: &str, output_path: &Path) -> Diagnost
             output_path.display().to_string(),
         )
     })?;
-    if let Some(permissions) = existing_permissions {
+    if let Some(permissions) = permissions {
         temporary
             .as_file()
             .set_permissions(permissions)
@@ -133,6 +169,15 @@ fn atomic_write_file(path: &Path, content: &str, output_path: &Path) -> Diagnost
             output_path.display().to_string(),
         )
     })?;
+    Ok(temporary)
+}
+
+// Write and sync in the target directory before replacing the destination so
+// returned lifecycle errors can restore prior content per
+// [[RFC-0002:C-LIFECYCLE-VERBS]].
+fn atomic_write_file(path: &Path, content: &str, output_path: &Path) -> DiagnosticResult<()> {
+    let (target_path, existing_permissions) = inspect_write_target(path, output_path)?;
+    let temporary = stage_temporary_file(&target_path, content, existing_permissions, output_path)?;
     temporary.persist(&target_path).map_err(|err| {
         Diagnostic::io_error("replace file", err.error, output_path.display().to_string())
     })?;
@@ -350,6 +395,50 @@ mod tests {
     use super::*;
     #[cfg(unix)]
     use std::os::unix::fs::PermissionsExt;
+
+    #[test]
+    fn create_new_fails_when_the_destination_exists() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("ADR-0001.toml");
+        std::fs::write(&path, "kept")?;
+        let Err(err) = write_file_create_new(&path, "new", WriteOp::Execute, None) else {
+            return Err("an existing destination must be rejected".into());
+        };
+        assert!(err.to_string().contains("already exists"), "{err}");
+        assert_eq!(std::fs::read_to_string(&path)?, "kept");
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn create_new_does_not_follow_a_dangling_symlink() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let outside = dir.path().join("outside.toml");
+        let link = dir.path().join("ADR-0001.toml");
+        std::os::unix::fs::symlink(&outside, &link)?;
+        let Err(err) = write_file_create_new(&link, "new", WriteOp::Execute, None) else {
+            return Err("a symlink occupies the path".into());
+        };
+        assert!(err.to_string().contains("already exists"), "{err}");
+        assert!(!outside.exists());
+        assert!(std::fs::symlink_metadata(&link)?.file_type().is_symlink());
+        Ok(())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn create_new_uses_the_same_mode_as_a_normal_write() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let created = dir.path().join("created.toml");
+        let replaced = dir.path().join("replaced.toml");
+        write_file_create_new(&created, "created", WriteOp::Execute, None)?;
+        write_file(&replaced, "replaced", WriteOp::Execute, None)?;
+        let mode = |path: &Path| {
+            Ok::<_, std::io::Error>(std::fs::metadata(path)?.permissions().mode() & 0o777)
+        };
+        assert_eq!(mode(&created)?, mode(&replaced)?);
+        Ok(())
+    }
 
     #[cfg(unix)]
     #[test]

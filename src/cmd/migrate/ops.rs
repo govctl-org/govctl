@@ -16,6 +16,11 @@ pub(super) enum FileOp {
     Delete {
         path: PathBuf,
     },
+    /// Move a file without changing its bytes.
+    Rename {
+        from: PathBuf,
+        to: PathBuf,
+    },
 }
 
 pub(super) fn preview_ops(config: &Config, ops: &[FileOp]) {
@@ -28,6 +33,13 @@ pub(super) fn preview_ops(config: &Config, ops: &[FileOp]) {
                 ui::info(format!(
                     "[DRY RUN] Would delete: {}",
                     config.display_path(path).display()
+                ));
+            }
+            FileOp::Rename { from, to } => {
+                ui::info(format!(
+                    "[DRY RUN] Would rename: {} -> {}",
+                    config.display_path(from).display(),
+                    config.display_path(to).display()
                 ));
             }
         }
@@ -147,6 +159,13 @@ fn commit_ops(
                             .map_err(|err| io_error(path, "delete migrated legacy file", err))?;
                     }
                 }
+                FileOp::Rename { from, to } => {
+                    move_no_replace(from, to).map_err(|err| rename_error(from, to, err))?;
+                    applied.push(AppliedOp::RenameBack {
+                        from: from.clone(),
+                        to: to.clone(),
+                    });
+                }
             }
         }
         Ok(())
@@ -199,6 +218,9 @@ fn rollback_applied(applied: &[AppliedOp]) -> DiagnosticResult<()> {
                     err,
                 )),
             },
+            AppliedOp::RenameBack { from, to } => {
+                move_no_replace(to, from).map_err(|err| rename_error(to, from, err))
+            }
         };
         if first_error.is_none() {
             first_error = result.err();
@@ -228,6 +250,7 @@ fn backup_existing_file(path: &Path, backup_path: &Path, action: &str) -> Diagno
 enum AppliedOp {
     Restore { path: PathBuf, backup_path: PathBuf },
     RemoveCreated { path: PathBuf },
+    RenameBack { from: PathBuf, to: PathBuf },
 }
 
 enum CommitFailure {
@@ -236,6 +259,101 @@ enum CommitFailure {
         operation_error: Diagnostic,
         rollback_error: Diagnostic,
     },
+}
+
+/// Move `from` to `to` without ever replacing an entry at `to`.
+///
+/// The source is first linked to a unique temporary name and its own name is
+/// removed. Claiming `to` is then a single `hard_link`, which fails atomically
+/// when anything occupies it, including another hard link to the same file.
+/// There is no check-then-act step for a concurrent change to slip into. Because
+/// the source name is already gone, a case-only rename on a case-insensitive
+/// file system needs no special case. If `to` is occupied, the source name is
+/// restored from the temporary link.
+fn move_no_replace(from: &Path, to: &Path) -> Result<(), MoveError> {
+    move_no_replace_with(from, to, || {})
+}
+
+/// [`move_no_replace`] with a hook that runs just before the target is claimed,
+/// so tests can change both paths at that point.
+fn move_no_replace_with(
+    from: &Path,
+    to: &Path,
+    before_claim: impl FnOnce(),
+) -> Result<(), MoveError> {
+    let parent = from
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    // Removed on drop.
+    let staged = tempfile::Builder::new()
+        .prefix(".govctl-move-")
+        .make_in(parent, |path| fs::hard_link(from, path))
+        .map_err(MoveError::Io)?;
+    fs::remove_file(from).map_err(MoveError::Io)?;
+    before_claim();
+    let Err(claim) = fs::hard_link(staged.path(), to) else {
+        return Ok(());
+    };
+    if let Err(restore) = fs::hard_link(staged.path(), from) {
+        // Keep the only remaining name for the content.
+        let kept = match staged.into_temp_path().keep() {
+            Ok(path) => path,
+            Err(err) => {
+                let path = err.path.to_path_buf();
+                std::mem::forget(err.path);
+                path
+            }
+        };
+        return Err(MoveError::Unrestored {
+            claim,
+            restore,
+            kept,
+        });
+    }
+    Err(if claim.kind() == io::ErrorKind::AlreadyExists {
+        MoveError::TargetOccupied
+    } else {
+        MoveError::Io(claim)
+    })
+}
+
+enum MoveError {
+    TargetOccupied,
+    /// The target could not be claimed and the source name could not be
+    /// restored; the content survives only at `kept`.
+    Unrestored {
+        claim: io::Error,
+        restore: io::Error,
+        kept: PathBuf,
+    },
+    Io(io::Error),
+}
+
+fn rename_error(from: &Path, to: &Path, err: MoveError) -> Diagnostic {
+    match err {
+        MoveError::TargetOccupied => Diagnostic::new(
+            DiagnosticCode::E0504PathConflict,
+            format!("Rename target already exists: {}", to.display()),
+            to.display().to_string(),
+        ),
+        MoveError::Unrestored {
+            claim,
+            restore,
+            kept,
+        } => Diagnostic::new(
+            DiagnosticCode::E0903UnexpectedError,
+            format!(
+                "Cannot rename {} to {} ({claim}), and {} could not be restored ({restore}); its content is kept at {}",
+                from.display(),
+                to.display(),
+                from.display(),
+                kept.display()
+            ),
+            kept.display().to_string(),
+        ),
+        MoveError::Io(err) => io_error(from, "rename migrated file", err),
+    }
 }
 
 fn io_error(path: &Path, action: &str, err: io::Error) -> Diagnostic {

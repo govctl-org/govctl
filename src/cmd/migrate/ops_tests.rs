@@ -125,3 +125,237 @@ fn execute_ops_retains_backup_and_reports_e0903_when_rollback_fails()
     assert!(config.gov_root.join(".migrate-backup").exists());
     Ok(())
 }
+
+#[test]
+fn execute_ops_renames_back_when_a_later_rename_target_exists()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let first = config.gov_root.join("ADR-0001-first.toml");
+    let second = config.gov_root.join("ADR-0002-second.toml");
+    let occupied = config.gov_root.join("ADR-0002.toml");
+    fs::write(&first, "first")?;
+    fs::write(&second, "second")?;
+    fs::write(&occupied, "kept")?;
+
+    let result = execute_ops(
+        &config,
+        &[
+            FileOp::Rename {
+                from: first.clone(),
+                to: config.gov_root.join("ADR-0001.toml"),
+            },
+            FileOp::Rename {
+                from: second.clone(),
+                to: occupied.clone(),
+            },
+        ],
+    );
+
+    assert!(result.is_err());
+    assert_eq!(fs::read_to_string(&first)?, "first");
+    assert_eq!(fs::read_to_string(&second)?, "second");
+    assert_eq!(fs::read_to_string(&occupied)?, "kept");
+    assert!(!config.gov_root.join("ADR-0001.toml").exists());
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn execute_ops_never_replaces_a_dangling_symlink_at_the_rename_target()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let source = config.gov_root.join("ADR-0001-slug.toml");
+    let target = config.gov_root.join("ADR-0001.toml");
+    fs::write(&source, "source")?;
+    std::os::unix::fs::symlink(config.gov_root.join("missing.toml"), &target)?;
+
+    let result = execute_ops(
+        &config,
+        &[FileOp::Rename {
+            from: source.clone(),
+            to: target.clone(),
+        }],
+    );
+
+    let Err(err) = result else {
+        return Err("an occupied rename target must be rejected".into());
+    };
+    assert!(err.message.contains("already exists"), "{}", err.message);
+    assert_eq!(fs::read_to_string(&source)?, "source");
+    assert!(fs::symlink_metadata(&target)?.file_type().is_symlink());
+    Ok(())
+}
+
+#[test]
+fn execute_ops_renames_a_file_whose_name_differs_only_in_case()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let source = config.gov_root.join("adr-0001.toml");
+    let target = config.gov_root.join("ADR-0001.toml");
+    fs::write(&source, "content")?;
+
+    execute_ops(
+        &config,
+        &[FileOp::Rename {
+            from: source,
+            to: target.clone(),
+        }],
+    )?;
+
+    let names: Vec<String> = fs::read_dir(&config.gov_root)?
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".toml"))
+        .collect();
+    assert_eq!(names, vec!["ADR-0001.toml".to_string()]);
+    assert_eq!(fs::read_to_string(&target)?, "content");
+    Ok(())
+}
+
+/// A hard link to the source that appears at the target after planning
+/// occupies the target. The move must fail and leave both names in place
+/// rather than treat the link as the source itself.
+#[test]
+fn execute_ops_rejects_a_hard_link_created_at_the_target_after_planning()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let source = config.gov_root.join("ADR-0001-slug.toml");
+    let target = config.gov_root.join("ADR-0001.toml");
+    fs::write(&source, "source")?;
+    let ops = [FileOp::Rename {
+        from: source.clone(),
+        to: target.clone(),
+    }];
+    fs::hard_link(&source, &target)?;
+
+    let Err(err) = execute_ops(&config, &ops) else {
+        return Err("a hard link at the target must be rejected".into());
+    };
+    assert!(err.message.contains("already exists"), "{}", err.message);
+    assert_eq!(fs::read_to_string(&source)?, "source");
+    assert_eq!(fs::read_to_string(&target)?, "source");
+    Ok(())
+}
+
+/// On a case-sensitive file system, a hard link whose name differs from the
+/// source only in case is a separate entry, not a case alias.
+#[test]
+fn execute_ops_rejects_a_case_variant_hard_link_at_the_target()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let source = config.gov_root.join("adr-0001.toml");
+    let target = config.gov_root.join("ADR-0001.toml");
+    fs::write(&source, "source")?;
+    if fs::hard_link(&source, &target).is_err() {
+        // Case-insensitive file system: both names are one entry.
+        return Ok(());
+    }
+
+    let Err(err) = execute_ops(
+        &config,
+        &[FileOp::Rename {
+            from: source.clone(),
+            to: target.clone(),
+        }],
+    ) else {
+        return Err("a case-variant hard link at the target must be rejected".into());
+    };
+    assert!(err.message.contains("already exists"), "{}", err.message);
+    assert!(source.exists() && target.exists());
+    Ok(())
+}
+
+fn staged_leftovers(dir: &std::path::Path) -> Result<Vec<String>, std::io::Error> {
+    Ok(fs::read_dir(dir)?
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with(".govctl-move-"))
+        .collect())
+}
+
+/// The temporary link used to move a file is removed whether the move
+/// succeeds or the target turns out to be occupied.
+#[test]
+fn execute_ops_leaves_no_staged_link_after_success_or_rejection()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let config = test_config(&temp_dir);
+    fs::create_dir_all(&config.gov_root)?;
+    let moved = config.gov_root.join("ADR-0001-slug.toml");
+    let blocked = config.gov_root.join("ADR-0002-slug.toml");
+    let occupied = config.gov_root.join("ADR-0002.toml");
+    fs::write(&moved, "moved")?;
+    fs::write(&blocked, "blocked")?;
+    fs::write(&occupied, "kept")?;
+
+    execute_ops(
+        &config,
+        &[FileOp::Rename {
+            from: moved,
+            to: config.gov_root.join("ADR-0001.toml"),
+        }],
+    )?;
+    assert!(
+        execute_ops(
+            &config,
+            &[FileOp::Rename {
+                from: blocked.clone(),
+                to: occupied.clone(),
+            }],
+        )
+        .is_err()
+    );
+
+    assert_eq!(staged_leftovers(&config.gov_root)?, Vec::<String>::new());
+    assert_eq!(fs::read_to_string(&blocked)?, "blocked");
+    assert_eq!(fs::read_to_string(&occupied)?, "kept");
+    Ok(())
+}
+
+/// When the target is occupied and the source name is also taken before it
+/// can be restored, the content survives under the temporary name and the
+/// diagnostic says where.
+#[test]
+fn move_reports_where_content_is_kept_when_the_source_cannot_be_restored()
+-> Result<(), Box<dyn std::error::Error>> {
+    let temp_dir = tempfile::tempdir()?;
+    let source = temp_dir.path().join("ADR-0001-slug.toml");
+    let target = temp_dir.path().join("ADR-0001.toml");
+    fs::write(&source, "original")?;
+
+    let result = move_no_replace_with(&source, &target, || {
+        let _ = fs::write(&target, "occupant");
+        let _ = fs::write(&source, "intruder");
+    });
+    let Err(err) = result else {
+        return Err("an occupied target must be rejected".into());
+    };
+    let diagnostic = rename_error(&source, &target, err);
+
+    assert_eq!(
+        diagnostic.code,
+        crate::diagnostic::DiagnosticCode::E0903UnexpectedError
+    );
+    let kept = std::path::PathBuf::from(&diagnostic.file);
+    assert!(
+        kept.file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with(".govctl-move-")),
+        "{}",
+        diagnostic.message
+    );
+    assert!(diagnostic.message.contains(&kept.display().to_string()));
+    assert_eq!(fs::read_to_string(&kept)?, "original");
+    assert_eq!(fs::read_to_string(&source)?, "intruder");
+    assert_eq!(fs::read_to_string(&target)?, "occupant");
+    Ok(())
+}

@@ -90,10 +90,17 @@ impl Config {
                 schema_version,
                 config_path.display().to_string(),
             )?;
-            if schema_version == 4 && !allow_outdated_schema {
+            // [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]: from version 4, an outdated
+            // project must migrate before normal commands load it.
+            if (4..crate::cmd::migrate::CURRENT_SCHEMA_VERSION).contains(&schema_version)
+                && !allow_outdated_schema
+            {
                 return Err(Diagnostic::new(
                     DiagnosticCode::E0505MigrationRequired,
-                    "Schema version 4 is outdated. Run `govctl migrate` to upgrade to schema version 5.",
+                    format!(
+                        "Schema version {schema_version} is outdated. Run `govctl migrate` to upgrade to schema version {}.",
+                        crate::cmd::migrate::CURRENT_SCHEMA_VERSION
+                    ),
                     config_path.display().to_string(),
                 ));
             }
@@ -113,7 +120,9 @@ impl Config {
             if schema_version >= 5 && config.source_scan.legacy_exclude.is_some() {
                 return Err(Diagnostic::new(
                     DiagnosticCode::E0501ConfigInvalid,
-                    "Unsupported config field for schema version 5: source_scan.exclude",
+                    format!(
+                        "Unsupported config field for schema version {schema_version}: source_scan.exclude"
+                    ),
                     config_path.display().to_string(),
                 ));
             }

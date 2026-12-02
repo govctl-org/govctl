@@ -402,6 +402,8 @@ govctl migrate
 
 This upgrades TOML artifact file formats (e.g., adding `#:schema` headers or normalizing schema metadata) with transactional safety — changes are staged, backed up, and committed atomically.
 
+Schema version 6 names each ADR and Work Item file `{id}.toml`. Migrating from version 5 renames every file whose name differs from its ID, leaving its content unchanged. Migration stops without changing anything if a file cannot be loaded, two files declare the same ID, or the target name is already taken. `govctl migrate --dry-run` lists each planned rename. Run the migration when few branches are open: a branch that still edits a file under its old name will meet the rename at merge time.
+
 ### `govctl migrate` vs the `/migrate` Workflow
 
 These are related but serve different purposes:

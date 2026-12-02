@@ -59,7 +59,7 @@ text = "This is an example clause for testing."
 
     // Create ADR
     fs::write(
-        dir.join("gov/adr/ADR-0001-test-decision.toml"),
+        dir.join("gov/adr/ADR-0001.toml"),
         r#"[govctl]
 id = "ADR-0001"
 title = "Test Decision"

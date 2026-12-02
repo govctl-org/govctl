@@ -496,6 +496,8 @@ fn entry_present(path: &Path) -> bool {
 mod tests {
     use super::*;
 
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
     fn tool_available(tool: &str) -> bool {
         std::process::Command::new(tool)
             .arg("--version")
@@ -503,36 +505,37 @@ mod tests {
             .is_ok_and(|output| output.status.success())
     }
 
-    fn run(dir: &Path, tool: &str, args: &[&str]) {
+    fn run(dir: &Path, tool: &str, args: &[&str]) -> TestResult {
         let output = std::process::Command::new(tool)
             .args(args)
             .current_dir(dir)
-            .output()
-            .unwrap();
+            .output()?;
         assert!(
             output.status.success(),
             "{tool} {args:?} failed: {}",
             String::from_utf8_lossy(&output.stderr)
         );
+        Ok(())
     }
 
     #[test]
-    fn no_vcs_directory_is_silent_single_checkout() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn no_vcs_directory_is_silent_single_checkout() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         assert_eq!(
             detect(temp.path(), &Config::default()),
             WorkspaceContext::NoVcs
         );
         assert_eq!(shared_storage(temp.path()), StorageLookup::NoVcs);
+        Ok(())
     }
 
     #[test]
-    fn git_main_worktree_is_primary() {
+    fn git_main_worktree_is_primary() -> TestResult {
         if !tool_available("git") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
-        run(temp.path(), "git", &["init"]);
+        let temp = tempfile::TempDir::new()?;
+        run(temp.path(), "git", &["init"])?;
         assert_eq!(
             detect(temp.path(), &Config::default()),
             WorkspaceContext::Primary
@@ -541,24 +544,25 @@ mod tests {
             shared_storage(temp.path()),
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Git,
-                storage: std::fs::canonicalize(temp.path().join(".git")).unwrap(),
-                repo_root: std::fs::canonicalize(temp.path()).unwrap(),
+                storage: std::fs::canonicalize(temp.path().join(".git"))?,
+                repo_root: std::fs::canonicalize(temp.path())?,
             })
         );
+        Ok(())
     }
 
     #[test]
-    fn git_linked_worktree_is_secondary() {
+    fn git_linked_worktree_is_secondary() -> TestResult {
         if !tool_available("git") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
+        let temp = tempfile::TempDir::new()?;
         let main = temp.path().join("main");
-        std::fs::create_dir(&main).unwrap();
-        run(&main, "git", &["init"]);
-        run(&main, "git", &["config", "user.email", "test@example.com"]);
-        run(&main, "git", &["config", "user.name", "Test"]);
-        run(&main, "git", &["commit", "--allow-empty", "-m", "init"]);
+        std::fs::create_dir(&main)?;
+        run(&main, "git", &["init"])?;
+        run(&main, "git", &["config", "user.email", "test@example.com"])?;
+        run(&main, "git", &["config", "user.name", "Test"])?;
+        run(&main, "git", &["commit", "--allow-empty", "-m", "init"])?;
         let secondary = temp.path().join("secondary");
         run(
             &main,
@@ -566,12 +570,12 @@ mod tests {
             &[
                 "worktree",
                 "add",
-                secondary.to_str().unwrap(),
+                secondary.to_str().ok_or("non-UTF-8 path")?,
                 "-b",
                 "secondary",
             ],
-        );
-        let expected_primary = std::fs::canonicalize(&main).unwrap();
+        )?;
+        let expected_primary = std::fs::canonicalize(&main)?;
         assert_eq!(
             detect(&secondary, &Config::default()),
             WorkspaceContext::Secondary {
@@ -581,13 +585,13 @@ mod tests {
 
         // Both workspaces resolve to the same shared storage, each with its
         // own workspace root.
-        let common = std::fs::canonicalize(main.join(".git")).unwrap();
+        let common = std::fs::canonicalize(main.join(".git"))?;
         assert_eq!(
             shared_storage(&secondary),
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Git,
                 storage: common.clone(),
-                repo_root: std::fs::canonicalize(&secondary).unwrap(),
+                repo_root: std::fs::canonicalize(&secondary)?,
             })
         );
         assert_eq!(
@@ -595,63 +599,70 @@ mod tests {
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Git,
                 storage: common,
-                repo_root: std::fs::canonicalize(&main).unwrap(),
+                repo_root: std::fs::canonicalize(&main)?,
             })
         );
+        Ok(())
     }
 
     #[test]
-    fn jj_default_workspace_is_primary_without_configuration() {
+    fn jj_default_workspace_is_primary_without_configuration() -> TestResult {
         if !tool_available("jj") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
+        let temp = tempfile::TempDir::new()?;
         run(
             temp.path(),
             "jj",
             &["--config", "git.colocate=false", "git", "init"],
-        );
+        )?;
         // Unconfigured jj repos fall back to the initial `default` workspace —
         // [[RFC-0010:C-COMMAND-SCOPE]].
         assert_eq!(
             detect(temp.path(), &Config::default()),
             WorkspaceContext::Primary
         );
+        Ok(())
     }
 
     #[test]
-    fn jj_added_workspace_is_secondary_to_default_without_configuration() {
+    fn jj_added_workspace_is_secondary_to_default_without_configuration() -> TestResult {
         if !tool_available("jj") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
+        let temp = tempfile::TempDir::new()?;
         let main = temp.path().join("main");
-        std::fs::create_dir(&main).unwrap();
-        init_jj_repo(&main);
+        std::fs::create_dir(&main)?;
+        init_jj_repo(&main)?;
         let secondary = temp.path().join("secondary");
         run(
             &main,
             "jj",
-            &["workspace", "add", secondary.to_str().unwrap()],
-        );
+            &[
+                "workspace",
+                "add",
+                secondary.to_str().ok_or("non-UTF-8 path")?,
+            ],
+        )?;
         assert_eq!(
             detect(&secondary, &Config::default()),
             WorkspaceContext::Secondary {
-                primary: PrimaryWorkspace::Root(std::fs::canonicalize(&main).unwrap())
+                primary: PrimaryWorkspace::Root(std::fs::canonicalize(&main)?)
             }
         );
         assert_eq!(detect(&main, &Config::default()), WorkspaceContext::Primary);
+        Ok(())
     }
 
     #[test]
-    fn jj_configured_primary_name_classifies_workspaces() {
+    fn jj_configured_primary_name_classifies_workspaces() -> TestResult {
         if !tool_available("jj") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
+        let temp = tempfile::TempDir::new()?;
         let main = temp.path().join("main");
-        std::fs::create_dir(&main).unwrap();
-        init_jj_repo(&main);
+        std::fs::create_dir(&main)?;
+        init_jj_repo(&main)?;
         let other = temp.path().join("other");
         run(
             &main,
@@ -661,9 +672,9 @@ mod tests {
                 "add",
                 "--name",
                 "other",
-                other.to_str().unwrap(),
+                other.to_str().ok_or("non-UTF-8 path")?,
             ],
-        );
+        )?;
 
         let mut config = Config::default();
         config.workspace.primary = Some("other".to_string());
@@ -671,7 +682,7 @@ mod tests {
         assert_eq!(
             detect(&main, &config),
             WorkspaceContext::Secondary {
-                primary: PrimaryWorkspace::Root(std::fs::canonicalize(&other).unwrap())
+                primary: PrimaryWorkspace::Root(std::fs::canonicalize(&other)?)
             }
         );
 
@@ -684,6 +695,7 @@ mod tests {
                 configured: true,
             })
         );
+        Ok(())
     }
 
     fn jj_ws(name: &str, root: Option<&str>, at_current_commit: bool) -> JjWorkspace {
@@ -695,7 +707,7 @@ mod tests {
     }
 
     #[test]
-    fn jj_unrecorded_root_is_identified_by_current_commit() {
+    fn jj_unrecorded_root_is_identified_by_current_commit() -> TestResult {
         let config = Config::default();
         let here = Path::new("/repo/main");
         // Workspaces created before jj 0.38 have no recorded root.
@@ -715,10 +727,11 @@ mod tests {
                 primary: PrimaryWorkspace::Root(PathBuf::from("/repo/main"))
             }
         );
+        Ok(())
     }
 
     #[test]
-    fn undeterminable_hint_suggests_configuration_only_for_an_unknown_primary_name() {
+    fn undeterminable_hint_suggests_configuration_only_for_an_unknown_primary_name() -> TestResult {
         let causes = [
             Undeterminable::VcsUnavailable { tool: "git" },
             Undeterminable::VcsUnavailable { tool: "jj" },
@@ -738,10 +751,11 @@ mod tests {
             let name_unknown = matches!(cause, Undeterminable::JjPrimaryNameUnknown { .. });
             assert_eq!(suggests_config, name_unknown, "{cause:?}: {}", cause.hint());
         }
+        Ok(())
     }
 
     #[test]
-    fn jj_stale_root_of_another_workspace_does_not_identify_the_current_one() {
+    fn jj_stale_root_of_another_workspace_does_not_identify_the_current_one() -> TestResult {
         let config = Config::default();
         // `default` recorded /repo/here before moving away; the invoking
         // checkout at /repo/here is `second`.
@@ -753,10 +767,11 @@ mod tests {
             classify_jj(&config, Path::new("/repo/here"), &workspaces),
             WorkspaceContext::Secondary { .. }
         ));
+        Ok(())
     }
 
     #[test]
-    fn jj_primary_is_determined_by_name_not_by_recorded_root() {
+    fn jj_primary_is_determined_by_name_not_by_recorded_root() -> TestResult {
         let config = Config::default();
         let here = Path::new("/repo/second");
         // Two workspaces at the invoking commit cannot be told apart.
@@ -783,29 +798,34 @@ mod tests {
                 configured: false,
             })
         );
+        Ok(())
     }
 
     #[test]
-    fn jj_workspaces_without_recorded_roots_classify_by_name() {
+    fn jj_workspaces_without_recorded_roots_classify_by_name() -> TestResult {
         if !tool_available("jj") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
+        let temp = tempfile::TempDir::new()?;
         let main = temp.path().join("main");
-        std::fs::create_dir(&main).unwrap();
-        init_jj_repo(&main);
+        std::fs::create_dir(&main)?;
+        init_jj_repo(&main)?;
         let secondary = temp.path().join("secondary");
         run(
             &main,
             "jj",
-            &["workspace", "add", secondary.to_str().unwrap()],
-        );
+            &[
+                "workspace",
+                "add",
+                secondary.to_str().ok_or("non-UTF-8 path")?,
+            ],
+        )?;
         // Emulate workspaces created before jj 0.38, which recorded no roots.
         let index = main.join(".jj/repo/workspace_store/index");
         if !index.exists() {
-            return;
+            return Ok(());
         }
-        std::fs::write(&index, b"").unwrap();
+        std::fs::write(&index, b"")?;
 
         assert_eq!(detect(&main, &Config::default()), WorkspaceContext::Primary);
         assert_eq!(
@@ -814,43 +834,49 @@ mod tests {
                 primary: PrimaryWorkspace::JjName("default".to_string())
             }
         );
+        Ok(())
     }
 
     /// Initialize a non-colocated jj repo with a described initial change.
-    fn init_jj_repo(dir: &Path) {
+    fn init_jj_repo(dir: &Path) -> TestResult {
         run(
             dir,
             "jj",
             &["--config", "git.colocate=false", "git", "init"],
-        );
-        run(dir, "jj", &["describe", "-m", "init"]);
+        )?;
+        run(dir, "jj", &["describe", "-m", "init"])?;
+        Ok(())
     }
 
     #[test]
-    fn jj_secondary_workspace_shares_storage_through_repo_pointer() {
+    fn jj_secondary_workspace_shares_storage_through_repo_pointer() -> TestResult {
         if !tool_available("jj") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
+        let temp = tempfile::TempDir::new()?;
         let main = temp.path().join("main");
-        std::fs::create_dir(&main).unwrap();
-        init_jj_repo(&main);
+        std::fs::create_dir(&main)?;
+        init_jj_repo(&main)?;
         let secondary = temp.path().join("secondary");
         run(
             &main,
             "jj",
-            &["workspace", "add", secondary.to_str().unwrap()],
-        );
+            &[
+                "workspace",
+                "add",
+                secondary.to_str().ok_or("non-UTF-8 path")?,
+            ],
+        )?;
         // The secondary records `.jj/repo` as a pointer file, not a directory.
         assert!(secondary.join(".jj/repo").is_file());
 
-        let store = std::fs::canonicalize(main.join(".jj/repo")).unwrap();
+        let store = std::fs::canonicalize(main.join(".jj/repo"))?;
         assert_eq!(
             shared_storage(&secondary),
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Jj,
                 storage: store.clone(),
-                repo_root: std::fs::canonicalize(&secondary).unwrap(),
+                repo_root: std::fs::canonicalize(&secondary)?,
             })
         );
         assert_eq!(
@@ -858,21 +884,22 @@ mod tests {
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Jj,
                 storage: store,
-                repo_root: std::fs::canonicalize(&main).unwrap(),
+                repo_root: std::fs::canonicalize(&main)?,
             })
         );
+        Ok(())
     }
 
     #[test]
-    fn jj_workspace_nested_in_git_tree_is_not_git_primary() {
+    fn jj_workspace_nested_in_git_tree_is_not_git_primary() -> TestResult {
         if !tool_available("git") || !tool_available("jj") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
-        run(temp.path(), "git", &["init"]);
+        let temp = tempfile::TempDir::new()?;
+        run(temp.path(), "git", &["init"])?;
         let inner = temp.path().join("inner");
-        std::fs::create_dir(&inner).unwrap();
-        init_jj_repo(&inner);
+        std::fs::create_dir(&inner)?;
+        init_jj_repo(&inner)?;
 
         // The innermost `.jj` marker owns the checkout; the enclosing git
         // tree must not mask it as a git primary workspace. The inner repo's
@@ -885,19 +912,20 @@ mod tests {
             shared_storage(&inner),
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Jj,
-                storage: std::fs::canonicalize(inner.join(".jj/repo")).unwrap(),
-                repo_root: std::fs::canonicalize(&inner).unwrap(),
+                storage: std::fs::canonicalize(inner.join(".jj/repo"))?,
+                repo_root: std::fs::canonicalize(&inner)?,
             })
         );
+        Ok(())
     }
 
     #[test]
-    fn colocated_jj_git_repo_is_jj_governed() {
+    fn colocated_jj_git_repo_is_jj_governed() -> TestResult {
         if !tool_available("jj") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
-        run(temp.path(), "jj", &["git", "init"]);
+        let temp = tempfile::TempDir::new()?;
+        run(temp.path(), "jj", &["git", "init"])?;
         assert!(temp.path().join(".jj").exists() && temp.path().join(".git").exists());
         // Colocated repos share one store, so jj-first detection applies;
         // the unconfigured repo's initial `default` workspace is primary.
@@ -907,34 +935,44 @@ mod tests {
         );
         match shared_storage(temp.path()) {
             StorageLookup::Found(storage) => assert_eq!(storage.kind, VcsKind::Jj),
-            other => panic!("expected jj shared storage, got {other:?}"),
+            other => return Err(format!("expected jj shared storage, got {other:?}").into()),
         }
+        Ok(())
     }
 
     #[test]
-    fn bare_repo_and_its_worktree_are_undeterminable() {
+    fn bare_repo_and_its_worktree_are_undeterminable() -> TestResult {
         if !tool_available("git") {
-            return;
+            return Ok(());
         }
-        let temp = tempfile::TempDir::new().unwrap();
+        let temp = tempfile::TempDir::new()?;
         let main = temp.path().join("main");
-        std::fs::create_dir(&main).unwrap();
-        run(&main, "git", &["init"]);
-        run(&main, "git", &["config", "user.email", "test@example.com"]);
-        run(&main, "git", &["config", "user.name", "Test"]);
-        run(&main, "git", &["commit", "--allow-empty", "-m", "init"]);
+        std::fs::create_dir(&main)?;
+        run(&main, "git", &["init"])?;
+        run(&main, "git", &["config", "user.email", "test@example.com"])?;
+        run(&main, "git", &["config", "user.name", "Test"])?;
+        run(&main, "git", &["commit", "--allow-empty", "-m", "init"])?;
         let bare = temp.path().join("bare.git");
         run(
             temp.path(),
             "git",
-            &["clone", "--bare", "main", bare.to_str().unwrap()],
-        );
+            &[
+                "clone",
+                "--bare",
+                "main",
+                bare.to_str().ok_or("non-UTF-8 path")?,
+            ],
+        )?;
         let worktree = temp.path().join("wt");
         run(
             &bare,
             "git",
-            &["worktree", "add", worktree.to_str().unwrap()],
-        );
+            &[
+                "worktree",
+                "add",
+                worktree.to_str().ok_or("non-UTF-8 path")?,
+            ],
+        )?;
 
         // The bare repo has no working tree, and its worktree's primary
         // cannot be named: both resolve toward caution instead of naming a
@@ -947,5 +985,6 @@ mod tests {
             detect(&worktree, &Config::default()),
             WorkspaceContext::Undeterminable(Undeterminable::NoGitMainWorktree)
         );
+        Ok(())
     }
 }

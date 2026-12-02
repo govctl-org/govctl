@@ -1537,8 +1537,10 @@ fn work_id(id: &str) -> bool {
 mod tests {
     use super::*;
 
+    type TestResult = Result<(), Box<dyn std::error::Error>>;
+
     #[test]
-    fn registry_root_is_stable_and_namespaced() {
+    fn registry_root_is_stable_and_namespaced() -> TestResult {
         let storage = Path::new("/storage");
         assert_eq!(
             registry_root(storage, Path::new("gov")),
@@ -1549,11 +1551,15 @@ mod tests {
             registry_root(storage, Path::new("services/api/gov"))
         );
         let root = registry_root(storage, Path::new("gov"));
-        assert_eq!(root.parent().unwrap(), storage.join("govctl/registry"));
+        assert_eq!(
+            root.parent().ok_or("registry root has a parent")?,
+            storage.join("govctl/registry")
+        );
+        Ok(())
     }
 
     #[test]
-    fn extract_ids_reads_added_artifact_id_lines() {
+    fn extract_ids_reads_added_artifact_id_lines() -> TestResult {
         let diff = "\
 @@ -0,0 +1,5 @@
 +[govctl]
@@ -1576,10 +1582,11 @@ mod tests {
                 "WI-2026-09-08-ab12-003"
             ]
         );
+        Ok(())
     }
 
     #[test]
-    fn artifact_id_patterns_match_generated_ids() {
+    fn artifact_id_patterns_match_generated_ids() -> TestResult {
         for id in [
             "RFC-0001",
             "ADR-9999",
@@ -1602,82 +1609,93 @@ mod tests {
         ] {
             assert!(!is_artifact_id(id), "{id}");
         }
+        Ok(())
     }
 
     #[test]
-    fn sequence_of_strips_prefix() {
+    fn sequence_of_strips_prefix() -> TestResult {
         assert_eq!(sequence_of("ADR-0007", "ADR-"), Some(7));
         assert_eq!(sequence_of("WI-2026-09-08-002", "WI-2026-09-08-"), Some(2));
         assert_eq!(sequence_of("WI-2026-09-08-ab12", "WI-2026-09-08-"), None);
         assert_eq!(sequence_of("RFC-0001", "ADR-"), None);
+        Ok(())
     }
 
     #[test]
-    fn reservation_round_trips_through_toml() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn reservation_round_trips_through_toml() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let root = temp.path();
-        std::fs::create_dir_all(root.join(RESERVATIONS_DIR)).unwrap();
+        std::fs::create_dir_all(root.join(RESERVATIONS_DIR))?;
         let reservation = Reservation {
             id: "ADR-0003".to_string(),
             workspace: PathBuf::from("/workspaces/main"),
             artifact: PathBuf::from("/workspaces/main/gov/adr/ADR-0003-x.toml"),
         };
-        write_reservation(root, &reservation).unwrap();
-        let read = read_reservation(&reservation_path(root, "ADR-0003")).unwrap();
+        write_reservation(root, &reservation)?;
+        let read = read_reservation(&reservation_path(root, "ADR-0003"))?;
         assert_eq!(read, reservation);
         // create_new refuses to overwrite an existing reservation.
         assert!(write_reservation(root, &reservation).is_err());
+        Ok(())
     }
 
     #[test]
-    fn corrupt_reservation_is_an_error() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn corrupt_reservation_is_an_error() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let path = temp.path().join("broken.toml");
-        std::fs::write(&path, "not = [valid").unwrap();
-        assert!(read_reservation(&path).unwrap_err().contains("corrupt"));
+        std::fs::write(&path, "not = [valid")?;
+        assert!(
+            read_reservation(&path)
+                .err()
+                .ok_or("expected an error")?
+                .contains("corrupt")
+        );
+        Ok(())
     }
 
     #[test]
-    fn quarantine_path_keeps_the_file_name_and_never_overwrites() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn quarantine_path_keeps_the_file_name_and_never_overwrites() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let root = temp.path();
         let source = root.join(RESERVATIONS_DIR).join("ADR-0001.toml");
-        let first = quarantine_path(root, &source).unwrap();
+        let first = quarantine_path(root, &source)?;
         assert_eq!(first, root.join(CORRUPT_DIR).join("ADR-0001.toml"));
         // An existing quarantined record is preserved; the next quarantine of
         // the same file name picks a suffixed target.
-        std::fs::write(&first, "broken").unwrap();
-        let second = quarantine_path(root, &source).unwrap();
+        std::fs::write(&first, "broken")?;
+        let second = quarantine_path(root, &source)?;
         assert_ne!(first, second);
-        assert_eq!(std::fs::read_to_string(&first).unwrap(), "broken");
+        assert_eq!(std::fs::read_to_string(&first)?, "broken");
+        Ok(())
     }
 
     #[test]
-    fn claim_round_trips_and_overwrites() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn claim_round_trips_and_overwrites() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let root = temp.path();
         let claim = Claim {
             id: "RFC-0001".to_string(),
             workspace: PathBuf::from("/workspaces/main"),
             last_activity: 100,
         };
-        write_claim(root, &claim).unwrap();
-        let read = read_claim(&claim_path(root, "RFC-0001")).unwrap().unwrap();
+        write_claim(root, &claim)?;
+        let read = read_claim(&claim_path(root, "RFC-0001"))?.ok_or("missing record")?;
         assert_eq!(read, claim);
         // Claims overwrite: refresh, re-acquisition, and takeover rewrite.
         let refreshed = Claim {
             last_activity: 200,
             ..claim
         };
-        write_claim(root, &refreshed).unwrap();
-        let read = read_claim(&claim_path(root, "RFC-0001")).unwrap().unwrap();
+        write_claim(root, &refreshed)?;
+        let read = read_claim(&claim_path(root, "RFC-0001"))?.ok_or("missing record")?;
         assert_eq!(read, refreshed);
-        assert!(read_claim(&claim_path(root, "RFC-0002")).unwrap().is_none());
+        assert!(read_claim(&claim_path(root, "RFC-0002"))?.is_none());
+        Ok(())
     }
 
     #[test]
-    fn prune_requires_expiry_and_a_missing_workspace() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn prune_requires_expiry_and_a_missing_workspace() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let ttl = Duration::from_secs(7 * 24 * 60 * 60);
         let now = 1_000_000_000u64;
         let missing_recent = Claim {
@@ -1696,11 +1714,12 @@ mod tests {
             ..missing_old
         };
         assert!(!claim_is_expired_and_missing(&present_old, ttl, now));
+        Ok(())
     }
 
     #[test]
-    fn claim_liveness_requires_existing_workspace_within_ttl() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn claim_liveness_requires_existing_workspace_within_ttl() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let ttl = Duration::from_secs(7 * 24 * 60 * 60);
         let now = 1_000_000_000u64;
         let live = Claim {
@@ -1717,11 +1736,12 @@ mod tests {
             ..live.clone()
         };
         assert!(!claim_is_live(&missing, ttl, now));
+        Ok(())
     }
 
     #[test]
-    fn refresh_workspace_claims_touches_only_own_claims() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn refresh_workspace_claims_touches_only_own_claims() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let root = temp.path();
         let own = Claim {
             id: "RFC-0001".to_string(),
@@ -1733,18 +1753,19 @@ mod tests {
             workspace: PathBuf::from("/workspaces/other"),
             last_activity: 100,
         };
-        write_claim(root, &own).unwrap();
-        write_claim(root, &foreign).unwrap();
+        write_claim(root, &own)?;
+        write_claim(root, &foreign)?;
         refresh_workspace_claims(root, temp.path());
-        let own = read_claim(&claim_path(root, "RFC-0001")).unwrap().unwrap();
-        let foreign = read_claim(&claim_path(root, "RFC-0002")).unwrap().unwrap();
+        let own = read_claim(&claim_path(root, "RFC-0001"))?.ok_or("missing record")?;
+        let foreign = read_claim(&claim_path(root, "RFC-0002"))?.ok_or("missing record")?;
         assert!(own.last_activity > 100);
         assert_eq!(foreign.last_activity, 100);
+        Ok(())
     }
 
     #[test]
-    fn presence_round_trips_and_overwrites() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn presence_round_trips_and_overwrites() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let root = temp.path();
         let presence = Presence {
             id: "WI-2026-09-08-004".to_string(),
@@ -1752,31 +1773,26 @@ mod tests {
             workspace: PathBuf::from("/workspaces/main"),
             last_activity: 100,
         };
-        write_presence(root, &presence).unwrap();
-        let read = read_presence(&presence_path(root, "WI-2026-09-08-004"))
-            .unwrap()
-            .unwrap();
+        write_presence(root, &presence)?;
+        let read =
+            read_presence(&presence_path(root, "WI-2026-09-08-004"))?.ok_or("missing record")?;
         assert_eq!(read, presence);
         // Presence is advisory: re-registration overwrites, never conflicts.
         let refreshed = Presence {
             last_activity: 200,
             ..presence
         };
-        write_presence(root, &refreshed).unwrap();
-        let read = read_presence(&presence_path(root, "WI-2026-09-08-004"))
-            .unwrap()
-            .unwrap();
+        write_presence(root, &refreshed)?;
+        let read =
+            read_presence(&presence_path(root, "WI-2026-09-08-004"))?.ok_or("missing record")?;
         assert_eq!(read, refreshed);
-        assert!(
-            read_presence(&presence_path(root, "WI-2026-09-08-005"))
-                .unwrap()
-                .is_none()
-        );
+        assert!(read_presence(&presence_path(root, "WI-2026-09-08-005"))?.is_none());
+        Ok(())
     }
 
     #[test]
-    fn presence_liveness_requires_existing_workspace_within_ttl() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn presence_liveness_requires_existing_workspace_within_ttl() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let ttl = Duration::from_secs(7 * 24 * 60 * 60);
         let now = 1_000_000_000u64;
         let live = Presence {
@@ -1794,11 +1810,12 @@ mod tests {
             ..live.clone()
         };
         assert!(!presence_is_live(&missing, ttl, now));
+        Ok(())
     }
 
     #[test]
-    fn refresh_workspace_presence_touches_only_own_records() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn refresh_workspace_presence_touches_only_own_records() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let root = temp.path();
         let own = Presence {
             id: "WI-2026-09-08-004".to_string(),
@@ -1812,22 +1829,21 @@ mod tests {
             workspace: PathBuf::from("/workspaces/other"),
             last_activity: 100,
         };
-        write_presence(root, &own).unwrap();
-        write_presence(root, &foreign).unwrap();
+        write_presence(root, &own)?;
+        write_presence(root, &foreign)?;
         refresh_workspace_presence(root, temp.path());
-        let own = read_presence(&presence_path(root, "WI-2026-09-08-004"))
-            .unwrap()
-            .unwrap();
-        let foreign = read_presence(&presence_path(root, "WI-2026-09-08-005"))
-            .unwrap()
-            .unwrap();
+        let own =
+            read_presence(&presence_path(root, "WI-2026-09-08-004"))?.ok_or("missing record")?;
+        let foreign =
+            read_presence(&presence_path(root, "WI-2026-09-08-005"))?.ok_or("missing record")?;
         assert!(own.last_activity > 100);
         assert_eq!(foreign.last_activity, 100);
+        Ok(())
     }
 
     #[test]
-    fn audit_events_accumulate_and_are_never_pruned() {
-        let temp = tempfile::TempDir::new().unwrap();
+    fn audit_events_accumulate_and_are_never_pruned() -> TestResult {
+        let temp = tempfile::TempDir::new()?;
         let root = temp.path();
         for id in ["RFC-0001", "RFC-0001"] {
             let event = AuditEvent {
@@ -1837,9 +1853,10 @@ mod tests {
                 to_workspace: Some(PathBuf::from("/workspaces/b")),
                 timestamp: 100,
             };
-            write_audit_event(root, &event).unwrap();
+            write_audit_event(root, &event)?;
         }
-        let events = std::fs::read_dir(root.join(AUDIT_DIR)).unwrap().count();
+        let events = std::fs::read_dir(root.join(AUDIT_DIR))?.count();
         assert_eq!(events, 2);
+        Ok(())
     }
 }

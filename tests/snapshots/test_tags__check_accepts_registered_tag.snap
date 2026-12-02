@@ -3,7 +3,7 @@ source: tests/tag_tests/mod.rs
 expression: value
 ---
 $ govctl adr new Test Decision
-Created ADR: gov/adr/ADR-XXXX-test-decision.toml
+Created ADR: gov/adr/ADR-XXXX.toml
 exit: 0
 
 $ govctl adr edit ADR-0001 tags --add caching
@@ -19,6 +19,6 @@ Checked:
   0 verification guards
   0 conformance cases
 
-warning[W0103]: ADR has no artifact references (hint: `govctl adr edit ADR-0001 refs --add RFC-XXXX`) (gov/adr/ADR-XXXX-test-decision.toml)
-warning[W0113]: ADR has placeholder context (hint: `govctl adr edit ADR-0001 context --set "..."`) (gov/adr/ADR-XXXX-test-decision.toml)
+warning[W0103]: ADR has no artifact references (hint: `govctl adr edit ADR-0001 refs --add RFC-XXXX`) (gov/adr/ADR-XXXX.toml)
+warning[W0113]: ADR has placeholder context (hint: `govctl adr edit ADR-0001 context --set "..."`) (gov/adr/ADR-XXXX.toml)
 exit: 0
