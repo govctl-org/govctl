@@ -7,8 +7,9 @@ mod summaries;
 use crate::ArtifactKind;
 use crate::ListOutputFormat;
 use crate::config::Config;
+use crate::diagnostic::Diagnostic;
 use crate::diagnostic::{DiagnosticResult, Diagnostics};
-use crate::load::load_project;
+use crate::model::ProjectIndex;
 use resources::{list_adrs, list_clauses, list_guards, list_rfcs, list_work_items};
 
 /// List artifacts
@@ -28,9 +29,11 @@ pub fn list(
         return Ok(vec![]);
     }
 
-    let index = match load_project(config) {
+    // [[RFC-0002:C-ARTIFACT-LOADING]]: load only the kind being listed, so an
+    // unloadable file of another kind does not block this list.
+    let index = match load_listed_kind(config, target) {
         Ok(idx) => idx,
-        Err(diags) => return Ok(diags),
+        Err(diagnostic) => return Ok(vec![diagnostic]),
     };
 
     match target {
@@ -45,4 +48,19 @@ pub fn list(
     }
 
     Ok(vec![])
+}
+
+/// A project index holding only the artifacts that listing `target` reads.
+fn load_listed_kind(config: &Config, target: ArtifactKind) -> Result<ProjectIndex, Diagnostic> {
+    crate::load::reject_unmigrated_conformance(config)?;
+    let mut index = ProjectIndex::default();
+    match target {
+        ArtifactKind::Rfc | ArtifactKind::Clause => {
+            index.rfcs = crate::load::load_rfcs(config).map_err(Diagnostic::from)?;
+        }
+        ArtifactKind::Adr => index.adrs = crate::parse::load_adrs(config)?,
+        ArtifactKind::Work => index.work_items = crate::parse::load_work_items(config)?,
+        ArtifactKind::Guard | ArtifactKind::Conformance => {}
+    }
+    Ok(index)
 }

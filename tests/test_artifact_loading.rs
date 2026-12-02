@@ -152,3 +152,36 @@ fn check_reports_every_unloadable_clause_in_one_rfc() -> TestResult {
     );
     Ok(())
 }
+
+/// A list loads only the kind it lists: a bad ADR blocks `adr list` but
+/// not the lists of other kinds.
+#[test]
+fn an_unloadable_file_blocks_only_lists_of_its_own_kind() -> TestResult {
+    let temp_dir = init_project()?;
+    run_commands(
+        temp_dir.path(),
+        &[
+            &["rfc", "new", "Listed spec", "--id", "RFC-0001"],
+            &["work", "new", "Listed task"],
+        ],
+    )?;
+    fs::write(temp_dir.path().join("gov/adr/ADR-0099.toml"), "broken = [")?;
+
+    for (args, expected) in [
+        (&["rfc", "list"][..], "Listed spec"),
+        (&["clause", "list"][..], ""),
+        (&["work", "list"][..], "Listed task"),
+    ] {
+        let output = run_commands(temp_dir.path(), &[args])?;
+        assert!(!output.contains("exit: 1"), "{args:?}: {output}");
+        assert!(!output.contains("ADR-0099.toml"), "{args:?}: {output}");
+        assert!(output.contains(expected), "{args:?}: {output}");
+    }
+
+    let adrs = run_commands(temp_dir.path(), &[&["adr", "list"]])?;
+    assert!(
+        adrs.contains("exit: 1") && adrs.contains("ADR-0099.toml"),
+        "{adrs}"
+    );
+    Ok(())
+}
