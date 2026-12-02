@@ -5,7 +5,7 @@ expression: snapshot
 ---
 $ govctl check
 Checked:
-  0 RFCs
+  1 RFCs
   0 clauses
   0 ADRs
   0 work items
@@ -14,4 +14,5 @@ Checked:
 
 error[E0201]: clause does not match schema 'clause.schema.json':
   - Additional properties are not allowed ('unexpected' was unexpected) (<TEMPDIR>/gov/rfc/RFC-0001/clauses/C-BAD.toml)
+error[E0111]: RFC must contain exactly one changelog entry for current version 0.1.0 (found 0) (gov/rfc/RFC-0001/rfc.toml)
 exit: 1

@@ -111,3 +111,44 @@ fn check_reports_every_unloadable_rfc_alongside_other_kinds() -> TestResult {
     );
     Ok(())
 }
+
+/// Clause files are artifact files: two unloadable Clauses in one RFC are
+/// both reported, and the RFC's loadable content is still validated.
+#[test]
+fn check_reports_every_unloadable_clause_in_one_rfc() -> TestResult {
+    let temp_dir = init_project()?;
+    run_commands(
+        temp_dir.path(),
+        &[
+            &["rfc", "new", "Clause host", "--id", "RFC-0001"],
+            &["adr", "new", "Valid decision"],
+        ],
+    )?;
+    let clauses = temp_dir.path().join("gov/rfc/RFC-0001/clauses");
+    fs::create_dir_all(&clauses)?;
+    fs::write(clauses.join("C-BAD-A.toml"), "broken = [")?;
+    fs::write(clauses.join("C-BAD-B.toml"), "broken = [")?;
+
+    let output = run_commands(temp_dir.path(), &[&["check"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    assert!(
+        output.contains("C-BAD-A.toml") && output.contains("C-BAD-B.toml"),
+        "{output}"
+    );
+    assert!(
+        output.contains("1 RFCs"),
+        "the RFC itself still loads: {output}"
+    );
+    assert!(
+        output.contains("W0113"),
+        "validation must continue: {output}"
+    );
+
+    let listed = run_commands(temp_dir.path(), &[&["rfc", "list"]])?;
+    assert!(listed.contains("exit: 1"), "{listed}");
+    assert!(
+        listed.contains("C-BAD-A.toml") && listed.contains("C-BAD-B.toml"),
+        "{listed}"
+    );
+    Ok(())
+}

@@ -37,11 +37,19 @@ pub fn load_rfcs_with_warnings(
     })?;
 
     for entry in entries {
-        let entry = entry.map_err(|e| LoadError::Io {
-            file: rfcs_dir.display().to_string(),
-            action: "read RFC directory entry",
-            message: e.to_string(),
-        })?;
+        // An unreadable entry is one more failure; it must not discard the
+        // failures already collected.
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(err) => {
+                failures.push(Diagnostic::io_error(
+                    "read RFC directory entry",
+                    err,
+                    rfcs_dir.display().to_string(),
+                ));
+                continue;
+            }
+        };
 
         let path = entry.path();
         if !path.is_dir() {
@@ -52,8 +60,11 @@ pub fn load_rfcs_with_warnings(
             continue;
         }
         if let Some(rfc_path) = find_rfc_in_dir(&path) {
-            match load_rfc(config, &rfc_path) {
-                Ok(rfc_index) => rfcs.push(rfc_index),
+            match load_rfc_with_warnings(config, &rfc_path) {
+                Ok((rfc_index, clause_failures)) => {
+                    rfcs.push(rfc_index);
+                    failures.extend(clause_failures);
+                }
                 Err(err) => failures.push(err.into()),
             }
         }
@@ -65,8 +76,23 @@ pub fn load_rfcs_with_warnings(
     Ok((rfcs, failures))
 }
 
-/// Load a single RFC and its clauses
+/// Load a single RFC and its clauses. Fails, naming every unloadable Clause
+/// file, when any Clause cannot be loaded. [[RFC-0002:C-ARTIFACT-LOADING]]
 pub fn load_rfc(config: &Config, rfc_path: &Path) -> Result<RfcIndex, LoadError> {
+    let (rfc, clause_failures) = load_rfc_with_warnings(config, rfc_path)?;
+    match crate::parse::combine_load_failures(clause_failures) {
+        Some(failure) => Err(LoadError::Diagnostic(failure)),
+        None => Ok(rfc),
+    }
+}
+
+/// Load an RFC with every Clause that loads, plus one diagnostic per Clause
+/// file that does not. An unloadable RFC file, Clause reference, or legacy
+/// JSON storage fails the whole RFC.
+pub fn load_rfc_with_warnings(
+    config: &Config,
+    rfc_path: &Path,
+) -> Result<(RfcIndex, Vec<Diagnostic>), LoadError> {
     if rfc_path.extension().and_then(|ext| ext.to_str()) == Some("json") {
         return Err(LoadError::Diagnostic(legacy_json_diagnostic(
             config, rfc_path,
@@ -109,16 +135,23 @@ pub fn load_rfc(config: &Config, rfc_path: &Path) -> Result<RfcIndex, LoadError>
         &resolved_rfc_dir,
         rfc_path,
     )?);
-    let clauses = clause_paths
-        .into_iter()
-        .map(|path| super::load_clause(config, &path))
-        .collect::<Result<_, _>>()?;
+    let mut clauses = Vec::new();
+    let mut clause_failures = Vec::new();
+    for path in clause_paths {
+        match super::load_clause(config, &path) {
+            Ok(clause) => clauses.push(clause),
+            Err(err) => clause_failures.push(err.into()),
+        }
+    }
 
-    Ok(RfcIndex {
-        rfc,
-        clauses,
-        path: rfc_path.to_path_buf(),
-    })
+    Ok((
+        RfcIndex {
+            rfc,
+            clauses,
+            path: rfc_path.to_path_buf(),
+        },
+        clause_failures,
+    ))
 }
 
 fn resolve_clause_reference(
