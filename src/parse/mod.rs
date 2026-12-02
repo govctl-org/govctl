@@ -165,54 +165,27 @@ pub fn write_guard(
 }
 
 /// Load all Conformance Cases from the conformance directory.
+///
+/// Fails when any Case file cannot be loaded, so no command acts on a trace
+/// graph that silently lacks a Case. [[RFC-0008:C-VALIDATION]]
 pub fn load_conformance_cases(config: &Config) -> Result<Vec<ConformanceEntry>, Diagnostic> {
-    load_conformance_cases_with_warnings(config).map(|result| result.items)
+    let result = load_conformance_cases_with_warnings(config)?;
+    match result.warnings.into_iter().next() {
+        Some(first) => Err(first),
+        None => Ok(result.items),
+    }
 }
 
-/// Load all Conformance Cases, returning both items and parse warnings.
+/// Load all Conformance Cases, returning both items and a diagnostic for
+/// each Case file that cannot be loaded.
 pub fn load_conformance_cases_with_warnings(
     config: &Config,
 ) -> Result<LoadResult<ConformanceEntry>, Diagnostic> {
-    let dir = config.conformance_dir();
-    let entries = match std::fs::read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(LoadResult {
-                items: vec![],
-                warnings: vec![],
-            });
-        }
-        Err(error) => {
-            return Err(Diagnostic::io_error(
-                "read Conformance Case directory",
-                error,
-                config.display_path(&dir).display().to_string(),
-            ));
-        }
-    };
-    let mut items = Vec::new();
-    for entry in entries {
-        let path = entry
-            .map_err(|error| {
-                Diagnostic::io_error(
-                    "read Conformance Case directory entry",
-                    error,
-                    config.display_path(&dir).display().to_string(),
-                )
-            })?
-            .path();
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "toml")
-        {
-            items.push(load_conformance_case(config, &path)?);
-        }
-    }
-    items.sort_by(|left, right| left.meta().id.cmp(&right.meta().id));
-    Ok(LoadResult {
-        items,
-        warnings: vec![],
-    })
+    toml_io::load_toml_dir(
+        &config.conformance_dir(),
+        |path| load_conformance_case(config, path),
+        |items| items.sort_by(|left, right| left.meta().id.cmp(&right.meta().id)),
+    )
 }
 
 /// Load one Conformance Case from TOML.

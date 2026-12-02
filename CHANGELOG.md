@@ -45,6 +45,8 @@ Release entries are curated summaries for readers. Work item traceability remain
 - editing, the catalog, list targets, and field validation use one ArtifactKind enum (WI-2026-12-02-002)
 - the default reference pattern, the bare-reference check, Work Item ID validation, and registry ID recognition are built from one set of per-kind ID patterns (WI-2026-12-02-002)
 - rendering links, reference validation, the reference hierarchy, and conformance trace targets classify IDs through ArtifactKind::from_id (WI-2026-12-02-002)
+- Conformance Cases load through the shared artifact directory loader (WI-2026-12-02-003)
+- conformance commands still fail when any Conformance Case file cannot be loaded (WI-2026-12-02-003)
 
 ### Removed
 
@@ -57,6 +59,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - work waive rejects a missing Work Item, unknown Guard, empty reason, duplicate waiver, or Guard that is not required, and leaves the Work Item unchanged (WI-2026-10-30-001)
 - search returns results for loadable artifacts when another cataloged artifact fails to load, and reports the skipped artifact's load diagnostic (WI-2026-11-17-001)
 - an artifact that was indexed while valid and then stops loading is removed from the search index instead of matching on stale content (WI-2026-11-17-001)
+- govctl check reports an error for every Conformance Case file that cannot be loaded, not only the first (WI-2026-12-02-003)
 
 ## [0.22.0] - 2026-10-09
 

@@ -37,10 +37,13 @@ pub fn load_project_with_warnings(config: &Config) -> Result<ProjectLoadResult, 
         Err(e) => errors.push(e),
     }
 
+    // [[RFC-0008:C-VALIDATION]]: an unloadable Case is an error, not a
+    // warning, so no command runs on a trace graph that silently lacks it.
+    // Every such file is reported.
     match crate::parse::load_conformance_cases_with_warnings(config) {
         Ok(result) => {
             index.conformance_cases = result.items;
-            warnings.extend(result.warnings);
+            errors.extend(result.warnings);
         }
         Err(e) => errors.push(e),
     }
