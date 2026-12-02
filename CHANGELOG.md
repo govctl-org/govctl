@@ -10,70 +10,85 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-02
+
+0.23.0 names every ADR, Work Item, and Guard file by its ID, so editing a
+title never renames a file, and stops commands from silently skipping
+artifact files they cannot load. It also adds Work Item owners, guard
+waivers, pass records for closing Work Items without rerunning guards, and
+`govctl render --check`.
+
+**Upgrade note:** this release introduces project schema version 6. Commands
+that load a project, except `govctl migrate`, refuse a schema 5 project until
+you run `govctl migrate` once; project-independent commands such as
+`completions` and `self-update` are unaffected. The migration renames each ADR, Work Item, and Guard
+file to `{id}.toml` without changing its content; `govctl migrate --dry-run`
+lists the renames first. Migrate when few branches are open: a branch that
+still edits a file under its old name meets the rename at merge time. If you
+already ran a pre-release build that moved your project to schema 6, rename
+any Guard file that `govctl check` reports to `{id}.toml` by hand.
+
 ### Added
 
-- govctl work waive records one waiver naming the Work Item, Guard, and trimmed reason (WI-2026-10-30-001)
-- A successful work item creation writes only the new ID and a newline on standard output, and keeps the human creation report on standard error (WI-2026-11-10-001)
-- A dry run writes no work item ID on standard output, creates no work item file, and reports the planned creation on standard error (WI-2026-11-10-001)
-- A Work Item can record owners, and the work list owner filter keeps items that have every requested owner, combines with the status filter and tags, rejects an empty owner option, and returns an empty result when nothing matches (WI-2026-11-10-003)
-- An empty or duplicate owner is rejected, and getting an omitted owner list returns an empty list (WI-2026-11-10-003)
-- Recording a pass writes the work item, the commit identifier sampled before the record file is written, and exactly the effective guard set after those guards pass, and only when the checkout matches that commit aside from the record path (WI-2026-11-10-004)
-- Moving to done with a record succeeds without running guards when the checkout matches the recorded commit, allowing only that record file inside the checkout as an extra change, and acceptance criteria must still be complete (WI-2026-11-10-004)
-- Recording or closing is rejected without changing the work item, without running guards, and without modifying the record file when there is no usable commit identifier, the checkout does not match the recorded commit, the guard set differs, the record is missing or unreadable, or evidence is used for a status other than done (WI-2026-11-10-004)
-- A dry-run of moving a Work Item to done without a pass record exits zero when the transition and acceptance criteria are acceptable and no guard reference is unusable, leaves the Work Item unchanged, does not execute the guards, names the Work Item and each guard in the effective set on standard error, states when that set is empty, and does not claim that those guards passed (WI-2026-11-11-001)
-- That dry-run rejects pending acceptance criteria and an unusable guard reference, does not execute guards, does not write the preview report, and leaves the Work Item unchanged (WI-2026-11-11-001)
-- claim prune releases only expired claims whose workspace path does not exist, records an audit event for each release, and with dry-run reports those claims without changing the registry (WI-2026-11-28-001)
-- loop prune sets a non-terminal loop to completed when every work item in loop.work is done or cancelled, leaves every other loop unchanged, and keeps the loop directory and round records (WI-2026-11-28-001)
-- status warns about those expired claims, those loops, and an existing gov/.govctl.lock without deleting the lock, and session start does not suggest resuming those loops (WI-2026-11-28-001)
-- render --check returns success when every selected projection matches the file on disk and leaves those files unchanged (WI-2026-11-29-001)
-- render --check returns an error for each missing or different selected projection, including a later one after an earlier mismatch, and still writes nothing (WI-2026-11-29-001)
-- render --check cannot be combined with --dry-run and does not acquire the gov-root write lock (WI-2026-11-29-001)
-- adr new writes {id}.toml and fails without modifying an existing file at that path (WI-2026-12-01-001)
-- govctl check on a schema version 6 project rejects an ADR or Work Item whose file stem differs from its ID and names the expected file (WI-2026-12-01-001)
-- govctl migrate from schema version 5 renames each mismatched ADR and Work Item file to {id}.toml with unchanged content and bumps the schema version to 6 (WI-2026-12-01-001)
-- migration fails without mutation on an unloadable file, a duplicate ID, or an occupied target, and dry-run reports each planned rename (WI-2026-12-01-001)
-- a test checks that the bundled JSON Schema ID patterns match the shared ID patterns (WI-2026-12-02-002)
-- the failure names every unloadable file of the kinds the command loads (WI-2026-12-02-004)
-- guard new writes {id}.toml and fails without modifying an existing entry at that path (WI-2026-12-02-006)
-- govctl check on a schema version 6 project rejects a Guard whose file stem differs from its ID and names the expected file (WI-2026-12-02-006)
-- govctl migrate from schema version 5 renames each mismatched Guard file to {id}.toml with unchanged content (WI-2026-12-02-006)
-- govctl status names every unloadable artifact file before the summary and states that the counts exclude them (WI-2026-12-02-007)
+- Project schema version 6: `adr new`, `work new`, and `guard new` write
+  `{id}.toml` and refuse to overwrite an existing entry; `govctl check`
+  rejects a file whose name differs from its ID; `govctl migrate` renames
+  existing files, failing without changes if a file cannot be loaded, an ID
+  repeats, or a target name is taken. (WI-2026-12-01-001, WI-2026-12-02-006)
+- Work Items can record owners, and `govctl work list --owner` filters by
+  them. (WI-2026-11-10-003)
+- `govctl work waive` records a waiver for a required Guard with a reason.
+  (WI-2026-10-30-001)
+- `govctl verify --work <ID> --record <path>` writes a pass record, and
+  `govctl work move <ID> done` can close the Work Item from that record
+  without rerunning its guards while the checkout still matches the recorded
+  commit. (WI-2026-11-10-004)
+- `govctl work move <ID> done --dry-run` previews closure: it checks the
+  acceptance criteria and guard references and names the guards that would
+  run, without running them. (WI-2026-11-11-001)
+- `govctl render --check` compares projections with the files on disk,
+  reports every missing or different one, and writes nothing.
+  (WI-2026-11-29-001)
+- `govctl claim prune` releases expired claims whose workspace no longer
+  exists, and `govctl loop prune` completes loops whose Work Items are all
+  closed; `govctl status` warns about both and about a leftover
+  `gov/.govctl.lock`. (WI-2026-11-28-001)
 
 ### Changed
 
-- check, init, and migrate treat local-state paths as satisfied when version control already excludes them (WI-2026-10-18-001)
-- An update to an existing Work Item preserves comments and fields the command does not change (WI-2026-11-10-002)
-- normal commands reject a schema version 5 project and instruct the user to run govctl migrate (WI-2026-12-01-001)
-- every config-file path and config diagnostic location in non-test code comes from one Config accessor (WI-2026-12-02-001)
-- schema-version thresholds are named constants next to CURRENT_SCHEMA_VERSION (WI-2026-12-02-001)
-- diagnostic code strings and levels are derived from the variant name, and a test rejects a variant whose name does not start with a level letter and four digits (WI-2026-12-02-001)
-- editing, the catalog, list targets, and field validation use one ArtifactKind enum (WI-2026-12-02-002)
-- the default reference pattern, the bare-reference check, Work Item ID validation, and registry ID recognition are built from one set of per-kind ID patterns (WI-2026-12-02-002)
-- rendering links, reference validation, the reference hierarchy, and conformance trace targets classify IDs through ArtifactKind::from_id (WI-2026-12-02-002)
-- Conformance Cases load through the shared artifact directory loader (WI-2026-12-02-003)
-- conformance commands still fail when any Conformance Case file cannot be loaded (WI-2026-12-02-003)
-- commands that load all ADRs, Work Items, Guards, or Conformance Cases fail while any file of that kind is unloadable (WI-2026-12-02-004)
-- govctl check reports every unloadable file and still validates the artifacts that load (WI-2026-12-02-004)
-- govctl tui opens and lists unloadable files in its diagnostics view (WI-2026-12-02-004)
-- non-test code converts a path for diagnostics through one Config helper instead of display_path(..).display().to_string() (WI-2026-12-02-005)
-- edit commands decide which Work Item fields are lifecycle-owned from the generated edit rules (WI-2026-12-02-005)
-- the agent hook path check derives governed artifact directories from ArtifactKind (WI-2026-12-02-005)
-- this repository's Guard files are named by ID (WI-2026-12-02-006)
-- govctl status shows the summary of every artifact that loads while other artifact files are unloadable (WI-2026-12-02-007)
-- govctl status exits non-zero while any artifact file is unloadable (WI-2026-12-02-007)
-
-### Removed
-
-- the unused FileOp::Delete migration operation (WI-2026-12-02-001)
+- **Unloadable artifact files are no longer skipped silently.** A command
+  that needs every artifact of a kind (listing or rendering that kind,
+  releasing, numbering, deletion checks) fails while any file of that kind
+  cannot be read or parsed, and names every such file. `govctl check`
+  reports each one and keeps validating the rest; `govctl status` and
+  `govctl tui` still open on what loads and name the rest, and `status` exits
+  non-zero. Lists of other kinds, search, showing single artifacts, and
+  creating artifacts keep working. (WI-2026-12-02-003, WI-2026-12-02-004,
+  WI-2026-12-02-007)
+- `govctl work new` writes only the new ID to standard output, so scripts can
+  capture it; the human report goes to standard error. (WI-2026-11-10-001)
+- Updating a Work Item preserves the comments and fields the command does not
+  change. (WI-2026-11-10-002)
+- `check`, `init`, and `migrate` accept local-state paths that version control
+  already ignores. (WI-2026-10-18-001)
+- Reference scanning accepts only ASCII digits in artifact IDs, matching the
+  bundled JSON Schemas. (WI-2026-12-02-002)
+- Internal consolidation with no behavior change: one artifact-kind type and
+  one ID grammar, diagnostic codes derived from their names, and single
+  sources for the config location and path display. (WI-2026-12-02-001,
+  WI-2026-12-02-002, WI-2026-12-02-005)
 
 ### Fixed
 
-- a tracked file inside the local-state directory does not hide a missing directory ignore rule (WI-2026-10-18-001)
-- when a child of the local-state directory is tracked and a new file there is already excluded, check stays quiet and migrate does not append another directory entry, including on a second run (WI-2026-10-18-002)
-- work waive rejects a missing Work Item, unknown Guard, empty reason, duplicate waiver, or Guard that is not required, and leaves the Work Item unchanged (WI-2026-10-30-001)
-- search returns results for loadable artifacts when another cataloged artifact fails to load, and reports the skipped artifact's load diagnostic (WI-2026-11-17-001)
-- an artifact that was indexed while valid and then stops loading is removed from the search index instead of matching on stale content (WI-2026-11-17-001)
-- govctl check reports an error for every Conformance Case file that cannot be loaded, not only the first (WI-2026-12-02-003)
+- `govctl check` reports every unloadable Conformance Case, RFC, and Clause
+  file instead of stopping at the first. (WI-2026-12-02-003,
+  WI-2026-12-02-004)
+- `govctl search` returns results for loadable artifacts when another
+  artifact fails to load, reports the skipped one, and drops an artifact from
+  the index once it stops loading. (WI-2026-11-17-001)
+- A tracked file inside the local-state directory no longer hides a missing
+  ignore rule, and `migrate` does not add a duplicate one.
+  (WI-2026-10-18-001, WI-2026-10-18-002)
 
 ## [0.22.0] - 2026-10-09
 

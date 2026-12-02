@@ -402,7 +402,11 @@ govctl migrate
 
 This upgrades TOML artifact file formats (e.g., adding `#:schema` headers or normalizing schema metadata) with transactional safety — changes are staged, backed up, and committed atomically.
 
-Schema version 6 names each ADR and Work Item file `{id}.toml`. Migrating from version 5 renames every file whose name differs from its ID, leaving its content unchanged. Migration stops without changing anything if a file cannot be loaded, two files declare the same ID, or the target name is already taken. `govctl migrate --dry-run` lists each planned rename. Run the migration when few branches are open: a branch that still edits a file under its old name will meet the rename at merge time.
+Schema version 6 names each ADR, Work Item, and Guard file `{id}.toml`. Migrating from version 5 renames every file whose name differs from its ID, leaving its content unchanged. Migration stops without changing anything if a file cannot be loaded, two files declare the same ID, or the target name is already taken. `govctl migrate --dry-run` lists each planned rename. Run the migration when few branches are open: a branch that still edits a file under its old name will meet the rename at merge time.
+
+### Files that cannot be loaded
+
+If an artifact file cannot be read, cannot be parsed, or fails its schema, `govctl check` reports it and keeps validating everything else, so you get the full list of files to repair. Commands that need every artifact of that kind (listing or rendering that kind, releases, numbering, deletion checks) refuse to run and name every such file instead of quietly working without it. `govctl status` and `govctl tui` still open on what loads and list the files they could not load; `status` exits non-zero. Lists of other kinds, search, showing a single artifact, and creating artifacts keep working.
 
 ### `govctl migrate` vs the `/migrate` Workflow
 

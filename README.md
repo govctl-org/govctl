@@ -279,7 +279,7 @@ govctl check
 
 Schema version 3 is the minimum supported repository format. Schema version 5
 uses project `.gitignore` files plus `.govignore` for source-scan exclusions and
-re-inclusions. Schema version 6 names every ADR and Work Item file by its ID.
+re-inclusions. Schema version 6 names every ADR, Work Item, and Guard file by its ID.
 `govctl migrate` upgrades supported repositories; from version 5 it renames
 existing files to their IDs without changing their content. Use a
 compatible earlier govctl version for repositories below schema 3. Legacy RFC
