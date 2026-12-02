@@ -1,0 +1,31 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-02-007"
+title = "Let govctl status open while artifact files are unloadable"
+status = "done"
+created = "2026-12-02"
+started = "2026-12-02"
+refs = ["RFC-0002:C-ARTIFACT-LOADING", "ADR-0077"]
+completed = "2026-12-02"
+
+[content]
+description = "govctl status refused to show anything while any artifact file was unloadable, hiding active work, claims, and stale-state warnings behind one parse error. Like the TUI, it now shows what loads, names every unloadable file above the summary, and still exits non-zero."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "govctl status shows the summary of every artifact that loads while other artifact files are unloadable"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "govctl status names every unloadable artifact file before the summary and states that the counts exclude them"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "govctl status exits non-zero while any artifact file is unloadable"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]
