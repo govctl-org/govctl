@@ -123,7 +123,7 @@ proposed → accepted → superseded
 
 ### Accept a Decision
 
-Before accepting, the ADR must have at least 1 accepted alternative per [[ADR-0063]]; when 2 or more alternatives exist, at least 1 must also be rejected:
+Before accepting, the ADR must have at least 1 accepted alternative per [[ADR-0063]]; when 2 or more alternatives exist, at least 1 must also be rejected. Record only options that were really considered: when only one viable direction exists, a single accepted alternative is enough, and the ADR should say the decision was uncontested rather than invent rejected options:
 
 ```bash
 govctl adr edit ADR-0003 "alternatives[0]" --tick accepted
