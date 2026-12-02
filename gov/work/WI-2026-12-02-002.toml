@@ -1,0 +1,36 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-02-002"
+title = "One artifact kind enum and one artifact ID grammar"
+status = "done"
+created = "2026-12-02"
+started = "2026-12-02"
+refs = ["RFC-0002:C-RESOURCES"]
+completed = "2026-12-02"
+
+[content]
+description = "Replace the separate artifact-kind enums used by editing, the catalog, list targets, and field validation with one ArtifactKind, and derive every artifact ID regex from one set of per-kind patterns. Call sites that worked out the kind by checking ID prefixes use ArtifactKind::from_id. No user-visible behavior changes."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "editing, the catalog, list targets, and field validation use one ArtifactKind enum"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "the default reference pattern, the bare-reference check, Work Item ID validation, and registry ID recognition are built from one set of per-kind ID patterns"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "rendering links, reference validation, the reference hierarchy, and conformance trace targets classify IDs through ArtifactKind::from_id"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "a test checks that the bundled JSON Schema ID patterns match the shared ID patterns"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

@@ -6,7 +6,7 @@ use crate::cmd::edit::refs::{is_refs_target, validate_ref_edit};
 use crate::cmd::edit::rules::NestedObjectSetMode;
 use crate::cmd::edit::runtime as edit_runtime;
 use crate::cmd::edit::{
-    ArtifactType, deserialize_edit_doc, serialize_edit_doc, unexpected_edit_state,
+    ArtifactKind, deserialize_edit_doc, serialize_edit_doc, unexpected_edit_state,
 };
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
@@ -19,7 +19,7 @@ pub(in crate::cmd::edit) fn set_toml_field<A>(
     target: &edit_engine::ResolvedTarget,
     value: &str,
     op: WriteOp,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     allow_forced_simple_set: bool,
 ) -> DiagnosticResult<()>
 where
@@ -58,13 +58,13 @@ pub(in crate::cmd::edit) fn set_work_toml_field(
             &mut entry,
             target,
             value,
-            ArtifactType::WorkItem,
+            ArtifactKind::Work,
             allow_forced_simple_set,
             id,
         )?;
     }
     if is_refs_target(target) {
-        validate_ref_edit(config, ArtifactType::WorkItem, id, value)?;
+        validate_ref_edit(config, ArtifactKind::Work, id, value)?;
     }
     if is_work_dependency_target(target) {
         validate_work_dependency_edit(config, &entry)?;
@@ -117,7 +117,7 @@ fn apply_toml_target_to_entry<E>(
     entry: &mut E,
     target: &edit_engine::ResolvedTarget,
     value: &str,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     allow_forced_simple_set: bool,
     id: &str,
 ) -> DiagnosticResult<()>

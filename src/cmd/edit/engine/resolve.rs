@@ -1,5 +1,5 @@
 use super::{ResolvedTarget, TargetKind, TargetOrigin};
-use crate::cmd::edit::ArtifactType;
+use crate::cmd::edit::ArtifactKind;
 use crate::cmd::edit::path::{FieldPath, PathSegment};
 use crate::cmd::edit::rules::{
     self as edit_rules, FieldKind, NestedNodeKind, NestedNodeRule, Verb,
@@ -9,12 +9,12 @@ use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 const SIMPLE_LIST_ITEM_VERBS: &[&str] = &["get", "set"];
 
 pub(super) fn resolve_target(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     fp: &FieldPath,
     id: &str,
 ) -> DiagnosticResult<ResolvedTarget> {
     let root = &fp.segments[0].name;
-    if let Some(rule) = edit_rules::nested_root_rule(artifact.rule_key(), root) {
+    if let Some(rule) = edit_rules::nested_root_rule(artifact.as_str(), root) {
         return resolve_nested_target(rule.node, fp, id);
     }
 
@@ -23,7 +23,7 @@ pub(super) fn resolve_target(
     }
 
     let seg = &fp.segments[0];
-    let Some(rule) = edit_rules::simple_field_rule(artifact.rule_key(), &seg.name) else {
+    let Some(rule) = edit_rules::simple_field_rule(artifact.as_str(), &seg.name) else {
         return Err(unknown_field_error(artifact, &seg.name, id));
     };
 
@@ -47,7 +47,7 @@ pub(super) fn resolve_target(
             path: fp.clone(),
             kind: TargetKind::List,
             status_list: edit_rules::simple_field_supports_verb(
-                artifact.rule_key(),
+                artifact.as_str(),
                 &seg.name,
                 Verb::Tick,
             ),
@@ -66,7 +66,7 @@ pub(super) fn resolve_target(
             item_kind: TargetKind::Scalar,
             object_set_mode: None,
             status_list: edit_rules::simple_field_supports_verb(
-                artifact.rule_key(),
+                artifact.as_str(),
                 &seg.name,
                 Verb::Tick,
             ),
@@ -191,35 +191,35 @@ fn path_field_not_found(
     )
 }
 
-fn unknown_field_error(artifact: ArtifactType, field: &str, id: &str) -> Diagnostic {
-    let known = edit_rules::root_field_names(artifact.rule_key()).join(", ");
+fn unknown_field_error(artifact: ArtifactKind, field: &str, id: &str) -> Diagnostic {
+    let known = edit_rules::root_field_names(artifact.as_str()).join(", ");
     let (code, msg, source) = match artifact {
-        ArtifactType::Rfc => (
+        ArtifactKind::Rfc => (
             DiagnosticCode::E0101RfcSchemaInvalid,
             format!("Unknown field: {field}. Known fields: {known}"),
             "",
         ),
-        ArtifactType::Clause => (
+        ArtifactKind::Clause => (
             DiagnosticCode::E0201ClauseSchemaInvalid,
             format!("Unknown field: {field}. Known fields: {known}"),
             "",
         ),
-        ArtifactType::Adr => (
+        ArtifactKind::Adr => (
             DiagnosticCode::E0803UnknownField,
             format!("Unknown ADR field: {field}. Known fields: {known}"),
             id,
         ),
-        ArtifactType::WorkItem => (
+        ArtifactKind::Work => (
             DiagnosticCode::E0803UnknownField,
             format!("Unknown work item field: {field}. Known fields: {known}"),
             id,
         ),
-        ArtifactType::Guard => (
+        ArtifactKind::Guard => (
             DiagnosticCode::E0803UnknownField,
             format!("Unknown guard field: {field}. Known fields: {known}"),
             id,
         ),
-        ArtifactType::Conformance => (
+        ArtifactKind::Conformance => (
             DiagnosticCode::E0803UnknownField,
             format!("Unknown Conformance Case field: {field}. Known fields: {known}"),
             id,

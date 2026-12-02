@@ -1,7 +1,6 @@
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::model::ProjectIndex;
-use regex::Regex;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -10,10 +9,7 @@ enum WorkDependencyVisit {
     Visited,
 }
 
-pub fn is_work_item_id(value: &str) -> bool {
-    Regex::new(r"^WI-\d{4}-\d{2}-\d{2}-(?:[a-f0-9]{4}(?:-\d{3})?|\d{3})$")
-        .is_ok_and(|re| re.is_match(value))
-}
+pub use crate::model::artifact_kind::is_work_item_id;
 
 /// Validate work item `depends_on` declarations per [[RFC-0006:C-DEPENDENCY-SEMANTICS]].
 pub fn validate_work_dependencies(index: &ProjectIndex, config: &Config) -> Vec<Diagnostic> {

@@ -5,35 +5,35 @@ use super::{
 use crate::cmd;
 use crate::command_router::{CommandPlan, CreateOp, LifecycleOp, plan_create, plan_lifecycle};
 use crate::diagnostic::DiagnosticResult;
-use crate::{AdrCommand, CommonIdArgs, ListTarget};
+use crate::{AdrCommand, ArtifactKind, CommonIdArgs};
 
 impl ToPlan for AdrCommand {
     fn to_plan(&self) -> DiagnosticResult<CommandPlan> {
         match self {
-            AdrCommand::List(args) => Ok(compile_common_list(ListTarget::Adr, args)),
+            AdrCommand::List(args) => Ok(compile_common_list(ArtifactKind::Adr, args)),
             AdrCommand::Get(args) => compile_common_get(args),
-            AdrCommand::Show(args) => Ok(compile_common_show(cmd::edit::ArtifactType::Adr, args)),
+            AdrCommand::Show(args) => Ok(compile_common_show(cmd::edit::ArtifactKind::Adr, args)),
             AdrCommand::New { title } => Ok(plan_create(
-                ListTarget::Adr,
+                ArtifactKind::Adr,
                 CreateOp::Adr {
                     title: title.clone(),
                 },
             )),
             AdrCommand::Edit(args) => compile_common_edit(args),
             AdrCommand::Accept { id, force } => Ok(plan_lifecycle(
-                cmd::edit::ArtifactType::Adr,
+                cmd::edit::ArtifactKind::Adr,
                 id,
                 LifecycleOp::AcceptAdr { force: *force },
             )),
             AdrCommand::Reject(CommonIdArgs { id }) => Ok(plan_lifecycle(
-                cmd::edit::ArtifactType::Adr,
+                cmd::edit::ArtifactKind::Adr,
                 id,
                 LifecycleOp::RejectAdr,
             )),
             AdrCommand::Supersede(args) => {
-                compile_common_supersede(cmd::edit::ArtifactType::Adr, args)
+                compile_common_supersede(cmd::edit::ArtifactKind::Adr, args)
             }
-            AdrCommand::Render(args) => compile_common_render(cmd::edit::ArtifactType::Adr, args),
+            AdrCommand::Render(args) => compile_common_render(cmd::edit::ArtifactKind::Adr, args),
         }
     }
 }

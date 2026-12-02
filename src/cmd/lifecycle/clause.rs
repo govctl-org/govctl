@@ -2,9 +2,10 @@ use super::paths::{require_clause_toml_path, require_replacement_clause_toml_pat
 use crate::cmd::edit;
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
+use crate::model::ArtifactKind;
 use crate::model::ClauseStatus;
 use crate::ui;
-use crate::validate::{ArtifactKind, normalize_clause_supersession_target, validate_field};
+use crate::validate::{normalize_clause_supersession_target, validate_field};
 use crate::write::{WriteOp, read_clause, write_clause};
 
 pub(super) fn deprecate_clause(

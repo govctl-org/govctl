@@ -1,0 +1,36 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-02-004"
+title = "Fail commands on unloadable artifact files"
+status = "done"
+created = "2026-12-02"
+started = "2026-12-02"
+refs = ["RFC-0002:C-ARTIFACT-LOADING", "ADR-0077"]
+completed = "2026-12-02"
+
+[content]
+description = "Make every command that loads all artifacts of a kind fail while any file of that kind is unloadable, naming every such file, instead of silently skipping it. govctl check keeps reporting and validating the rest, and the TUI keeps opening with the files listed in its diagnostics view."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "commands that load all ADRs, Work Items, Guards, or Conformance Cases fail while any file of that kind is unloadable"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "the failure names every unloadable file of the kinds the command loads"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "govctl check reports every unloadable file and still validates the artifacts that load"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "govctl tui opens and lists unloadable files in its diagnostics view"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

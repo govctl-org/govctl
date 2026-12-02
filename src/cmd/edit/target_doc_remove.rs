@@ -1,4 +1,4 @@
-use super::ArtifactType;
+use super::ArtifactKind;
 use super::engine as edit_engine;
 use super::matching::{MatchOptions, MatchUse, resolve_match_indices};
 use super::runtime as edit_runtime;
@@ -16,7 +16,7 @@ pub(super) fn notify_removed(id: &str, field: &str, removed: &[String], op: Writ
 }
 
 pub(super) fn remove_target_from_doc(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut serde_json::Value,
     id: &str,
     target: &edit_engine::ResolvedTarget,
@@ -84,7 +84,7 @@ fn cannot_remove_from_field_error(id: &str, field: &str) -> Diagnostic {
 }
 
 fn remove_simple_target_values(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut serde_json::Value,
     id: &str,
     path: &super::path::FieldPath,
@@ -100,7 +100,7 @@ fn remove_simple_target_values(
 }
 
 fn remove_nested_target_values<F>(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut serde_json::Value,
     id: &str,
     path: &super::path::FieldPath,
@@ -122,7 +122,7 @@ where
 }
 
 fn remove_simple_values_from_doc(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut serde_json::Value,
     field: &str,
     id: &str,

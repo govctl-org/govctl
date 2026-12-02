@@ -8,7 +8,7 @@
 mod resolve;
 
 use self::resolve::resolve_target;
-use super::ArtifactType;
+use super::ArtifactKind;
 use super::path::{self, FieldPath};
 use super::rules::{NestedObjectSetMode, Verb};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
@@ -106,7 +106,7 @@ impl ResolvedTarget {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TargetPlan {
-    pub artifact: ArtifactType,
+    pub artifact: ArtifactKind,
     pub field_path: Option<FieldPath>,
     pub verb: Option<Verb>,
     pub target: Option<ResolvedTarget>,
@@ -143,8 +143,9 @@ fn plan_request_with_verb(
     })
 }
 
-fn resolve_artifact(id: &str) -> DiagnosticResult<ArtifactType> {
-    ArtifactType::from_id(id).ok_or_else(|| ArtifactType::unknown_error(id))
+fn resolve_artifact(id: &str) -> DiagnosticResult<ArtifactKind> {
+    crate::cmd::edit::edit_target_kind(id)
+        .ok_or_else(|| crate::cmd::edit::unknown_artifact_error(id))
 }
 
 #[cfg(test)]

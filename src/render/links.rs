@@ -23,20 +23,17 @@ pub fn ref_link_from_root(ref_id: &str, docs_output: &str) -> String {
 ///
 /// `base` is the path prefix before `/rfc/`, `/adr/`, `/work/`, for example ".." or "docs".
 fn ref_link_with_base(ref_id: &str, base: &str) -> String {
-    if ref_id.starts_with("RFC-") {
-        if ref_id.contains(':') {
+    use crate::model::ArtifactKind;
+    match ArtifactKind::from_id(ref_id) {
+        Some(ArtifactKind::Clause) => {
             let rfc_id = ref_id.split(':').next().unwrap_or(ref_id);
             let anchor = ref_id.to_lowercase().replace(':', "");
             format!("[{}]({}/rfc/{}.md#{})", ref_id, base, rfc_id, anchor)
-        } else {
-            format!("[{}]({}/rfc/{}.md)", ref_id, base, ref_id)
         }
-    } else if ref_id.starts_with("ADR-") {
-        format!("[{}]({}/adr/{}.md)", ref_id, base, ref_id)
-    } else if ref_id.starts_with("WI-") {
-        format!("[{}]({}/work/{}.md)", ref_id, base, ref_id)
-    } else {
-        ref_id.to_string()
+        Some(ArtifactKind::Rfc) => format!("[{}]({}/rfc/{}.md)", ref_id, base, ref_id),
+        Some(ArtifactKind::Adr) => format!("[{}]({}/adr/{}.md)", ref_id, base, ref_id),
+        Some(ArtifactKind::Work) => format!("[{}]({}/work/{}.md)", ref_id, base, ref_id),
+        Some(ArtifactKind::Guard | ArtifactKind::Conformance) | None => ref_id.to_string(),
     }
 }
 
@@ -60,7 +57,7 @@ pub(super) fn expand_inline_refs_with_linker<F>(text: &str, pattern: &str, linke
 where
     F: Fn(&str) -> String,
 {
-    let Ok(re) = reference_pattern::compile(pattern, "gov/config.toml") else {
+    let Ok(re) = reference_pattern::compile(pattern, crate::config::CONFIG_FILE) else {
         return text.to_string();
     };
 

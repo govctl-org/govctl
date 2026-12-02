@@ -1,8 +1,18 @@
 ---
-source: tests/test_errors.rs
-expression: "normalize_output(&output, temp_dir.path(), &date)"
+source: tests/error_tests/rfc_clause_cases/wire_format.rs
+assertion_line: 254
+expression: snapshot
 ---
 $ govctl check
+Checked:
+  1 RFCs
+  0 clauses
+  0 ADRs
+  0 work items
+  0 verification guards
+  0 conformance cases
+
 error[E0201]: clause does not match schema 'clause.schema.json':
   - "text" is a required property (<TEMPDIR>/gov/rfc/RFC-0001/clauses/C-NOTEXT.toml)
+error[E0111]: RFC must contain exactly one changelog entry for current version 0.1.0 (found 0) (gov/rfc/RFC-0001/rfc.toml)
 exit: 1

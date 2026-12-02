@@ -11,13 +11,8 @@ pub(super) fn clause_deletion_referrers(
 ) -> DiagnosticResult<Vec<String>> {
     let mut referrers = project_referrers(index, clause_id, None, false);
     referrers.extend(clause_supersession_referrers(index, clause_id));
-    let inline_re = reference_pattern::compile(
-        &config.source_scan.pattern,
-        config
-            .display_path(&config.gov_root.join("config.toml"))
-            .display()
-            .to_string(),
-    )?;
+    let inline_re =
+        reference_pattern::compile(&config.source_scan.pattern, config.config_location())?;
     referrers.extend(inline_clause_referrers(index, &inline_re, clause_id));
     referrers.extend(guard_referrers(config, clause_id)?);
     referrers.extend(

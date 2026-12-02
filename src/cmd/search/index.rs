@@ -1,8 +1,9 @@
 use super::document::{self, SearchDocument};
-use crate::artifact_catalog::{self, CatalogKind, CatalogRecord};
+use crate::artifact_catalog::{self, CatalogRecord};
 use crate::config::Config;
 use crate::diagnostic::{DiagnosticResult, Diagnostics};
 use crate::local_index::{database_path, open_database, sqlite_diagnostic};
+use crate::model::ArtifactKind;
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -87,11 +88,11 @@ fn initialize_schema(connection: &Connection, path: &Path) -> DiagnosticResult<(
 pub(super) fn sync(
     config: &Config,
     connection: &mut Connection,
-    requested_kinds: &[CatalogKind],
+    requested_kinds: &[ArtifactKind],
     reindex: bool,
 ) -> DiagnosticResult<Diagnostics> {
     let sync_kinds = if reindex {
-        CatalogKind::ALL.to_vec()
+        ArtifactKind::ALL.to_vec()
     } else {
         requested_kinds.to_vec()
     };
@@ -204,7 +205,7 @@ impl Freshness {
 fn manifest_for_kinds(
     config: &Config,
     connection: &Connection,
-    kinds: &[CatalogKind],
+    kinds: &[ArtifactKind],
 ) -> DiagnosticResult<HashMap<(String, String), Freshness>> {
     let mut manifest = HashMap::new();
     for kind in kinds {
@@ -261,7 +262,7 @@ fn manifest_for_kinds(
 fn fts_keys_for_kinds(
     config: &Config,
     connection: &Connection,
-    kinds: &[CatalogKind],
+    kinds: &[ArtifactKind],
 ) -> DiagnosticResult<HashSet<(String, String)>> {
     let mut keys = HashSet::new();
     for kind in kinds {
@@ -413,7 +414,7 @@ mod tests {
             ",
         )?;
 
-        let skipped = sync(&config, &mut connection, &[CatalogKind::Adr], false)?;
+        let skipped = sync(&config, &mut connection, &[ArtifactKind::Adr], false)?;
         assert_eq!(skipped.len(), 1, "{skipped:?}");
         assert!(
             skipped[0].file.contains("ADR-0099-partial.toml"),

@@ -5,25 +5,25 @@ use super::{
 use crate::cmd;
 use crate::command_router::{CommandPlan, CreateOp, plan_create};
 use crate::diagnostic::DiagnosticResult;
-use crate::{GuardCommand, ListTarget};
+use crate::{ArtifactKind, GuardCommand};
 
 impl ToPlan for GuardCommand {
     fn to_plan(&self) -> DiagnosticResult<CommandPlan> {
         match self {
-            GuardCommand::List(args) => Ok(compile_common_list(ListTarget::Guard, args)),
+            GuardCommand::List(args) => Ok(compile_common_list(ArtifactKind::Guard, args)),
             GuardCommand::Get(args) => compile_common_get(args),
             GuardCommand::Show(args) => {
-                Ok(compile_common_show(cmd::edit::ArtifactType::Guard, args))
+                Ok(compile_common_show(cmd::edit::ArtifactKind::Guard, args))
             }
             GuardCommand::New { title } => Ok(plan_create(
-                ListTarget::Guard,
+                ArtifactKind::Guard,
                 CreateOp::Guard {
                     title: title.clone(),
                 },
             )),
             GuardCommand::Edit(args) => compile_common_edit(args),
             GuardCommand::Delete(args) => {
-                compile_common_delete(cmd::edit::ArtifactType::Guard, args)
+                compile_common_delete(cmd::edit::ArtifactKind::Guard, args)
             }
         }
     }

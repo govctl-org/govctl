@@ -1112,8 +1112,9 @@ fn test_migrate_v5_rejects_symlink_and_directory_targets_without_mutation() -> T
     Ok(())
 }
 
-// [[RFC-0002:C-ARTIFACT-FILE]]: a dangling symlink at the allocated path
-// makes creation fail without writing through the link.
+// [[RFC-0002:C-ARTIFACT-FILE]] and [[RFC-0002:C-ARTIFACT-LOADING]]: a dangling
+// symlink at the allocated path is an unloadable Work Item file, so creation
+// fails, names it, and never writes through the link.
 #[cfg(unix)]
 #[test]
 fn test_work_new_fails_when_a_dangling_symlink_occupies_the_id_path() -> TestResult {
@@ -1124,7 +1125,13 @@ fn test_work_new_fails_when_a_dangling_symlink_occupies_the_id_path() -> TestRes
     std::os::unix::fs::symlink(&referent, &link)?;
 
     let output = run_commands(temp_dir.path(), &[&["work", "new", "Blocked"]])?;
-    assert!(output.contains("already exists"), "{output}");
+    assert!(output.contains("exit: 1"), "{output}");
+    let link_name = link
+        .file_name()
+        .ok_or("link has a file name")?
+        .to_string_lossy()
+        .into_owned();
+    assert!(output.contains(&link_name), "{output}");
     assert!(!referent.exists());
     assert!(fs::symlink_metadata(&link)?.file_type().is_symlink());
     Ok(())

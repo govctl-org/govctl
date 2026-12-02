@@ -716,3 +716,24 @@ fn clause_and_guard_deletion_report_conformance_case_referrers() -> common::Test
     assert!(temp_dir.path().join("gov/guard/trace-guard.toml").exists());
     Ok(())
 }
+
+/// [[RFC-0008:C-VALIDATION]]: validation reports every invalid Case file,
+/// and conformance commands still refuse to run while any is invalid.
+#[test]
+fn check_reports_every_invalid_conformance_case_file() -> common::TestResult {
+    let temp_dir = common::init_project()?;
+    let dir = temp_dir.path().join("gov/conformance");
+    fs::create_dir_all(&dir)?;
+    fs::write(dir.join("CONF-FIRST.toml"), "not = [valid")?;
+    fs::write(dir.join("CONF-SECOND.toml"), "also = [bad")?;
+
+    let checked = common::run_commands(temp_dir.path(), &[&["check"]])?;
+    assert!(checked.contains("CONF-FIRST.toml"), "{checked}");
+    assert!(checked.contains("CONF-SECOND.toml"), "{checked}");
+    assert!(checked.contains("exit: 1"), "{checked}");
+
+    let listed = common::run_commands(temp_dir.path(), &[&["conformance", "list"]])?;
+    assert!(listed.contains("error[E1301]"), "{listed}");
+    assert!(listed.contains("exit: 1"), "{listed}");
+    Ok(())
+}

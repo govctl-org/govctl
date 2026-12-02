@@ -106,7 +106,7 @@ fn test_lock_disposition_is_lock_free_for_inspect_commands()
     );
     assert_eq!(
         plan_show(
-            cmd::edit::ArtifactType::Adr,
+            cmd::edit::ArtifactKind::Adr,
             "ADR-0038",
             crate::ShowOutputFormat::Table,
             false,
@@ -160,7 +160,7 @@ fn test_lock_disposition_requires_lock_for_mutating_commands()
     );
     assert_eq!(
         plan_lifecycle(
-            cmd::edit::ArtifactType::WorkItem,
+            cmd::edit::ArtifactKind::Work,
             "WI-2026-04-07-004",
             LifecycleOp::MoveWork {
                 file_or_id: std::path::PathBuf::from("WI-2026-04-07-004"),

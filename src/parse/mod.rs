@@ -13,15 +13,49 @@ use crate::schema::ArtifactSchema;
 use crate::write::WriteOp;
 use std::path::Path;
 
-/// Result of loading items: successfully loaded items plus any warnings
+/// Result of loading items: successfully loaded items plus a diagnostic for
+/// each file that could not be loaded.
 pub struct LoadResult<T> {
     pub items: Vec<T>,
     pub warnings: Vec<Diagnostic>,
 }
 
+impl<T> LoadResult<T> {
+    /// The items, or an error naming every file that could not be loaded.
+    /// [[RFC-0002:C-ARTIFACT-LOADING]]
+    pub fn into_complete(self) -> Result<Vec<T>, Diagnostic> {
+        match combine_load_failures(self.warnings) {
+            Some(failure) => Err(failure),
+            None => Ok(self.items),
+        }
+    }
+}
+
+/// One diagnostic that names every unloadable file, or `None` when all loaded.
+/// [[RFC-0002:C-ARTIFACT-LOADING]]
+pub fn combine_load_failures(mut failures: Vec<Diagnostic>) -> Option<Diagnostic> {
+    if failures.len() <= 1 {
+        return failures.pop();
+    }
+    let first = &failures[0];
+    let listed: Vec<String> = failures
+        .iter()
+        .map(|failure| format!("{}: {}", failure.file, failure.message))
+        .collect();
+    Some(Diagnostic::new(
+        first.code,
+        format!(
+            "{} artifact files cannot be loaded:\n  {}",
+            failures.len(),
+            listed.join("\n  ")
+        ),
+        first.file.clone(),
+    ))
+}
+
 /// Load all ADRs from the adr directory
 pub fn load_adrs(config: &Config) -> Result<Vec<AdrEntry>, Diagnostic> {
-    load_adrs_with_warnings(config).map(|r| r.items)
+    load_adrs_with_warnings(config)?.into_complete()
 }
 
 /// Load all ADRs, returning both items and parse warnings
@@ -70,7 +104,7 @@ pub fn write_adr(
 
 /// Load all work items from the work directory
 pub fn load_work_items(config: &Config) -> Result<Vec<WorkItemEntry>, Diagnostic> {
-    load_work_items_with_warnings(config).map(|r| r.items)
+    load_work_items_with_warnings(config)?.into_complete()
 }
 
 /// Load all work items, returning both items and parse warnings
@@ -87,7 +121,7 @@ pub fn load_work_items_with_warnings(
 
 /// Load all verification guards from the guard directory.
 pub fn load_guards(config: &Config) -> Result<Vec<GuardEntry>, Diagnostic> {
-    load_guards_with_warnings(config).map(|r| r.items)
+    load_guards_with_warnings(config)?.into_complete()
 }
 
 /// Load all verification guards, returning both items and parse warnings.
@@ -165,54 +199,24 @@ pub fn write_guard(
 }
 
 /// Load all Conformance Cases from the conformance directory.
+///
+/// Fails when any Case file cannot be loaded, so no command acts on a trace
+/// graph that silently lacks a Case. [[RFC-0008:C-VALIDATION]]
+/// [[RFC-0002:C-ARTIFACT-LOADING]]
 pub fn load_conformance_cases(config: &Config) -> Result<Vec<ConformanceEntry>, Diagnostic> {
-    load_conformance_cases_with_warnings(config).map(|result| result.items)
+    load_conformance_cases_with_warnings(config)?.into_complete()
 }
 
-/// Load all Conformance Cases, returning both items and parse warnings.
+/// Load all Conformance Cases, returning both items and a diagnostic for
+/// each Case file that cannot be loaded.
 pub fn load_conformance_cases_with_warnings(
     config: &Config,
 ) -> Result<LoadResult<ConformanceEntry>, Diagnostic> {
-    let dir = config.conformance_dir();
-    let entries = match std::fs::read_dir(&dir) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            return Ok(LoadResult {
-                items: vec![],
-                warnings: vec![],
-            });
-        }
-        Err(error) => {
-            return Err(Diagnostic::io_error(
-                "read Conformance Case directory",
-                error,
-                config.display_path(&dir).display().to_string(),
-            ));
-        }
-    };
-    let mut items = Vec::new();
-    for entry in entries {
-        let path = entry
-            .map_err(|error| {
-                Diagnostic::io_error(
-                    "read Conformance Case directory entry",
-                    error,
-                    config.display_path(&dir).display().to_string(),
-                )
-            })?
-            .path();
-        if path
-            .extension()
-            .is_some_and(|extension| extension == "toml")
-        {
-            items.push(load_conformance_case(config, &path)?);
-        }
-    }
-    items.sort_by(|left, right| left.meta().id.cmp(&right.meta().id));
-    Ok(LoadResult {
-        items,
-        warnings: vec![],
-    })
+    toml_io::load_toml_dir(
+        &config.conformance_dir(),
+        |path| load_conformance_case(config, path),
+        |items| items.sort_by(|left, right| left.meta().id.cmp(&right.meta().id)),
+    )
 }
 
 /// Load one Conformance Case from TOML.

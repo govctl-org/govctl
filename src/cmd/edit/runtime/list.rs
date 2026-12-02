@@ -1,4 +1,4 @@
-use super::super::{ArtifactType, path};
+use super::super::{ArtifactKind, path};
 use super::mutate::{array_items_mut, ensure_array_path_mut};
 use super::support::{
     remove_indices_preserving_order, scalar_list_item_text, set_object_string_field,
@@ -10,7 +10,7 @@ use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use serde_json::Value;
 
 pub fn get_simple_list_item(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &Value,
     field: &str,
     index: i32,
@@ -32,7 +32,7 @@ pub fn get_simple_list_item(
 }
 
 pub fn get_simple_list_value(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &Value,
     field: &str,
     index: i32,
@@ -51,7 +51,7 @@ pub fn get_simple_list_value(
 }
 
 pub fn add_simple_list_value(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     field: &str,
     value: &str,
@@ -75,7 +75,7 @@ pub fn add_simple_list_value(
 }
 
 pub fn set_simple_list_item(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     field: &str,
     index: i32,
@@ -96,7 +96,7 @@ pub fn set_simple_list_item(
 }
 
 pub fn remove_simple_list_values_with_matcher<F>(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     field: &str,
     id: &str,
@@ -119,7 +119,7 @@ where
 }
 
 pub fn remove_simple_status_list_values_with_matcher<F>(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     field: &str,
     id: &str,
@@ -142,7 +142,7 @@ where
 }
 
 pub fn tick_simple_status_list_item_with_matcher<F>(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     field: &str,
     id: &str,

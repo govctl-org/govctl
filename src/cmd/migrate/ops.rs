@@ -12,10 +12,6 @@ pub(super) enum FileOp {
         path: PathBuf,
         content: String,
     },
-    #[allow(dead_code)]
-    Delete {
-        path: PathBuf,
-    },
     /// Move a file without changing its bytes.
     Rename {
         from: PathBuf,
@@ -28,12 +24,6 @@ pub(super) fn preview_ops(config: &Config, ops: &[FileOp]) {
         match op {
             FileOp::Write { path, content } => {
                 ui::dry_run_file_preview(&config.display_path(path), content);
-            }
-            FileOp::Delete { path } => {
-                ui::info(format!(
-                    "[DRY RUN] Would delete: {}",
-                    config.display_path(path).display()
-                ));
             }
             FileOp::Rename { from, to } => {
                 ui::info(format!(
@@ -148,16 +138,6 @@ fn commit_ops(
                     }
                     fs::copy(&staged, path)
                         .map_err(|err| io_error(path, "apply migrated file", err))?;
-                }
-                FileOp::Delete { path } => {
-                    if backup_existing_file(path, &backup_path, "backup file before deletion")? {
-                        applied.push(AppliedOp::Restore {
-                            path: path.clone(),
-                            backup_path,
-                        });
-                        fs::remove_file(path)
-                            .map_err(|err| io_error(path, "delete migrated legacy file", err))?;
-                    }
                 }
                 FileOp::Rename { from, to } => {
                     move_no_replace(from, to).map_err(|err| rename_error(from, to, err))?;

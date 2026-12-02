@@ -5,22 +5,20 @@ use super::{
 use crate::cmd;
 use crate::command_router::{CommandPlan, CreateOp, LifecycleOp, plan_create, plan_lifecycle};
 use crate::diagnostic::DiagnosticResult;
-use crate::{ListTarget, WorkCommand};
+use crate::{ArtifactKind, WorkCommand};
 
 impl ToPlan for WorkCommand {
     fn to_plan(&self) -> DiagnosticResult<CommandPlan> {
         match self {
             WorkCommand::List(args) => compile_work_list(&args.common, &args.owner),
             WorkCommand::Get(args) => compile_common_get(args),
-            WorkCommand::Show(args) => {
-                Ok(compile_common_show(cmd::edit::ArtifactType::WorkItem, args))
-            }
+            WorkCommand::Show(args) => Ok(compile_common_show(cmd::edit::ArtifactKind::Work, args)),
             WorkCommand::Move {
                 file,
                 status,
                 evidence,
             } => Ok(plan_lifecycle(
-                cmd::edit::ArtifactType::WorkItem,
+                cmd::edit::ArtifactKind::Work,
                 &file.display().to_string(),
                 LifecycleOp::MoveWork {
                     file_or_id: file.clone(),
@@ -29,7 +27,7 @@ impl ToPlan for WorkCommand {
                 },
             )),
             WorkCommand::New { title, active } => Ok(plan_create(
-                ListTarget::Work,
+                ArtifactKind::Work,
                 CreateOp::Work {
                     title: title.clone(),
                     active: *active,
@@ -40,7 +38,7 @@ impl ToPlan for WorkCommand {
                 guard_id,
                 reason,
             } => Ok(plan_lifecycle(
-                cmd::edit::ArtifactType::WorkItem,
+                cmd::edit::ArtifactKind::Work,
                 work_id,
                 LifecycleOp::WaiveWork {
                     work_id: work_id.clone(),
@@ -49,12 +47,8 @@ impl ToPlan for WorkCommand {
                 },
             )),
             WorkCommand::Edit(args) => compile_common_edit(args),
-            WorkCommand::Delete(args) => {
-                compile_common_delete(cmd::edit::ArtifactType::WorkItem, args)
-            }
-            WorkCommand::Render(args) => {
-                compile_common_render(cmd::edit::ArtifactType::WorkItem, args)
-            }
+            WorkCommand::Delete(args) => compile_common_delete(cmd::edit::ArtifactKind::Work, args),
+            WorkCommand::Render(args) => compile_common_render(cmd::edit::ArtifactKind::Work, args),
         }
     }
 }

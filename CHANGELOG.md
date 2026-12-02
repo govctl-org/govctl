@@ -32,12 +32,29 @@ Release entries are curated summaries for readers. Work item traceability remain
 - govctl check on a schema version 6 project rejects an ADR or Work Item whose file stem differs from its ID and names the expected file (WI-2026-12-01-001)
 - govctl migrate from schema version 5 renames each mismatched ADR and Work Item file to {id}.toml with unchanged content and bumps the schema version to 6 (WI-2026-12-01-001)
 - migration fails without mutation on an unloadable file, a duplicate ID, or an occupied target, and dry-run reports each planned rename (WI-2026-12-01-001)
+- a test checks that the bundled JSON Schema ID patterns match the shared ID patterns (WI-2026-12-02-002)
+- the failure names every unloadable file of the kinds the command loads (WI-2026-12-02-004)
 
 ### Changed
 
 - check, init, and migrate treat local-state paths as satisfied when version control already excludes them (WI-2026-10-18-001)
 - An update to an existing Work Item preserves comments and fields the command does not change (WI-2026-11-10-002)
 - normal commands reject a schema version 5 project and instruct the user to run govctl migrate (WI-2026-12-01-001)
+- every config-file path and config diagnostic location in non-test code comes from one Config accessor (WI-2026-12-02-001)
+- schema-version thresholds are named constants next to CURRENT_SCHEMA_VERSION (WI-2026-12-02-001)
+- diagnostic code strings and levels are derived from the variant name, and a test rejects a variant whose name does not start with a level letter and four digits (WI-2026-12-02-001)
+- editing, the catalog, list targets, and field validation use one ArtifactKind enum (WI-2026-12-02-002)
+- the default reference pattern, the bare-reference check, Work Item ID validation, and registry ID recognition are built from one set of per-kind ID patterns (WI-2026-12-02-002)
+- rendering links, reference validation, the reference hierarchy, and conformance trace targets classify IDs through ArtifactKind::from_id (WI-2026-12-02-002)
+- Conformance Cases load through the shared artifact directory loader (WI-2026-12-02-003)
+- conformance commands still fail when any Conformance Case file cannot be loaded (WI-2026-12-02-003)
+- commands that load all ADRs, Work Items, Guards, or Conformance Cases fail while any file of that kind is unloadable (WI-2026-12-02-004)
+- govctl check reports every unloadable file and still validates the artifacts that load (WI-2026-12-02-004)
+- govctl tui opens and lists unloadable files in its diagnostics view (WI-2026-12-02-004)
+
+### Removed
+
+- the unused FileOp::Delete migration operation (WI-2026-12-02-001)
 
 ### Fixed
 
@@ -46,6 +63,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - work waive rejects a missing Work Item, unknown Guard, empty reason, duplicate waiver, or Guard that is not required, and leaves the Work Item unchanged (WI-2026-10-30-001)
 - search returns results for loadable artifacts when another cataloged artifact fails to load, and reports the skipped artifact's load diagnostic (WI-2026-11-17-001)
 - an artifact that was indexed while valid and then stops loading is removed from the search index instead of matching on stale content (WI-2026-11-17-001)
+- govctl check reports an error for every Conformance Case file that cannot be loaded, not only the first (WI-2026-12-02-003)
 
 ## [0.22.0] - 2026-10-09
 

@@ -94,7 +94,7 @@ pub fn validate_verification_config(
             diagnostics.push(Diagnostic::new(
                 DiagnosticCode::E0501ConfigInvalid,
                 format!("verification.default_guards references unknown guard: {guard_id}"),
-                "gov/config.toml",
+                config.config_location(),
             ));
         }
     }

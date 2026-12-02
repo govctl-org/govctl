@@ -1,4 +1,4 @@
-use super::ArtifactType;
+use super::ArtifactKind;
 use super::adapter::{
     AdrTomlAdapter, ClauseTomlAdapter, ConformanceTomlAdapter, GuardTomlAdapter, RfcTomlAdapter,
     WorkTomlAdapter,
@@ -19,16 +19,13 @@ pub fn get_field(
 ) -> DiagnosticResult<Vec<Diagnostic>> {
     let plan = edit_engine::plan_request(id, field)?;
     let value = match plan.artifact {
-        ArtifactType::Adr => {
-            get_toml_field::<AdrTomlAdapter>(config, id, plan.target.as_ref(), ArtifactType::Adr)?
+        ArtifactKind::Adr => {
+            get_toml_field::<AdrTomlAdapter>(config, id, plan.target.as_ref(), ArtifactKind::Adr)?
         }
-        ArtifactType::WorkItem => get_toml_field::<WorkTomlAdapter>(
-            config,
-            id,
-            plan.target.as_ref(),
-            ArtifactType::WorkItem,
-        )?,
-        ArtifactType::Rfc => {
+        ArtifactKind::Work => {
+            get_toml_field::<WorkTomlAdapter>(config, id, plan.target.as_ref(), ArtifactKind::Work)?
+        }
+        ArtifactKind::Rfc => {
             if let Some(target) = plan
                 .target
                 .as_ref()
@@ -40,29 +37,29 @@ pub fn get_field(
                     config,
                     id,
                     plan.target.as_ref(),
-                    ArtifactType::Rfc,
+                    ArtifactKind::Rfc,
                     "RFC fields do not support nested paths",
                 )?
             }
         }
-        ArtifactType::Clause => get_doc_field::<ClauseTomlAdapter>(
+        ArtifactKind::Clause => get_doc_field::<ClauseTomlAdapter>(
             config,
             id,
             plan.target.as_ref(),
-            ArtifactType::Clause,
+            ArtifactKind::Clause,
             "Clause fields do not support nested paths",
         )?,
-        ArtifactType::Guard => get_toml_field::<GuardTomlAdapter>(
+        ArtifactKind::Guard => get_toml_field::<GuardTomlAdapter>(
             config,
             id,
             plan.target.as_ref(),
-            ArtifactType::Guard,
+            ArtifactKind::Guard,
         )?,
-        ArtifactType::Conformance => get_toml_field::<ConformanceTomlAdapter>(
+        ArtifactKind::Conformance => get_toml_field::<ConformanceTomlAdapter>(
             config,
             id,
             plan.target.as_ref(),
-            ArtifactType::Conformance,
+            ArtifactKind::Conformance,
         )?,
     };
     print_get_output(

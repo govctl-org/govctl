@@ -14,11 +14,14 @@ pub(super) fn check_ref_hierarchy(
     diagnostic_path: &str,
     surface: ReferenceSurface,
 ) -> Result<(), Diagnostic> {
-    let owner_is_rfc = owner_id.starts_with("RFC-");
-    let owner_is_adr = owner_id.starts_with("ADR-");
-    let owner_is_wi = owner_id.starts_with("WI-");
+    use crate::model::ArtifactKind;
+    let owner = ArtifactKind::from_id(owner_id);
+    let target = ArtifactKind::from_id(target_id);
+    let owner_is_rfc = matches!(owner, Some(ArtifactKind::Rfc | ArtifactKind::Clause));
+    let owner_is_adr = owner == Some(ArtifactKind::Adr);
+    let owner_is_wi = owner == Some(ArtifactKind::Work);
 
-    if target_id.starts_with("CONF-") && (owner_is_rfc || owner_is_adr || owner_is_wi) {
+    if target == Some(ArtifactKind::Conformance) && (owner_is_rfc || owner_is_adr || owner_is_wi) {
         let (kind, code) = if owner_is_rfc {
             ("RFC", DiagnosticCode::E0112RfcReferenceHierarchy)
         } else if owner_is_adr {
@@ -38,14 +41,14 @@ pub(super) fn check_ref_hierarchy(
     if owner_is_wi {
         return Ok(());
     }
-    if owner_is_rfc && (target_id.starts_with("ADR-") || target_id.starts_with("WI-")) {
+    if owner_is_rfc && matches!(target, Some(ArtifactKind::Adr | ArtifactKind::Work)) {
         return Err(Diagnostic::new(
             DiagnosticCode::E0112RfcReferenceHierarchy,
             hierarchy_message("RFC", owner_id, target_id, surface),
             diagnostic_path,
         ));
     }
-    if owner_is_adr && target_id.starts_with("WI-") {
+    if owner_is_adr && target == Some(ArtifactKind::Work) {
         return Err(Diagnostic::new(
             DiagnosticCode::E0306AdrReferenceHierarchy,
             hierarchy_message("ADR", owner_id, target_id, surface),

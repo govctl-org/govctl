@@ -52,12 +52,12 @@ pub(super) fn execute_artifact_render(
 ) -> CommandResult {
     let (artifact, id) = extract_artifact_scope(&plan.scope)?;
     match artifact {
-        cmd::edit::ArtifactType::Rfc => render_rfc(config, Some(id), dry_run, false),
-        cmd::edit::ArtifactType::Adr => render_adr(config, Some(id), dry_run, false),
-        cmd::edit::ArtifactType::WorkItem => render_work(config, Some(id), dry_run, false),
-        cmd::edit::ArtifactType::Clause
-        | cmd::edit::ArtifactType::Guard
-        | cmd::edit::ArtifactType::Conformance => Err(Diagnostic::new(
+        cmd::edit::ArtifactKind::Rfc => render_rfc(config, Some(id), dry_run, false),
+        cmd::edit::ArtifactKind::Adr => render_adr(config, Some(id), dry_run, false),
+        cmd::edit::ArtifactKind::Work => render_work(config, Some(id), dry_run, false),
+        cmd::edit::ArtifactKind::Clause
+        | cmd::edit::ArtifactKind::Guard
+        | cmd::edit::ArtifactKind::Conformance => Err(Diagnostic::new(
             DiagnosticCode::E0822UnsupportedOperation,
             "render is not supported for this artifact",
             id,

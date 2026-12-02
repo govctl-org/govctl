@@ -11,6 +11,11 @@ mod template;
 
 pub use id_strategy::IdStrategy;
 
+/// Governance root directory name, relative to the project root.
+pub const GOV_DIR: &str = "gov";
+/// Project configuration file name inside the governance root.
+pub const CONFIG_FILE: &str = "config.toml";
+
 /// Project configuration (gov/config.toml)
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
@@ -47,7 +52,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            gov_root: PathBuf::from("gov"),
+            gov_root: PathBuf::from(GOV_DIR),
             governed: false,
             agent_dir_explicit: false,
             project: ProjectConfig::default(),
@@ -265,7 +270,10 @@ fn default_scan_pattern() -> String {
     // - [[WI-YYYY-MM-DD-HHHH-NNN]] (author-hash)
     // - [[WI-YYYY-MM-DD-HHHH]] (random)
     // - [[CONF-<NAME>]] (conformance case)
-    r"\[\[(RFC-\d{4}(?::C-[A-Z][A-Z0-9-]*)?|ADR-\d{4}|WI-\d{4}-\d{2}-\d{2}-(?:[a-f0-9]{4}(?:-\d{3})?|\d{3})|CONF-[A-Z][A-Z0-9-]*)\]\]".to_string()
+    format!(
+        r"\[\[({})\]\]",
+        crate::model::artifact_kind::referenceable_id_alternation()
+    )
 }
 
 impl Default for SourceScanConfig {

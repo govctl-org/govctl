@@ -21,13 +21,13 @@ use self::spec::{
     RenderMode, RuntimeFieldEntry, SetMode, SimpleFieldSpec, SimpleSetSpec, StatusListSpec,
 };
 use self::support::unknown_field_error;
-use super::ArtifactType;
+use super::ArtifactKind;
 use crate::diagnostic::{DiagnosticCode, DiagnosticResult};
 use serde_json::Value;
 
 include!(concat!(env!("OUT_DIR"), "/edit_runtime_generated.rs"));
 
-fn runtime_field_entry(artifact: ArtifactType, field: &str) -> Option<&'static RuntimeFieldEntry> {
+fn runtime_field_entry(artifact: ArtifactKind, field: &str) -> Option<&'static RuntimeFieldEntry> {
     RUNTIME_FIELDS
         .iter()
         .find(|entry| entry.artifact == artifact && entry.field == field)
@@ -35,7 +35,7 @@ fn runtime_field_entry(artifact: ArtifactType, field: &str) -> Option<&'static R
 
 /// Read a simple field from a serialized artifact document.
 pub fn get_simple_field(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &Value,
     field: &str,
     id: &str,
@@ -47,7 +47,7 @@ pub fn get_simple_field(
 }
 
 pub fn get_simple_value(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &Value,
     field: &str,
     id: &str,
@@ -58,16 +58,14 @@ pub fn get_simple_value(
     match support::value_at_path(doc, spec.path).cloned() {
         Some(value) => Ok(value),
         // [[RFC-0002:C-WORK-OWNERS]]: an omitted owners list is empty.
-        None if artifact == ArtifactType::WorkItem && field == "owners" => {
-            Ok(Value::Array(Vec::new()))
-        }
+        None if artifact == ArtifactKind::Work && field == "owners" => Ok(Value::Array(Vec::new())),
         None => Ok(Value::Null),
     }
 }
 
 /// Set a simple field on a serialized artifact document.
 pub fn set_simple_field(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     field: &str,
     value: &str,
@@ -84,7 +82,7 @@ pub fn set_simple_field(
 /// Used by dedicated lifecycle verbs that still need to mutate fields
 /// whose generic `set` entry points are intentionally banned.
 pub fn set_simple_field_forced(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     field: &str,
     value: &str,
@@ -102,26 +100,26 @@ pub fn set_simple_field_forced(
     Ok(())
 }
 
-pub fn supports_simple_set_field(artifact: ArtifactType, field: &str) -> bool {
+pub fn supports_simple_set_field(artifact: ArtifactKind, field: &str) -> bool {
     simple_set_spec(artifact, field).is_some()
 }
 
-fn simple_field_spec(artifact: ArtifactType, field: &str) -> Option<SimpleFieldSpec> {
+fn simple_field_spec(artifact: ArtifactKind, field: &str) -> Option<SimpleFieldSpec> {
     runtime_field_entry(artifact, field).and_then(|entry| entry.get)
 }
 
-fn simple_set_spec(artifact: ArtifactType, field: &str) -> Option<SimpleSetSpec> {
+fn simple_set_spec(artifact: ArtifactKind, field: &str) -> Option<SimpleSetSpec> {
     runtime_field_entry(artifact, field).and_then(|entry| entry.set)
 }
 
 fn simple_runtime_list_path(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     field: &str,
 ) -> Option<&'static [&'static str]> {
     runtime_field_entry(artifact, field).and_then(|entry| entry.list_path)
 }
 
-fn simple_status_list_spec(artifact: ArtifactType, field: &str) -> Option<StatusListSpec> {
+fn simple_status_list_spec(artifact: ArtifactKind, field: &str) -> Option<StatusListSpec> {
     let entry = runtime_field_entry(artifact, field)?;
     let get = entry.get?;
     let RenderMode::StatusLines {

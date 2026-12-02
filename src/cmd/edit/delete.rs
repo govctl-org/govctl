@@ -120,8 +120,8 @@ fn unlink_clause_from_sections(rfc: &mut crate::model::RfcSpec, clause_rel_path:
 }
 
 fn ensure_clause_not_referenced(config: &Config, clause_id: &str) -> DiagnosticResult<()> {
-    let load_result = crate::load::load_project_with_warnings(config).map_err(|diagnostics| {
-        diagnostics.into_iter().next().unwrap_or_else(|| {
+    let index = crate::load::load_project(config).map_err(|diagnostics| {
+        crate::parse::combine_load_failures(diagnostics).unwrap_or_else(|| {
             Diagnostic::new(
                 DiagnosticCode::E0903UnexpectedError,
                 "Failed to load project before clause deletion",
@@ -129,7 +129,7 @@ fn ensure_clause_not_referenced(config: &Config, clause_id: &str) -> DiagnosticR
             )
         })
     })?;
-    let referenced_by = clause_deletion_referrers(config, &load_result.index, clause_id)?;
+    let referenced_by = clause_deletion_referrers(config, &index, clause_id)?;
 
     if !referenced_by.is_empty() {
         return Err(Diagnostic::new(
@@ -151,7 +151,7 @@ pub fn delete_work_item(
     force: bool,
     op: WriteOp,
 ) -> DiagnosticResult<Vec<Diagnostic>> {
-    use crate::load::load_project_with_warnings;
+    use crate::load::load_project;
     use crate::model::WorkItemStatus;
 
     let entry = WorkTomlAdapter::load(config, id)?;
@@ -170,8 +170,8 @@ pub fn delete_work_item(
         ));
     }
 
-    let load_result = load_project_with_warnings(config).map_err(|diagnostics| {
-        diagnostics.into_iter().next().unwrap_or_else(|| {
+    let index = load_project(config).map_err(|diagnostics| {
+        crate::parse::combine_load_failures(diagnostics).unwrap_or_else(|| {
             Diagnostic::new(
                 DiagnosticCode::E0903UnexpectedError,
                 "Failed to load governed referrers before deleting work item",
@@ -180,7 +180,7 @@ pub fn delete_work_item(
         })
     })?;
 
-    let index = &load_result.index;
+    let index = &index;
     let referenced_by = work_item_deletion_referrers(index, &wi.govctl.id);
 
     if !referenced_by.is_empty() {

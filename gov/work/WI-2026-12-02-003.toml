@@ -1,0 +1,31 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-02-003"
+title = "Report every invalid Conformance Case file in project validation"
+status = "done"
+created = "2026-12-02"
+started = "2026-12-02"
+refs = ["RFC-0008:C-VALIDATION"]
+completed = "2026-12-02"
+
+[content]
+description = "Conformance Cases had their own directory loader that stopped at the first file it could not load, so govctl check reported only that file. Load them through the shared artifact directory loader so validation reports every invalid Case file, as RFC-0008:C-VALIDATION requires. Conformance commands still refuse to run while any Case file is invalid."
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "govctl check reports an error for every Conformance Case file that cannot be loaded, not only the first"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "Conformance Cases load through the shared artifact directory loader"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "conformance commands still fail when any Conformance Case file cannot be loaded"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

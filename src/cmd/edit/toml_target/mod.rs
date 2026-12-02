@@ -7,7 +7,7 @@ use super::engine as edit_engine;
 use super::matching::MatchOptions;
 use super::target_doc::{NestedGetMode, value_target_from_doc};
 use super::target_doc_remove::{notify_removed, remove_target_from_doc};
-use super::{ArtifactType, deserialize_edit_doc, serialize_edit_doc};
+use super::{ArtifactKind, deserialize_edit_doc, serialize_edit_doc};
 use crate::config::Config;
 use crate::diagnostic::DiagnosticResult;
 use crate::model::{
@@ -69,7 +69,7 @@ pub(super) fn get_toml_field<A>(
     config: &Config,
     id: &str,
     target: Option<&edit_engine::ResolvedTarget>,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
 ) -> DiagnosticResult<serde_json::Value>
 where
     A: TomlAdapter,
@@ -90,7 +90,7 @@ pub(super) fn remove_toml_field<A>(
     target: &edit_engine::ResolvedTarget,
     opts: &MatchOptions,
     op: WriteOp,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
 ) -> DiagnosticResult<()>
 where
     A: TomlAdapter,
@@ -112,7 +112,7 @@ pub(super) fn tick_toml_field<A>(
     target: &edit_engine::ResolvedTarget,
     opts: &MatchOptions,
     op: WriteOp,
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     status_str: &str,
 ) -> DiagnosticResult<String>
 where

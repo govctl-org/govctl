@@ -217,8 +217,8 @@ fn test_tag_commands_route_to_builtin_ops() -> Result<(), Box<dyn std::error::Er
 #[test]
 fn test_artifact_render_rejects_unsupported_artifacts() -> Result<(), Box<dyn std::error::Error>> {
     for (artifact, id) in [
-        (cmd::edit::ArtifactType::Clause, "RFC-0001:C-SCOPE"),
-        (cmd::edit::ArtifactType::Guard, "GUARD-CHECK"),
+        (cmd::edit::ArtifactKind::Clause, "RFC-0001:C-SCOPE"),
+        (cmd::edit::ArtifactKind::Guard, "GUARD-CHECK"),
     ] {
         let plan = plan_artifact_render(artifact, id, false);
         let err = match plan.execute(

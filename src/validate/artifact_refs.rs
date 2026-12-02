@@ -164,22 +164,24 @@ fn validate_refs<'a, I, F>(
     }
 }
 
-fn unknown_ref_code(owner_id: &str) -> DiagnosticCode {
-    if owner_id.starts_with("RFC-") {
-        DiagnosticCode::E0105RfcRefNotFound
-    } else if owner_id.starts_with("ADR-") {
-        DiagnosticCode::E0304AdrRefNotFound
-    } else {
-        DiagnosticCode::E0404WorkRefNotFound
+/// Diagnostic code and owner label for an unknown reference. Clause owners
+/// report as their RFC; any non-RFC, non-ADR owner reports as a Work Item.
+fn unknown_ref_owner(owner_id: &str) -> (DiagnosticCode, &'static str) {
+    use crate::model::ArtifactKind;
+    match ArtifactKind::from_id(owner_id) {
+        Some(ArtifactKind::Rfc | ArtifactKind::Clause) => {
+            (DiagnosticCode::E0105RfcRefNotFound, "RFC")
+        }
+        Some(ArtifactKind::Adr) => (DiagnosticCode::E0304AdrRefNotFound, "ADR"),
+        _ => (DiagnosticCode::E0404WorkRefNotFound, "Work item"),
     }
 }
 
+fn unknown_ref_code(owner_id: &str) -> DiagnosticCode {
+    unknown_ref_owner(owner_id).0
+}
+
 fn unknown_ref_message(owner_id: &str, ref_id: &str) -> String {
-    if owner_id.starts_with("RFC-") {
-        format!("RFC '{owner_id}' references unknown artifact: {ref_id}")
-    } else if owner_id.starts_with("ADR-") {
-        format!("ADR '{owner_id}' references unknown artifact: {ref_id}")
-    } else {
-        format!("Work item '{owner_id}' references unknown artifact: {ref_id}")
-    }
+    let label = unknown_ref_owner(owner_id).1;
+    format!("{label} '{owner_id}' references unknown artifact: {ref_id}")
 }

@@ -11,7 +11,7 @@ pub(super) fn validate_artifact_file_names(
     config: &Config,
     result: &mut ValidationResult,
 ) {
-    if config.schema.version < 6 {
+    if config.schema.version < crate::cmd::migrate::ARTIFACT_FILE_NAME_SCHEMA_VERSION {
         return;
     }
     let adrs = index.adrs.iter().map(|adr| {

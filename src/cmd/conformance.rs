@@ -427,18 +427,20 @@ fn validate_trace_target(
     let Some(target) = target else {
         return Ok(());
     };
-    let known = if target.starts_with("RFC-") && target.contains(':') {
-        index
+    let known = match crate::model::ArtifactKind::from_id(target) {
+        Some(crate::model::ArtifactKind::Clause) => index
             .iter_clauses()
-            .any(|(rfc, clause)| format!("{}:{}", rfc.rfc.rfc_id, clause.spec.clause_id) == target)
-    } else if target.starts_with("RFC-") {
-        index.rfcs.iter().any(|entry| entry.rfc.rfc_id == target)
-    } else if target.starts_with("CONF-") {
-        cases.iter().any(|entry| entry.meta().id == target)
-    } else if target.starts_with("GUARD-") {
-        guards.iter().any(|entry| entry.meta().id == target)
-    } else {
-        false
+            .any(|(rfc, clause)| format!("{}:{}", rfc.rfc.rfc_id, clause.spec.clause_id) == target),
+        Some(crate::model::ArtifactKind::Rfc) => {
+            index.rfcs.iter().any(|entry| entry.rfc.rfc_id == target)
+        }
+        Some(crate::model::ArtifactKind::Conformance) => {
+            cases.iter().any(|entry| entry.meta().id == target)
+        }
+        Some(crate::model::ArtifactKind::Guard) => {
+            guards.iter().any(|entry| entry.meta().id == target)
+        }
+        _ => false,
     };
     if known {
         Ok(())
@@ -458,7 +460,7 @@ fn target_matches(target: Option<&str>, entry: &ConformanceEntry) -> bool {
     if target == entry.meta().id {
         return true;
     }
-    if target.starts_with("GUARD-") {
+    if crate::model::ArtifactKind::from_id(target) == Some(crate::model::ArtifactKind::Guard) {
         return entry.spec.case.guards.iter().any(|guard| guard == target);
     }
     if target.contains(':') {
@@ -482,13 +484,13 @@ fn load_by_id(config: &Config, id: &str) -> DiagnosticResult<ConformanceEntry> {
 }
 
 fn require_schema_v4(config: &Config) -> DiagnosticResult<()> {
-    if config.schema.version >= 4 {
+    if config.schema.version >= crate::cmd::migrate::CONFORMANCE_SCHEMA_VERSION {
         Ok(())
     } else {
         Err(Diagnostic::new(
             DiagnosticCode::E0505MigrationRequired,
             "Conformance Case commands require schema version 4. Run `govctl migrate`.",
-            "gov/config.toml",
+            config.config_location(),
         ))
     }
 }

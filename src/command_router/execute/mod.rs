@@ -128,8 +128,8 @@ fn execute_edit(plan: &CommandPlan, config: &Config, edit: &EditOp, op: WriteOp)
             // [[RFC-0010:C-ARTIFACT-CLAIM]]: content edits on an RFC claimed
             // by another workspace warn without blocking.
             let mut diags = match artifact {
-                cmd::edit::ArtifactType::Rfc => claim_content_warnings(config, id, op),
-                cmd::edit::ArtifactType::Clause => {
+                cmd::edit::ArtifactKind::Rfc => claim_content_warnings(config, id, op),
+                cmd::edit::ArtifactKind::Clause => {
                     claim_content_warnings(config, rfc_id_of_clause(id), op)
                 }
                 _ => vec![],
@@ -171,11 +171,11 @@ fn execute_lifecycle(
             cmd::lifecycle::supersede(config, id, by, *force, op)
         }
         LifecycleOp::AcceptAdr { force } => {
-            debug_assert!(matches!(artifact, cmd::edit::ArtifactType::Adr));
+            debug_assert!(matches!(artifact, cmd::edit::ArtifactKind::Adr));
             cmd::lifecycle::accept_adr(config, id, *force, op)
         }
         LifecycleOp::RejectAdr => {
-            debug_assert!(matches!(artifact, cmd::edit::ArtifactType::Adr));
+            debug_assert!(matches!(artifact, cmd::edit::ArtifactKind::Adr));
             cmd::lifecycle::reject_adr(config, id, op)
         }
         LifecycleOp::MoveWork {
@@ -219,12 +219,12 @@ fn execute_lifecycle(
 /// release newly acquired claims when the operation itself fails.
 fn coordinate_claims(
     config: &Config,
-    artifact: cmd::edit::ArtifactType,
+    artifact: cmd::edit::ArtifactKind,
     id: &str,
     lifecycle: &LifecycleOp,
     op: WriteOp,
 ) -> DiagnosticResult<(Option<crate::registry::ClaimSession>, Diagnostics)> {
-    let is_rfc = artifact == cmd::edit::ArtifactType::Rfc;
+    let is_rfc = artifact == cmd::edit::ArtifactKind::Rfc;
     let hard_ids: Vec<&str> = match lifecycle {
         LifecycleOp::Bump { .. } | LifecycleOp::Finalize { .. } | LifecycleOp::Advance { .. }
             if is_rfc =>
@@ -237,7 +237,7 @@ fn coordinate_claims(
     };
     let soft_ids: Vec<&str> = match lifecycle {
         LifecycleOp::Deprecate { .. } | LifecycleOp::Supersede { .. }
-            if artifact == cmd::edit::ArtifactType::Clause =>
+            if artifact == cmd::edit::ArtifactKind::Clause =>
         {
             vec![rfc_id_of_clause(id)]
         }
@@ -269,17 +269,17 @@ fn claim_content_warnings(config: &Config, rfc_id: &str, op: WriteOp) -> Diagnos
 fn execute_delete(plan: &CommandPlan, config: &Config, force: bool, op: WriteOp) -> CommandResult {
     let (artifact, id) = extract_artifact_scope(&plan.scope)?;
     match artifact {
-        cmd::edit::ArtifactType::Clause => {
+        cmd::edit::ArtifactKind::Clause => {
             // [[RFC-0010:C-ARTIFACT-CLAIM]]: clause deletion is content work;
             // a foreign live claim on the parent RFC warns without blocking.
             let mut diags = claim_content_warnings(config, rfc_id_of_clause(id), op);
             diags.extend(cmd::edit::delete_clause(config, id, force, op)?);
             Ok(diags)
         }
-        cmd::edit::ArtifactType::WorkItem => cmd::edit::delete_work_item(config, id, force, op),
-        cmd::edit::ArtifactType::Guard => cmd::guard::delete_guard(config, id, force, op),
-        cmd::edit::ArtifactType::Conformance => cmd::conformance::delete(config, id, force, op),
-        cmd::edit::ArtifactType::Rfc | cmd::edit::ArtifactType::Adr => Err(Diagnostic::new(
+        cmd::edit::ArtifactKind::Work => cmd::edit::delete_work_item(config, id, force, op),
+        cmd::edit::ArtifactKind::Guard => cmd::guard::delete_guard(config, id, force, op),
+        cmd::edit::ArtifactKind::Conformance => cmd::conformance::delete(config, id, force, op),
+        cmd::edit::ArtifactKind::Rfc | cmd::edit::ArtifactKind::Adr => Err(Diagnostic::new(
             DiagnosticCode::E0822UnsupportedOperation,
             "delete is not supported for this artifact",
             id,

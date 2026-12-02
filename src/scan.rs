@@ -92,22 +92,21 @@ pub fn scan_source_refs(config: &Config, index: &ProjectIndex) -> ScanResult {
     let known_ids = artifact_ref_states(index);
 
     // Compile the artifact pattern
-    let pattern = match reference_pattern::compile(
-        &config.source_scan.pattern,
-        config
-            .display_path(&config.gov_root.join("config.toml"))
-            .display()
-            .to_string(),
-    ) {
-        Ok(re) => re,
-        Err(diagnostic) => {
-            result.diagnostics.push(diagnostic);
-            return result;
-        }
-    };
+    let pattern =
+        match reference_pattern::compile(&config.source_scan.pattern, config.config_location()) {
+            Ok(re) => re,
+            Err(diagnostic) => {
+                result.diagnostics.push(diagnostic);
+                return result;
+            }
+        };
 
     let project_root = config.project_root();
-    let include_matcher = match build_include_matcher(project_root, &config.source_scan.include) {
+    let include_matcher = match build_include_matcher(
+        project_root,
+        &config.source_scan.include,
+        &config.config_location(),
+    ) {
         Ok(matcher) => matcher,
         Err(diagnostic) => {
             result.diagnostics.push(diagnostic);
@@ -302,14 +301,18 @@ fn append_reference_diagnostics(
         .extend(diagnostics.into_iter().map(|entry| entry.diagnostic));
 }
 
-fn build_include_matcher(root: &Path, patterns: &[String]) -> Result<Gitignore, Diagnostic> {
+fn build_include_matcher(
+    root: &Path,
+    patterns: &[String],
+    config_location: &str,
+) -> Result<Gitignore, Diagnostic> {
     let mut builder = GitignoreBuilder::new(root);
     for pattern in patterns {
         if pattern.is_empty() {
             return Err(Diagnostic::new(
                 DiagnosticCode::E0501ConfigInvalid,
                 "Invalid source_scan.include pattern: entries cannot be empty",
-                "gov/config.toml".to_string(),
+                config_location.to_string(),
             ));
         }
         if pattern.starts_with('!') {
@@ -318,7 +321,7 @@ fn build_include_matcher(root: &Path, patterns: &[String]) -> Result<Gitignore, 
                 format!(
                     "Invalid source_scan.include pattern '{pattern}': leading '!' is not allowed"
                 ),
-                "gov/config.toml".to_string(),
+                config_location.to_string(),
             ));
         }
 
@@ -333,7 +336,7 @@ fn build_include_matcher(root: &Path, patterns: &[String]) -> Result<Gitignore, 
                 Diagnostic::new(
                     DiagnosticCode::E0501ConfigInvalid,
                     format!("Invalid source_scan.include pattern '{pattern}': {error}"),
-                    "gov/config.toml".to_string(),
+                    config_location.to_string(),
                 )
             })?;
     }
@@ -342,7 +345,7 @@ fn build_include_matcher(root: &Path, patterns: &[String]) -> Result<Gitignore, 
         Diagnostic::new(
             DiagnosticCode::E0501ConfigInvalid,
             format!("Failed to build source_scan.include matcher: {error}"),
-            "gov/config.toml".to_string(),
+            config_location.to_string(),
         )
     })
 }

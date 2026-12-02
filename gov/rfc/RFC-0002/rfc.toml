@@ -3,12 +3,12 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.0.0"
+version = "4.1.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-01-19"
-updated = "2026-12-01"
+updated = "2026-12-02"
 tags = [
     "cli",
     "editing",
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "b5dedc298320268cca04f0a6586fa7035bf849d9605ce57077e7d2cf54ec096d"
+signature = "19694cf102902b9f6819f8ce84adc5c42efcd70b56465abd50f086fffbf59bbb"
 
 [[sections]]
 title = "Summary"
@@ -46,6 +46,7 @@ clauses = [
     "clauses/C-PASS-RECORD-COMMAND.toml",
     "clauses/C-ARTIFACT-FILE.toml",
     "clauses/C-ARTIFACT-FILE-MIGRATION.toml",
+    "clauses/C-ARTIFACT-LOADING.toml",
 ]
 
 [[sections]]
@@ -54,6 +55,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.1.0"
+date = "2026-12-02"
+notes = "Fail commands on unloadable artifact files instead of skipping them"
+added = ["Commands that load every artifact of a kind fail and name every unloadable file"]
 
 [[changelog]]
 version = "4.0.0"

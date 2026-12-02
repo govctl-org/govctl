@@ -10,7 +10,7 @@ use crate::cmd::output::{print_json_array, table_with_bold_headers};
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
 use crate::load::load_rfcs;
-use crate::parse::{load_adrs, load_guards_with_warnings, load_work_items};
+use crate::parse::{load_adrs, load_work_items};
 use comfy_table::Cell;
 use registry::{
     get_allowed_tags, has_allowed_tag, read_config_table, set_allowed_tags, validate_tag_format,
@@ -35,7 +35,7 @@ pub fn tag_new(
     validate_tag_format(tag)?;
 
     let mut table = read_config_table(config)?;
-    let mut allowed = get_allowed_tags(&table)?;
+    let mut allowed = get_allowed_tags(&table, &config.config_location())?;
 
     if has_allowed_tag(&allowed, tag) {
         return Err(Diagnostic::new(
@@ -46,7 +46,7 @@ pub fn tag_new(
     }
 
     allowed.push(tag.to_string());
-    set_allowed_tags(&mut table, allowed)?;
+    set_allowed_tags(&mut table, allowed, &config.config_location())?;
 
     if !op.is_preview() {
         write_config_table(config, &table)?;
@@ -65,7 +65,7 @@ pub fn tag_delete(
     op: crate::write::WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
     let mut table = read_config_table(config)?;
-    let allowed = get_allowed_tags(&table)?;
+    let allowed = get_allowed_tags(&table, &config.config_location())?;
 
     if !has_allowed_tag(&allowed, tag) {
         return Err(Diagnostic::new(
@@ -89,7 +89,7 @@ pub fn tag_delete(
     }
 
     let new_allowed: Vec<String> = allowed.into_iter().filter(|t| t != tag).collect();
-    set_allowed_tags(&mut table, new_allowed)?;
+    set_allowed_tags(&mut table, new_allowed, &config.config_location())?;
 
     if !op.is_preview() {
         write_config_table(config, &table)?;
@@ -103,7 +103,7 @@ pub fn tag_delete(
 /// List all allowed tags and their usage counts across all artifacts.
 pub fn tag_list(config: &Config, output: OutputFormat) -> DiagnosticResult<Diagnostics> {
     let table = read_config_table(config)?;
-    let allowed = get_allowed_tags(&table)?;
+    let allowed = get_allowed_tags(&table, &config.config_location())?;
 
     let usage_map = build_tag_usage_map(config)?;
     let entries: Vec<TagEntry> = allowed
@@ -165,8 +165,7 @@ fn build_tag_usage_map(config: &Config) -> DiagnosticResult<HashMap<String, usiz
         increment_tag_usage(&mut usage, &item.spec.govctl.tags);
     }
 
-    let guard_result = load_guards_with_warnings(config)?;
-    for guard in &guard_result.items {
+    for guard in &crate::parse::load_guards(config)? {
         increment_tag_usage(&mut usage, &guard.spec.govctl.tags);
     }
     for case in crate::parse::load_conformance_cases(config)? {

@@ -5,8 +5,8 @@ use crate::command_router::{
 };
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use crate::{
-    CommonDeleteArgs, CommonDeprecateArgs, CommonEditArgs, CommonGetArgs, CommonListArgs,
-    CommonRenderArgs, CommonShowArgs, CommonSupersedeArgs, ListTarget,
+    ArtifactKind, CommonDeleteArgs, CommonDeprecateArgs, CommonEditArgs, CommonGetArgs,
+    CommonListArgs, CommonRenderArgs, CommonShowArgs, CommonSupersedeArgs,
 };
 
 mod adr;
@@ -31,7 +31,7 @@ fn compile_tags(tag: Option<&str>) -> Vec<String> {
     .unwrap_or_default()
 }
 
-fn compile_common_list(target: ListTarget, args: &CommonListArgs) -> CommandPlan {
+fn compile_common_list(target: ArtifactKind, args: &CommonListArgs) -> CommandPlan {
     plan_list(
         target,
         args.filter.clone(),
@@ -58,7 +58,7 @@ fn compile_work_list(args: &CommonListArgs, owners: &[String]) -> DiagnosticResu
         normalized.push(trimmed.to_string());
     }
     Ok(plan_list(
-        ListTarget::Work,
+        ArtifactKind::Work,
         args.filter.clone(),
         args.limit,
         args.output,
@@ -71,7 +71,7 @@ fn compile_common_get(args: &CommonGetArgs) -> DiagnosticResult<CommandPlan> {
     plan_get(&args.id, args.field.as_deref(), args.output)
 }
 
-fn compile_common_show(artifact: cmd::edit::ArtifactType, args: &CommonShowArgs) -> CommandPlan {
+fn compile_common_show(artifact: cmd::edit::ArtifactKind, args: &CommonShowArgs) -> CommandPlan {
     plan_show(artifact, &args.id, args.output, args.history)
 }
 
@@ -80,21 +80,21 @@ fn compile_common_edit(args: &CommonEditArgs) -> DiagnosticResult<CommandPlan> {
 }
 
 fn compile_common_render(
-    artifact: cmd::edit::ArtifactType,
+    artifact: cmd::edit::ArtifactKind,
     args: &CommonRenderArgs,
 ) -> DiagnosticResult<CommandPlan> {
     Ok(plan_artifact_render(artifact, &args.id, args.dry_run))
 }
 
 fn compile_common_delete(
-    artifact: cmd::edit::ArtifactType,
+    artifact: cmd::edit::ArtifactKind,
     args: &CommonDeleteArgs,
 ) -> DiagnosticResult<CommandPlan> {
     Ok(plan_delete(artifact, &args.id, args.force))
 }
 
 fn compile_common_deprecate(
-    artifact: cmd::edit::ArtifactType,
+    artifact: cmd::edit::ArtifactKind,
     args: &CommonDeprecateArgs,
 ) -> DiagnosticResult<CommandPlan> {
     Ok(plan_lifecycle(
@@ -105,7 +105,7 @@ fn compile_common_deprecate(
 }
 
 fn compile_common_supersede(
-    artifact: cmd::edit::ArtifactType,
+    artifact: cmd::edit::ArtifactKind,
     args: &CommonSupersedeArgs,
 ) -> DiagnosticResult<CommandPlan> {
     Ok(plan_lifecycle(

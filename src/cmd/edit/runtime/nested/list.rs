@@ -5,7 +5,7 @@ use super::super::support::{
 };
 use super::resolve_nested_root;
 use super::traverse::{default_value_for_node, descend_mut, ensure_node_path_mut};
-use crate::cmd::edit::ArtifactType;
+use crate::cmd::edit::ArtifactKind;
 use crate::cmd::edit::path::FieldPath;
 use crate::cmd::edit::rules::{NestedNodeKind, NestedNodeRule, Verb, nested_status_list_spec};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
@@ -18,7 +18,7 @@ struct NestedListTarget<'a> {
 }
 
 pub fn add_nested_list_value(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     fp: &FieldPath,
     value: &str,
@@ -102,7 +102,7 @@ fn plain_string_for_structured_list(fp: &FieldPath, id: &str) -> Diagnostic {
 }
 
 pub fn remove_nested_list_values<F>(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     fp: &FieldPath,
     id: &str,
@@ -135,7 +135,7 @@ where
 }
 
 pub fn tick_nested_list_item_with_matcher<F>(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &mut Value,
     fp: &FieldPath,
     id: &str,
@@ -207,7 +207,7 @@ fn list_item_text(
 }
 
 fn nested_list_target_mut<'a>(
-    artifact: ArtifactType,
+    artifact: ArtifactKind,
     doc: &'a mut Value,
     fp: &FieldPath,
     verb: Verb,

@@ -6,16 +6,16 @@ use crate::cmd;
 use crate::command_router::{CommandPlan, CreateOp, LifecycleOp, plan_create, plan_lifecycle};
 use crate::diagnostic::DiagnosticResult;
 use crate::write::BumpLevel;
-use crate::{ListTarget, RfcCommand};
+use crate::{ArtifactKind, RfcCommand};
 
 impl ToPlan for RfcCommand {
     fn to_plan(&self) -> DiagnosticResult<CommandPlan> {
         match self {
-            RfcCommand::List(args) => Ok(compile_common_list(ListTarget::Rfc, args)),
+            RfcCommand::List(args) => Ok(compile_common_list(ArtifactKind::Rfc, args)),
             RfcCommand::Get(args) => compile_common_get(args),
-            RfcCommand::Show(args) => Ok(compile_common_show(cmd::edit::ArtifactType::Rfc, args)),
+            RfcCommand::Show(args) => Ok(compile_common_show(cmd::edit::ArtifactKind::Rfc, args)),
             RfcCommand::New { title, id } => Ok(plan_create(
-                ListTarget::Rfc,
+                ArtifactKind::Rfc,
                 CreateOp::Rfc {
                     title: title.clone(),
                     id: id.clone(),
@@ -38,7 +38,7 @@ impl ToPlan for RfcCommand {
                     _ => unreachable!("clap arg group ensures mutual exclusivity"),
                 };
                 Ok(plan_lifecycle(
-                    cmd::edit::ArtifactType::Rfc,
+                    cmd::edit::ArtifactKind::Rfc,
                     id,
                     LifecycleOp::Bump {
                         level,
@@ -48,22 +48,22 @@ impl ToPlan for RfcCommand {
                 ))
             }
             RfcCommand::Finalize { id, status } => Ok(plan_lifecycle(
-                cmd::edit::ArtifactType::Rfc,
+                cmd::edit::ArtifactKind::Rfc,
                 id,
                 LifecycleOp::Finalize { status: *status },
             )),
             RfcCommand::Advance { id, phase } => Ok(plan_lifecycle(
-                cmd::edit::ArtifactType::Rfc,
+                cmd::edit::ArtifactKind::Rfc,
                 id,
                 LifecycleOp::Advance { phase: *phase },
             )),
             RfcCommand::Deprecate(args) => {
-                compile_common_deprecate(cmd::edit::ArtifactType::Rfc, args)
+                compile_common_deprecate(cmd::edit::ArtifactKind::Rfc, args)
             }
             RfcCommand::Supersede(args) => {
-                compile_common_supersede(cmd::edit::ArtifactType::Rfc, args)
+                compile_common_supersede(cmd::edit::ArtifactKind::Rfc, args)
             }
-            RfcCommand::Render(args) => compile_common_render(cmd::edit::ArtifactType::Rfc, args),
+            RfcCommand::Render(args) => compile_common_render(cmd::edit::ArtifactKind::Rfc, args),
         }
     }
 }

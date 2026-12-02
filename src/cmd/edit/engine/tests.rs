@@ -1,4 +1,4 @@
-use super::super::ArtifactType;
+use super::super::ArtifactKind;
 use super::super::path::PathSegment;
 use super::*;
 use crate::diagnostic::DiagnosticCode;
@@ -6,7 +6,7 @@ use crate::diagnostic::DiagnosticCode;
 #[test]
 fn test_plan_simple_path() -> Result<(), Box<dyn std::error::Error>> {
     let plan = plan_request("ADR-0001", Some("title"))?;
-    assert_eq!(plan.artifact, ArtifactType::Adr);
+    assert_eq!(plan.artifact, ArtifactKind::Adr);
     assert_eq!(
         plan.field_path.as_ref().and_then(FieldPath::as_simple),
         Some("title")
@@ -46,7 +46,7 @@ fn test_plan_nested_path() -> Result<(), Box<dyn std::error::Error>> {
 #[test]
 fn test_plan_without_field() -> Result<(), Box<dyn std::error::Error>> {
     let plan = plan_request("ADR-0001", None)?;
-    assert_eq!(plan.artifact, ArtifactType::Adr);
+    assert_eq!(plan.artifact, ArtifactKind::Adr);
     assert!(plan.field_path.is_none());
     assert_eq!(plan.verb, None);
     assert_eq!(plan.target, None);

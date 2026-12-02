@@ -2,7 +2,7 @@ use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 pub(crate) use crate::local_index::database_path as index_db_path;
 use crate::local_index::{project_root, sqlite_diagnostic};
-use crate::model::{AdrEntry, ConformanceEntry, GuardEntry, WorkItemEntry};
+use crate::model::{AdrEntry, ArtifactKind, ConformanceEntry, GuardEntry, WorkItemEntry};
 use crate::parse::{
     load_adr, load_adrs, load_conformance_case, load_conformance_cases, load_guard, load_guards,
     load_work_item, load_work_items,
@@ -15,63 +15,20 @@ use std::time::UNIX_EPOCH;
 
 const CATALOG_SCHEMA_VERSION: i64 = 1;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub(crate) enum CatalogKind {
-    Rfc,
-    Clause,
-    Adr,
-    Work,
-    Guard,
-    Conformance,
-}
-
-impl CatalogKind {
-    pub(crate) const ALL: [Self; 6] = [
-        Self::Rfc,
-        Self::Clause,
-        Self::Adr,
-        Self::Work,
-        Self::Guard,
-        Self::Conformance,
-    ];
-
-    pub(crate) fn as_str(self) -> &'static str {
-        match self {
-            Self::Rfc => "rfc",
-            Self::Clause => "clause",
-            Self::Adr => "adr",
-            Self::Work => "work",
-            Self::Guard => "guard",
-            Self::Conformance => "conformance",
-        }
-    }
-
-    fn from_str(value: &str) -> Option<Self> {
-        match value {
-            "rfc" => Some(Self::Rfc),
-            "clause" => Some(Self::Clause),
-            "adr" => Some(Self::Adr),
-            "work" => Some(Self::Work),
-            "guard" => Some(Self::Guard),
-            "conformance" => Some(Self::Conformance),
-            _ => None,
-        }
-    }
-
-    fn dir(self, config: &Config) -> PathBuf {
-        match self {
-            Self::Rfc | Self::Clause => config.rfc_dir(),
-            Self::Adr => config.adr_dir(),
-            Self::Work => config.work_dir(),
-            Self::Guard => config.guard_dir(),
-            Self::Conformance => config.conformance_dir(),
-        }
+/// The directory that holds artifacts of `kind`.
+fn kind_dir(kind: ArtifactKind, config: &Config) -> PathBuf {
+    match kind {
+        ArtifactKind::Rfc | ArtifactKind::Clause => config.rfc_dir(),
+        ArtifactKind::Adr => config.adr_dir(),
+        ArtifactKind::Work => config.work_dir(),
+        ArtifactKind::Guard => config.guard_dir(),
+        ArtifactKind::Conformance => config.conformance_dir(),
     }
 }
 
 #[derive(Debug, Clone)]
 pub(crate) struct CatalogRecord {
-    pub(crate) kind: CatalogKind,
+    pub(crate) kind: ArtifactKind,
     pub(crate) id: String,
     pub(crate) path: String,
     pub(crate) mtime_ns: i64,
@@ -94,7 +51,7 @@ impl CatalogRecord {
 pub(crate) fn load_adr_by_id(config: &Config, id: &str) -> DiagnosticResult<AdrEntry> {
     load_cataloged_entry(
         config,
-        CatalogKind::Adr,
+        ArtifactKind::Adr,
         id,
         load_adr,
         load_adrs,
@@ -109,7 +66,7 @@ pub(crate) fn load_adr_by_id(config: &Config, id: &str) -> DiagnosticResult<AdrE
 pub(crate) fn load_work_item_by_id(config: &Config, id: &str) -> DiagnosticResult<WorkItemEntry> {
     load_cataloged_entry(
         config,
-        CatalogKind::Work,
+        ArtifactKind::Work,
         id,
         load_work_item,
         load_work_items,
@@ -124,7 +81,7 @@ pub(crate) fn load_work_item_by_id(config: &Config, id: &str) -> DiagnosticResul
 pub(crate) fn load_guard_by_id(config: &Config, id: &str) -> DiagnosticResult<GuardEntry> {
     load_cataloged_entry(
         config,
-        CatalogKind::Guard,
+        ArtifactKind::Guard,
         id,
         load_guard,
         load_guards,
@@ -142,7 +99,7 @@ pub(crate) fn load_conformance_by_id(
 ) -> DiagnosticResult<ConformanceEntry> {
     load_cataloged_entry(
         config,
-        CatalogKind::Conformance,
+        ArtifactKind::Conformance,
         id,
         load_conformance_case,
         load_conformance_cases,
@@ -156,7 +113,7 @@ pub(crate) fn load_conformance_by_id(
 
 fn load_cataloged_entry<T>(
     config: &Config,
-    kind: CatalogKind,
+    kind: ArtifactKind,
     id: &str,
     load_one: fn(&Config, &Path) -> DiagnosticResult<T>,
     load_all: fn(&Config) -> DiagnosticResult<Vec<T>>,
@@ -170,7 +127,10 @@ fn load_cataloged_entry<T>(
     let entries = load_all(config)?;
     let found = entries.into_iter().find(|entry| entry_id(entry) == id);
     let Some(entry) = found else {
-        let location = config.display_path(&kind.dir(config)).display().to_string();
+        let location = config
+            .display_path(&kind_dir(kind, config))
+            .display()
+            .to_string();
         return Err(Diagnostic::new(
             missing.code,
             format!("{} not found: {id}", missing.label),
@@ -186,7 +146,7 @@ fn load_cataloged_entry<T>(
 
 fn load_from_catalog<T>(
     config: &Config,
-    kind: CatalogKind,
+    kind: ArtifactKind,
     id: &str,
     load_one: fn(&Config, &Path) -> DiagnosticResult<T>,
     entry_id: &impl Fn(&T) -> &String,
@@ -213,13 +173,13 @@ fn load_from_catalog<T>(
     (entry_id(&entry) == id).then_some(entry)
 }
 
-fn cached_path(config: &Config, kind: CatalogKind, id: &str) -> Option<PathBuf> {
+fn cached_path(config: &Config, kind: ArtifactKind, id: &str) -> Option<PathBuf> {
     try_cached_path(config, kind, id).ok().flatten()
 }
 
 fn try_cached_path(
     config: &Config,
-    kind: CatalogKind,
+    kind: ArtifactKind,
     id: &str,
 ) -> DiagnosticResult<Option<PathBuf>> {
     let connection = open_catalog(config)?;
@@ -233,7 +193,7 @@ fn try_cached_path(
     lookup_path(config, &connection, kind, id)
 }
 
-pub(crate) fn refresh_kind(config: &Config, kind: CatalogKind) -> DiagnosticResult<()> {
+pub(crate) fn refresh_kind(config: &Config, kind: ArtifactKind) -> DiagnosticResult<()> {
     let connection = open_catalog(config)?;
     refresh_kind_with_connection(config, &connection, kind)
 }
@@ -245,7 +205,7 @@ pub(crate) fn refresh_kind(config: &Config, kind: CatalogKind) -> DiagnosticResu
 pub(crate) fn sync_records(
     config: &Config,
     connection: &Connection,
-    kinds: &[CatalogKind],
+    kinds: &[ArtifactKind],
 ) -> DiagnosticResult<Vec<CatalogRecord>> {
     initialize_schema(connection, &index_db_path(config))?;
     for kind in kinds {
@@ -257,7 +217,7 @@ pub(crate) fn sync_records(
 fn list_records_on(
     config: &Config,
     connection: &Connection,
-    kinds: &[CatalogKind],
+    kinds: &[ArtifactKind],
 ) -> DiagnosticResult<Vec<CatalogRecord>> {
     let mut records = Vec::new();
 
@@ -283,7 +243,7 @@ fn list_records_on(
             .query_map(params![kind.as_str()], |row| {
                 let kind_value: String = row.get(0)?;
                 Ok(CatalogRecord {
-                    kind: CatalogKind::from_str(&kind_value).unwrap_or(requested_kind),
+                    kind: ArtifactKind::parse(&kind_value).unwrap_or(requested_kind),
                     id: row.get(1)?,
                     path: row.get(2)?,
                     mtime_ns: row.get(3)?,
@@ -376,7 +336,7 @@ fn initialize_schema(connection: &Connection, path: &Path) -> DiagnosticResult<(
 fn refresh_kind_with_connection(
     config: &Config,
     connection: &Connection,
-    kind: CatalogKind,
+    kind: ArtifactKind,
 ) -> DiagnosticResult<()> {
     let transaction = connection.unchecked_transaction().map_err(|err| {
         sqlite_diagnostic(
@@ -399,7 +359,7 @@ fn refresh_kind_with_connection(
 fn refresh_kind_on(
     config: &Config,
     connection: &Connection,
-    kind: CatalogKind,
+    kind: ArtifactKind,
 ) -> DiagnosticResult<()> {
     let entries = scan_kind(config, kind)?;
     connection
@@ -446,7 +406,7 @@ fn refresh_kind_on(
 fn lookup_path(
     config: &Config,
     connection: &Connection,
-    kind: CatalogKind,
+    kind: ArtifactKind,
     id: &str,
 ) -> DiagnosticResult<Option<PathBuf>> {
     let path: Option<String> = connection
@@ -475,14 +435,17 @@ struct CatalogEntry {
     source_hash: String,
 }
 
-fn scan_kind(config: &Config, kind: CatalogKind) -> DiagnosticResult<Vec<CatalogEntry>> {
+fn scan_kind(config: &Config, kind: ArtifactKind) -> DiagnosticResult<Vec<CatalogEntry>> {
     match kind {
-        CatalogKind::Rfc => return scan_rfc_kind(config),
-        CatalogKind::Clause => return scan_clause_kind(config),
-        CatalogKind::Adr | CatalogKind::Work | CatalogKind::Guard | CatalogKind::Conformance => {}
+        ArtifactKind::Rfc => return scan_rfc_kind(config),
+        ArtifactKind::Clause => return scan_clause_kind(config),
+        ArtifactKind::Adr
+        | ArtifactKind::Work
+        | ArtifactKind::Guard
+        | ArtifactKind::Conformance => {}
     }
 
-    let dir = kind.dir(config);
+    let dir = kind_dir(kind, config);
     if !dir.exists() {
         return Ok(vec![]);
     }
@@ -745,12 +708,12 @@ text = "Catalog clause"
         let temp = tempfile::tempdir()?;
         let config = test_config(temp.path());
 
-        assert!(CatalogKind::from_str("unknown").is_none());
-        assert_eq!(CatalogKind::Rfc.dir(&config), config.rfc_dir());
-        assert_eq!(CatalogKind::Clause.dir(&config), config.rfc_dir());
+        assert!(ArtifactKind::parse("unknown").is_none());
+        assert_eq!(kind_dir(ArtifactKind::Rfc, &config), config.rfc_dir());
+        assert_eq!(kind_dir(ArtifactKind::Clause, &config), config.rfc_dir());
 
         let record = CatalogRecord {
-            kind: CatalogKind::Work,
+            kind: ArtifactKind::Work,
             id: "WI-2026-06-04-994".to_string(),
             path: "gov/work/item.toml".to_string(),
             mtime_ns: 0,
@@ -770,9 +733,9 @@ text = "Catalog clause"
         let temp = tempfile::tempdir()?;
         let config = test_config(temp.path());
 
-        assert!(scan_kind(&config, CatalogKind::Work)?.is_empty());
-        assert!(scan_kind(&config, CatalogKind::Rfc)?.is_empty());
-        assert!(scan_kind(&config, CatalogKind::Clause)?.is_empty());
+        assert!(scan_kind(&config, ArtifactKind::Work)?.is_empty());
+        assert!(scan_kind(&config, ArtifactKind::Rfc)?.is_empty());
+        assert!(scan_kind(&config, ArtifactKind::Clause)?.is_empty());
         Ok(())
     }
 
@@ -847,9 +810,9 @@ text = "Catalog clause"
         let second_path = work_dir.join("second.toml");
         write_work_file(&first_path, "WI-2026-06-04-999")?;
 
-        refresh_kind(&config, CatalogKind::Work)?;
+        refresh_kind(&config, ArtifactKind::Work)?;
         assert_eq!(
-            cached_path(&config, CatalogKind::Work, "WI-2026-06-04-999"),
+            cached_path(&config, ArtifactKind::Work, "WI-2026-06-04-999"),
             Some(first_path.clone())
         );
 
@@ -857,7 +820,7 @@ text = "Catalog clause"
         write_work_file(&second_path, "WI-2026-06-04-999")?;
 
         assert_eq!(
-            cached_path(&config, CatalogKind::Work, "WI-2026-06-04-999"),
+            cached_path(&config, ArtifactKind::Work, "WI-2026-06-04-999"),
             Some(second_path)
         );
         Ok(())
@@ -873,7 +836,7 @@ text = "Catalog clause"
         let repaired_path = work_dir.join("repaired.toml");
         write_work_file(&stale_path, "WI-2026-06-04-997")?;
 
-        refresh_kind(&config, CatalogKind::Work)?;
+        refresh_kind(&config, ArtifactKind::Work)?;
         write_work_file(&stale_path, "WI-2026-06-04-996")?;
         write_work_file(&repaired_path, "WI-2026-06-04-997")?;
 
@@ -926,11 +889,11 @@ text = "Catalog clause"
         fs::write(config.work_dir().join("missing-id.toml"), "[content]\n")?;
 
         for kind in [
-            CatalogKind::Rfc,
-            CatalogKind::Clause,
-            CatalogKind::Adr,
-            CatalogKind::Work,
-            CatalogKind::Guard,
+            ArtifactKind::Rfc,
+            ArtifactKind::Clause,
+            ArtifactKind::Adr,
+            ArtifactKind::Work,
+            ArtifactKind::Guard,
         ] {
             refresh_kind(&config, kind)?;
         }
@@ -940,11 +903,11 @@ text = "Catalog clause"
             &config,
             &connection,
             &[
-                CatalogKind::Rfc,
-                CatalogKind::Clause,
-                CatalogKind::Adr,
-                CatalogKind::Work,
-                CatalogKind::Guard,
+                ArtifactKind::Rfc,
+                ArtifactKind::Clause,
+                ArtifactKind::Adr,
+                ArtifactKind::Work,
+                ArtifactKind::Guard,
             ],
         )?;
         let ids = records
@@ -980,13 +943,13 @@ text = "Catalog clause"
         let path = work_dir.join("work.toml");
         write_work_file(&path, "WI-2026-06-04-998")?;
 
-        refresh_kind(&config, CatalogKind::Work)?;
-        assert!(cached_path(&config, CatalogKind::Work, "WI-2026-06-04-998").is_some());
+        refresh_kind(&config, ArtifactKind::Work)?;
+        assert!(cached_path(&config, ArtifactKind::Work, "WI-2026-06-04-998").is_some());
 
         fs::remove_file(path)?;
-        refresh_kind(&config, CatalogKind::Work)?;
+        refresh_kind(&config, ArtifactKind::Work)?;
 
-        assert!(cached_path(&config, CatalogKind::Work, "WI-2026-06-04-998").is_none());
+        assert!(cached_path(&config, ArtifactKind::Work, "WI-2026-06-04-998").is_none());
         Ok(())
     }
 }

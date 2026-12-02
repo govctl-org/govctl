@@ -215,7 +215,8 @@ fn is_lifecycle_managed_path(project_root: &Path, cwd: &Path, path: &Path) -> bo
         return false;
     };
     let mut components = relative.components();
-    if components.next().and_then(|part| part.as_os_str().to_str()) != Some("gov") {
+    if components.next().and_then(|part| part.as_os_str().to_str()) != Some(crate::config::GOV_DIR)
+    {
         return false;
     }
     match components.next().and_then(|part| part.as_os_str().to_str()) {

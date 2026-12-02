@@ -1,5 +1,5 @@
 use super::super::Scope;
-use crate::ListTarget;
+use crate::ArtifactKind;
 use crate::cmd;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 
@@ -14,21 +14,21 @@ pub(super) enum ShowKind {
 }
 
 impl ShowKind {
-    pub(super) fn from_artifact(artifact: cmd::edit::ArtifactType) -> Self {
+    pub(super) fn from_artifact(artifact: cmd::edit::ArtifactKind) -> Self {
         match artifact {
-            cmd::edit::ArtifactType::Rfc => Self::Rfc,
-            cmd::edit::ArtifactType::Clause => Self::Clause,
-            cmd::edit::ArtifactType::Adr => Self::Adr,
-            cmd::edit::ArtifactType::WorkItem => Self::Work,
-            cmd::edit::ArtifactType::Guard => Self::Guard,
-            cmd::edit::ArtifactType::Conformance => Self::Conformance,
+            cmd::edit::ArtifactKind::Rfc => Self::Rfc,
+            cmd::edit::ArtifactKind::Clause => Self::Clause,
+            cmd::edit::ArtifactKind::Adr => Self::Adr,
+            cmd::edit::ArtifactKind::Work => Self::Work,
+            cmd::edit::ArtifactKind::Guard => Self::Guard,
+            cmd::edit::ArtifactKind::Conformance => Self::Conformance,
         }
     }
 }
 
 pub(super) fn extract_artifact_scope(
     scope: &Scope,
-) -> DiagnosticResult<(cmd::edit::ArtifactType, &str)> {
+) -> DiagnosticResult<(cmd::edit::ArtifactKind, &str)> {
     match scope {
         Scope::Artifact { artifact, id } => Ok((*artifact, id.as_str())),
         Scope::Target { artifact, id, .. } => Ok((*artifact, id.as_str())),
@@ -43,7 +43,7 @@ pub(super) fn extract_artifact_scope(
 pub(super) fn extract_target_scope(
     scope: &Scope,
 ) -> DiagnosticResult<(
-    cmd::edit::ArtifactType,
+    cmd::edit::ArtifactKind,
     &str,
     &cmd::edit::engine::ResolvedTarget,
 )> {
@@ -61,7 +61,7 @@ pub(super) fn extract_target_scope(
     }
 }
 
-pub(super) fn extract_collection_scope(scope: &Scope) -> DiagnosticResult<ListTarget> {
+pub(super) fn extract_collection_scope(scope: &Scope) -> DiagnosticResult<ArtifactKind> {
     match scope {
         Scope::Collection { target } => Ok(*target),
         Scope::Global | Scope::Artifact { .. } | Scope::Target { .. } => Err(Diagnostic::new(
