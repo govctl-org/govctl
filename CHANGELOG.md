@@ -18,9 +18,10 @@ artifact files they cannot load. It also adds Work Item owners, guard
 waivers, pass records for closing Work Items without rerunning guards, and
 `govctl render --check`.
 
-**Upgrade note:** this release introduces project schema version 6. Every
-command except `govctl migrate` refuses a schema 5 project until you run
-`govctl migrate` once. The migration renames each ADR, Work Item, and Guard
+**Upgrade note:** this release introduces project schema version 6. Commands
+that load a project, except `govctl migrate`, refuse a schema 5 project until
+you run `govctl migrate` once; project-independent commands such as
+`completions` and `self-update` are unaffected. The migration renames each ADR, Work Item, and Guard
 file to `{id}.toml` without changing its content; `govctl migrate --dry-run`
 lists the renames first. Migrate when few branches are open: a branch that
 still edits a file under its old name meets the rename at merge time. If you
