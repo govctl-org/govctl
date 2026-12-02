@@ -214,3 +214,23 @@ fn status_shows_what_loads_and_names_every_unloadable_file() -> TestResult {
     assert!(output.contains("4 artifact file(s)"), "{output}");
     Ok(())
 }
+
+/// A later fatal load failure in `status` is reported together with the
+/// per-file failures already collected, not instead of them.
+#[test]
+fn status_keeps_earlier_failures_when_releases_cannot_be_loaded() -> TestResult {
+    let temp_dir = project_with_unloadable_files()?;
+    fs::write(temp_dir.path().join("gov/releases.toml"), "broken = [")?;
+
+    let output = run_commands(temp_dir.path(), &[&["status"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    for file in [
+        "ADR-0098.toml",
+        "ADR-0099.toml",
+        "WI-2026-01-01-001.toml",
+        "releases.toml",
+    ] {
+        assert!(output.contains(file), "{file} missing from: {output}");
+    }
+    Ok(())
+}

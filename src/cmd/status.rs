@@ -243,13 +243,28 @@ pub fn show_status(config: &Config) -> DiagnosticResult<Diagnostics> {
         Ok(loaded) => loaded,
         Err(diags) => return Ok(diags),
     };
-    let guard_result = load_guards_with_warnings(config)?;
     let mut unloadable = loaded.warnings;
-    unloadable.extend(guard_result.warnings);
+    // A later fatal load failure is reported together with the per-file
+    // failures already collected, never instead of them.
+    let guards = match load_guards_with_warnings(config) {
+        Ok(result) => {
+            unloadable.extend(result.warnings);
+            result.items
+        }
+        Err(fatal) => {
+            unloadable.push(fatal);
+            return Ok(unloadable);
+        }
+    };
+    let releases = match load_releases(config) {
+        Ok(releases) => releases,
+        Err(fatal) => {
+            unloadable.push(fatal);
+            return Ok(unloadable);
+        }
+    };
     unloadable.sort_by(|left, right| left.file.cmp(&right.file));
     let index = loaded.index;
-    let guards = guard_result.items;
-    let releases = load_releases(config)?;
     let printer = StatusPrinter::new();
 
     printer.title();
