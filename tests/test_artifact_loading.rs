@@ -173,7 +173,7 @@ fn an_unloadable_file_blocks_only_lists_of_its_own_kind() -> TestResult {
         (&["work", "list"][..], "Listed task"),
     ] {
         let output = run_commands(temp_dir.path(), &[args])?;
-        assert!(!output.contains("exit: 1"), "{args:?}: {output}");
+        assert!(output.contains("exit: 0"), "{args:?}: {output}");
         assert!(!output.contains("ADR-0099.toml"), "{args:?}: {output}");
         assert!(output.contains(expected), "{args:?}: {output}");
     }
