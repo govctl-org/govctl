@@ -185,3 +185,52 @@ fn an_unloadable_file_blocks_only_lists_of_its_own_kind() -> TestResult {
     );
     Ok(())
 }
+
+/// `status` shows what loads, names every unloadable file before the
+/// summary, and still exits non-zero.
+#[test]
+fn status_shows_what_loads_and_names_every_unloadable_file() -> TestResult {
+    let temp_dir = project_with_unloadable_files()?;
+
+    let output = run_commands(temp_dir.path(), &[&["status"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    let banner = output
+        .find("could not be loaded; the summary below excludes them")
+        .ok_or("missing unloadable-file banner")?;
+    let summary = output.find("\nADRs").ok_or("missing ADR summary")?;
+    assert!(
+        banner < summary,
+        "the files must be named before the summary: {output}"
+    );
+    for file in [
+        "gov/adr/ADR-0098.toml",
+        "gov/adr/ADR-0099.toml",
+        "gov/work/WI-2026-01-01-001.toml",
+        "gov/guard/broken.toml",
+    ] {
+        let listed = output[banner..summary].contains(file);
+        assert!(listed, "{file} missing from the banner: {output}");
+    }
+    assert!(output.contains("4 artifact file(s)"), "{output}");
+    Ok(())
+}
+
+/// A later fatal load failure in `status` is reported together with the
+/// per-file failures already collected, not instead of them.
+#[test]
+fn status_keeps_earlier_failures_when_releases_cannot_be_loaded() -> TestResult {
+    let temp_dir = project_with_unloadable_files()?;
+    fs::write(temp_dir.path().join("gov/releases.toml"), "broken = [")?;
+
+    let output = run_commands(temp_dir.path(), &[&["status"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    for file in [
+        "ADR-0098.toml",
+        "ADR-0099.toml",
+        "WI-2026-01-01-001.toml",
+        "releases.toml",
+    ] {
+        assert!(output.contains(file), "{file} missing from: {output}");
+    }
+    Ok(())
+}

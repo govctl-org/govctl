@@ -37,6 +37,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - guard new writes {id}.toml and fails without modifying an existing entry at that path (WI-2026-12-02-006)
 - govctl check on a schema version 6 project rejects a Guard whose file stem differs from its ID and names the expected file (WI-2026-12-02-006)
 - govctl migrate from schema version 5 renames each mismatched Guard file to {id}.toml with unchanged content (WI-2026-12-02-006)
+- govctl status names every unloadable artifact file before the summary and states that the counts exclude them (WI-2026-12-02-007)
 
 ### Changed
 
@@ -58,6 +59,8 @@ Release entries are curated summaries for readers. Work item traceability remain
 - edit commands decide which Work Item fields are lifecycle-owned from the generated edit rules (WI-2026-12-02-005)
 - the agent hook path check derives governed artifact directories from ArtifactKind (WI-2026-12-02-005)
 - this repository's Guard files are named by ID (WI-2026-12-02-006)
+- govctl status shows the summary of every artifact that loads while other artifact files are unloadable (WI-2026-12-02-007)
+- govctl status exits non-zero while any artifact file is unloadable (WI-2026-12-02-007)
 
 ### Removed
 

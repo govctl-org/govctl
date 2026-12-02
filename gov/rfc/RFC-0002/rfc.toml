@@ -3,7 +3,7 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.2.0"
+version = "4.3.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "b603c0e56c2854d929858124d2af5bbd701818e834160abbe823413224f97525"
+signature = "d89c1f58d6aaa626b5c08a31728dd68fdb181530a9ee65977734ad4f43e63679"
 
 [[sections]]
 title = "Summary"
@@ -55,6 +55,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.3.0"
+date = "2026-12-02"
+notes = "Let govctl status show what loads while artifact files are unloadable"
+changed = ["govctl status shows the artifacts that load, names every unloadable file, and exits non-zero"]
 
 [[changelog]]
 version = "4.2.0"

@@ -15,7 +15,7 @@ An artifact file is unloadable when it cannot be read, cannot be parsed, or does
 
 Any other command that loads every artifact of a kind MUST fail when any file of that kind is unloadable, before it changes any file, and its diagnostics MUST identify every unloadable file of the kinds it loads. Such a command MUST NOT complete as if an unloadable file were absent.
 
-`govctl tui` MAY open while artifact files are unloadable, provided its diagnostics view reports every unloadable file. The agent `SessionStart` hook follows [[RFC-0002:C-AGENT-INTEGRATION]] when governance state cannot be loaded.
+`govctl tui` MAY open while artifact files are unloadable, provided its diagnostics view reports every unloadable file. `govctl status` MAY show the summary of every artifact that loads while other artifact files are unloadable; it MUST then identify every unloadable file before the summary, MUST state that the summary excludes them, and MUST exit non-zero. The agent `SessionStart` hook follows [[RFC-0002:C-AGENT-INTEGRATION]] when governance state cannot be loaded.
 
 **Rationale:**
 A command that skips an unreadable file reports an answer about a project that does not exist: release notes without a finished Work Item, a deletion that misses a referrer, a list that is quietly short. Failing names the file so it can be repaired."""

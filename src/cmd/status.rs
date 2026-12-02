@@ -1,10 +1,10 @@
 //! Status command implementation.
 
 use crate::config::Config;
-use crate::diagnostic::{DiagnosticResult, Diagnostics};
-use crate::load::load_project;
+use crate::diagnostic::{Diagnostic, DiagnosticResult, Diagnostics};
+use crate::load::load_project_with_warnings;
 use crate::model::{AdrStatus, ClauseStatus, RfcPhase, RfcStatus, WorkItemEntry, WorkItemStatus};
-use crate::parse::{load_guards, load_releases};
+use crate::parse::{load_guards_with_warnings, load_releases};
 use crate::registry::RegistryLocation;
 use crate::status_counts::{StatusCounts, count_by, count_for, total_count};
 use crate::theme::status_semantic;
@@ -47,6 +47,26 @@ impl StatusPrinter {
             println!("{}", "govctl status".bold());
         } else {
             println!("govctl status");
+        }
+    }
+
+    /// [[RFC-0002:C-ARTIFACT-LOADING]]: name every unloadable file before the
+    /// summary and say that the summary excludes them.
+    fn unloadable_files(&self, config: &Config, failures: &[Diagnostic]) {
+        if failures.is_empty() {
+            return;
+        }
+        let heading = format!(
+            "{} artifact file(s) could not be loaded; the summary below excludes them:",
+            failures.len()
+        );
+        if self.colors {
+            println!("\n{}", heading.red().bold());
+        } else {
+            println!("\n{heading}");
+        }
+        for failure in failures {
+            println!("  {}", config.display_string(Path::new(&failure.file)));
         }
     }
 
@@ -217,15 +237,38 @@ pub fn show_status(config: &Config) -> DiagnosticResult<Diagnostics> {
             config.gov_root.display().to_string(),
         ));
     }
-    let index = match load_project(config) {
-        Ok(idx) => idx,
+    // [[RFC-0002:C-ARTIFACT-LOADING]]: show what loads, name what does not,
+    // and return those failures so the command still exits non-zero.
+    let loaded = match load_project_with_warnings(config) {
+        Ok(loaded) => loaded,
         Err(diags) => return Ok(diags),
     };
-    let guards = load_guards(config)?;
-    let releases = load_releases(config)?;
+    let mut unloadable = loaded.warnings;
+    // A later fatal load failure is reported together with the per-file
+    // failures already collected, never instead of them.
+    let guards = match load_guards_with_warnings(config) {
+        Ok(result) => {
+            unloadable.extend(result.warnings);
+            result.items
+        }
+        Err(fatal) => {
+            unloadable.push(fatal);
+            return Ok(unloadable);
+        }
+    };
+    let releases = match load_releases(config) {
+        Ok(releases) => releases,
+        Err(fatal) => {
+            unloadable.push(fatal);
+            return Ok(unloadable);
+        }
+    };
+    unloadable.sort_by(|left, right| left.file.cmp(&right.file));
+    let index = loaded.index;
     let printer = StatusPrinter::new();
 
     printer.title();
+    printer.unloadable_files(config, &unloadable);
 
     let by_status = count_by(&index.rfcs, |rfc| rfc.rfc.status);
     let by_phase = count_by(&index.rfcs, |rfc| rfc.rfc.phase);
@@ -321,11 +364,12 @@ pub fn show_status(config: &Config) -> DiagnosticResult<Diagnostics> {
         presence.location(),
     );
 
-    let mut warnings = presence.into_warnings();
-    warnings.extend(stale_state_warnings(config, &index.work_items));
+    let mut diagnostics = unloadable;
+    diagnostics.extend(presence.into_warnings());
+    diagnostics.extend(stale_state_warnings(config, &index.work_items));
 
     println!();
-    Ok(warnings)
+    Ok(diagnostics)
 }
 
 fn stale_state_warnings(
