@@ -7,14 +7,29 @@ use serde::de::DeserializeOwned;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-/// Load all RFCs from the gov/rfc directory
+/// Load all RFCs from the gov/rfc directory. Fails, naming every unloadable
+/// RFC, when any RFC or its clauses cannot be loaded.
+/// [[RFC-0002:C-ARTIFACT-LOADING]]
 pub fn load_rfcs(config: &Config) -> Result<Vec<RfcIndex>, LoadError> {
+    let (rfcs, failures) = load_rfcs_with_warnings(config)?;
+    match crate::parse::combine_load_failures(failures) {
+        Some(failure) => Err(LoadError::Diagnostic(failure)),
+        None => Ok(rfcs),
+    }
+}
+
+/// Load every RFC that loads, plus one diagnostic per RFC that does not.
+/// Only an unreadable RFC directory is fatal.
+pub fn load_rfcs_with_warnings(
+    config: &Config,
+) -> Result<(Vec<RfcIndex>, Vec<Diagnostic>), LoadError> {
     let rfcs_dir = config.rfc_dir();
     if !rfcs_dir.exists() {
-        return Ok(vec![]);
+        return Ok((vec![], vec![]));
     }
 
     let mut rfcs = Vec::new();
+    let mut failures = Vec::new();
     let entries = std::fs::read_dir(&rfcs_dir).map_err(|e| LoadError::Io {
         file: rfcs_dir.display().to_string(),
         action: "read RFC directory",
@@ -29,20 +44,25 @@ pub fn load_rfcs(config: &Config) -> Result<Vec<RfcIndex>, LoadError> {
         })?;
 
         let path = entry.path();
-        if path.is_dir() {
-            reject_legacy_json_in_rfc_dir(config, &path).map_err(LoadError::Diagnostic)?;
+        if !path.is_dir() {
+            continue;
         }
-        if path.is_dir()
-            && let Some(rfc_path) = find_rfc_in_dir(&path)
-        {
-            let rfc_index = load_rfc(config, &rfc_path)?;
-            rfcs.push(rfc_index);
+        if let Err(diagnostic) = reject_legacy_json_in_rfc_dir(config, &path) {
+            failures.push(diagnostic);
+            continue;
+        }
+        if let Some(rfc_path) = find_rfc_in_dir(&path) {
+            match load_rfc(config, &rfc_path) {
+                Ok(rfc_index) => rfcs.push(rfc_index),
+                Err(err) => failures.push(err.into()),
+            }
         }
     }
 
     rfcs.sort_by(|a, b| a.rfc.rfc_id.cmp(&b.rfc.rfc_id));
+    failures.sort_by(|a, b| a.file.cmp(&b.file));
 
-    Ok(rfcs)
+    Ok((rfcs, failures))
 }
 
 /// Load a single RFC and its clauses

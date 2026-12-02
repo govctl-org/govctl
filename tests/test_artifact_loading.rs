@@ -75,3 +75,39 @@ fn check_reports_every_unloadable_file_and_keeps_validating() -> TestResult {
     assert!(output.contains("W0113"), "{output}");
     Ok(())
 }
+
+/// RFCs are artifact files too: one unloadable RFC must not hide another,
+/// nor hide unloadable files of other kinds, nor stop validation.
+#[test]
+fn check_reports_every_unloadable_rfc_alongside_other_kinds() -> TestResult {
+    let temp_dir = project_with_unloadable_files()?;
+    let rfc_dir = temp_dir.path().join("gov/rfc");
+    for id in ["RFC-0001", "RFC-0002"] {
+        fs::create_dir_all(rfc_dir.join(id))?;
+        fs::write(rfc_dir.join(id).join("rfc.toml"), "broken = [")?;
+    }
+
+    let output = run_commands(temp_dir.path(), &[&["check"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    for file in [
+        "RFC-0001/rfc.toml",
+        "RFC-0002/rfc.toml",
+        "ADR-0098.toml",
+        "ADR-0099.toml",
+        "WI-2026-01-01-001.toml",
+    ] {
+        assert!(output.contains(file), "{file} missing from: {output}");
+    }
+    assert!(
+        output.contains("W0113"),
+        "validation must continue: {output}"
+    );
+
+    let listed = run_commands(temp_dir.path(), &[&["rfc", "list"]])?;
+    assert!(listed.contains("exit: 1"), "{listed}");
+    assert!(
+        listed.contains("RFC-0001/rfc.toml") && listed.contains("RFC-0002/rfc.toml"),
+        "{listed}"
+    );
+    Ok(())
+}

@@ -1,5 +1,5 @@
 use super::ProjectLoadResult;
-use super::rfc::load_rfcs;
+use super::rfc::load_rfcs_with_warnings;
 use crate::config::Config;
 use crate::diagnostic::Diagnostic;
 use crate::model::ProjectIndex;
@@ -24,8 +24,11 @@ pub fn load_project_with_warnings(config: &Config) -> Result<ProjectLoadResult, 
     let mut errors = Vec::new();
     let mut warnings = Vec::new();
 
-    match load_rfcs(config) {
-        Ok(rfcs) => index.rfcs = rfcs,
+    match load_rfcs_with_warnings(config) {
+        Ok((rfcs, failures)) => {
+            index.rfcs = rfcs;
+            warnings.extend(failures);
+        }
         Err(e) => errors.push(e.into()),
     }
 
@@ -56,6 +59,8 @@ pub fn load_project_with_warnings(config: &Config) -> Result<ProjectLoadResult, 
     if errors.is_empty() {
         Ok(ProjectLoadResult { index, warnings })
     } else {
+        // Keep every per-file failure alongside the fatal ones.
+        errors.extend(warnings);
         Err(errors)
     }
 }

@@ -1,8 +1,17 @@
 ---
 source: tests/error_tests/rfc_clause_cases/wire_format.rs
+assertion_line: 325
 expression: snapshot
 ---
 $ govctl check
+Checked:
+  0 RFCs
+  0 clauses
+  0 ADRs
+  0 work items
+  0 verification guards
+  0 conformance cases
+
 error[E0201]: clause does not match schema 'clause.schema.json':
   - "content" is a required property
   - "govctl" is a required property

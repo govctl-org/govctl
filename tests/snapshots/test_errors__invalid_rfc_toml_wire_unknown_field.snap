@@ -1,8 +1,17 @@
 ---
-source: tests/test_errors.rs
-expression: "normalize_output(&output, temp_dir.path(), &date)"
+source: tests/error_tests/rfc_clause_cases/wire_format.rs
+assertion_line: 152
+expression: snapshot
 ---
 $ govctl check
+Checked:
+  0 RFCs
+  0 clauses
+  0 ADRs
+  0 work items
+  0 verification guards
+  0 conformance cases
+
 error[E0101]: RFC does not match schema 'rfc.schema.json':
   - Additional properties are not allowed ('unexpected' was unexpected) (<TEMPDIR>/gov/rfc/RFC-0001/rfc.toml)
 exit: 1
