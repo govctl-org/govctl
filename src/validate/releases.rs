@@ -21,10 +21,7 @@ pub fn validate_releases(
         .map(|work| (work.meta().id.as_str(), work.meta().status))
         .collect();
     let mut released_work = HashMap::new();
-    let releases_display = config
-        .display_path(&config.releases_path())
-        .display()
-        .to_string();
+    let releases_display = config.display_string(&config.releases_path());
 
     for release in &releases.releases {
         if !seen_versions.insert(release.version.as_str()) {

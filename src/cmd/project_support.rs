@@ -71,7 +71,7 @@ pub(crate) fn local_state_gitignore_needs_sync(config: &Config) -> DiagnosticRes
         Err(err) => Err(Diagnostic::io_error(
             "read .gitignore",
             err,
-            config.display_path(&gitignore_path).display().to_string(),
+            config.display_string(&gitignore_path),
         )),
     }
 }

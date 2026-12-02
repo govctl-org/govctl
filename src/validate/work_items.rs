@@ -39,7 +39,7 @@ pub(super) fn validate_work_item_descriptions(
     for work in &index.work_items {
         let desc = &work.spec.content.description;
         if is_placeholder_description(desc) {
-            let path_display = config.display_path(&work.path).display().to_string();
+            let path_display = config.display_string(&work.path);
             result.diagnostics.push(Diagnostic::new(
                 DiagnosticCode::W0108WorkPlaceholderDescription,
                 format!(

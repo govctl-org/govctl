@@ -131,7 +131,7 @@ fn plan_v4_to_v5(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
             return Err(Diagnostic::io_error(
                 "read .govignore for migration",
                 error,
-                config.display_path(&path).display().to_string(),
+                config.display_string(&path),
             ));
         }
     };
@@ -169,7 +169,7 @@ fn plan_v5_to_v6(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
             "Cannot rename ADR and Work Item files to their IDs:\n  {}",
             problems.join("\n  ")
         ),
-        config.display_path(&config.gov_root).display().to_string(),
+        config.display_string(&config.gov_root),
     ))
 }
 
@@ -187,7 +187,7 @@ fn plan_id_renames(
             return Err(Diagnostic::io_error(
                 "read artifact directory for migration",
                 err,
-                config.display_path(dir).display().to_string(),
+                config.display_string(dir),
             ));
         }
     };
@@ -200,7 +200,7 @@ fn plan_id_renames(
             Diagnostic::io_error(
                 "read artifact directory entry for migration",
                 err,
-                config.display_path(dir).display().to_string(),
+                config.display_string(dir),
             )
         })?;
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -215,7 +215,7 @@ fn plan_id_renames(
     let mut seen: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for name in &candidates {
         let path = dir.join(name);
-        let display = config.display_path(&path).display().to_string();
+        let display = config.display_string(&path);
         let id = match load_id(&path) {
             Ok(id) => id,
             Err(err) => {
@@ -291,7 +291,7 @@ fn support_paths_to_sync(config: &Config) -> DiagnosticResult<Vec<std::path::Pat
                 return Err(Diagnostic::io_error(
                     "read schema file",
                     err,
-                    config.display_path(&path).display().to_string(),
+                    config.display_string(&path),
                 ));
             }
         }
@@ -418,7 +418,7 @@ fn sync_schemas(config: &Config, op: WriteOp) -> DiagnosticResult<usize> {
 /// Plan a `[schema] version` bump in config.toml preserving the rest of the file.
 fn plan_config_version_bump(config: &Config, new_version: u32) -> DiagnosticResult<FileOp> {
     let path = config.config_path();
-    let display_path = config.display_path(&path).display().to_string();
+    let display_path = config.display_string(&path);
     let content = fs::read_to_string(&path)
         .map_err(|err| Diagnostic::io_error("read config for migration", err, &display_path))?;
     let mut document = content.parse::<toml_edit::DocumentMut>().map_err(|error| {

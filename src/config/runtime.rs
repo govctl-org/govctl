@@ -1,5 +1,6 @@
 use super::{CONFIG_FILE, Config, GOV_DIR};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
+use crate::model::ArtifactKind;
 use std::path::{Path, PathBuf};
 
 impl Config {
@@ -181,8 +182,13 @@ impl Config {
             .unwrap_or_else(|| Path::new("."))
     }
 
+    /// The directory that stores artifacts of `kind`.
+    pub fn artifact_dir(&self, kind: ArtifactKind) -> PathBuf {
+        self.gov_root.join(kind.dir_name())
+    }
+
     pub fn rfc_dir(&self) -> PathBuf {
-        self.gov_root.join("rfc")
+        self.artifact_dir(ArtifactKind::Rfc)
     }
 
     pub fn rfc_artifact_dir(&self, rfc_id: &str) -> PathBuf {
@@ -204,11 +210,11 @@ impl Config {
     }
 
     pub fn adr_dir(&self) -> PathBuf {
-        self.gov_root.join("adr")
+        self.artifact_dir(ArtifactKind::Adr)
     }
 
     pub fn work_dir(&self) -> PathBuf {
-        self.gov_root.join("work")
+        self.artifact_dir(ArtifactKind::Work)
     }
 
     pub fn schema_dir(&self) -> PathBuf {
@@ -216,11 +222,11 @@ impl Config {
     }
 
     pub fn guard_dir(&self) -> PathBuf {
-        self.gov_root.join("guard")
+        self.artifact_dir(ArtifactKind::Guard)
     }
 
     pub fn conformance_dir(&self) -> PathBuf {
-        self.gov_root.join("conformance")
+        self.artifact_dir(ArtifactKind::Conformance)
     }
 
     pub fn templates_dir(&self) -> PathBuf {
@@ -250,7 +256,12 @@ impl Config {
 
     /// [`Self::config_path`] as shown in diagnostics.
     pub fn config_location(&self) -> String {
-        self.display_path(&self.config_path()).display().to_string()
+        self.display_string(&self.config_path())
+    }
+
+    /// [`Self::display_path`] as text, for diagnostic locations and messages.
+    pub fn display_string(&self, path: &Path) -> String {
+        self.display_path(path).display().to_string()
     }
 
     /// Path for user-facing display: relative to project root when under it.

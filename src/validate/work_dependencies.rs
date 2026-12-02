@@ -25,10 +25,7 @@ pub fn validate_work_dependencies(index: &ProjectIndex, config: &Config) -> Vec<
     for work in &index.work_items {
         let work_id = work.meta().id.clone();
         graph.insert(work_id.clone(), work.meta().depends_on.clone());
-        path_by_id.insert(
-            work_id.clone(),
-            config.display_path(&work.path).display().to_string(),
-        );
+        path_by_id.insert(work_id.clone(), config.display_string(&work.path));
 
         for dependency in &work.meta().depends_on {
             if !is_work_item_id(dependency) {
@@ -39,7 +36,7 @@ pub fn validate_work_dependencies(index: &ProjectIndex, config: &Config) -> Vec<
                         work.meta().id,
                         dependency
                     ),
-                    config.display_path(&work.path).display().to_string(),
+                    config.display_string(&work.path),
                 ));
                 continue;
             }
@@ -52,7 +49,7 @@ pub fn validate_work_dependencies(index: &ProjectIndex, config: &Config) -> Vec<
                         work.meta().id,
                         dependency
                     ),
-                    config.display_path(&work.path).display().to_string(),
+                    config.display_string(&work.path),
                 ));
             }
         }
@@ -69,12 +66,10 @@ pub fn validate_work_dependencies(index: &ProjectIndex, config: &Config) -> Vec<
         if let Some(cycle) = detect_work_dependency_cycle(&work_id, &graph, &mut state, &mut stack)
         {
             let cycle_id = cycle.first().cloned().unwrap_or(work_id);
-            let path = path_by_id.get(&cycle_id).cloned().unwrap_or_else(|| {
-                config
-                    .display_path(&config.work_dir())
-                    .display()
-                    .to_string()
-            });
+            let path = path_by_id
+                .get(&cycle_id)
+                .cloned()
+                .unwrap_or_else(|| config.display_string(&config.work_dir()));
             diagnostics.push(Diagnostic::new(
                 DiagnosticCode::E0411WorkDependencyCycle,
                 format!(

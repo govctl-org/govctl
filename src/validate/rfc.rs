@@ -11,7 +11,7 @@ enum ClauseSupersessionVisit {
 }
 
 pub(super) fn validate_rfc(rfc: &RfcIndex, config: &Config, result: &mut ValidationResult) {
-    let rfc_path_display = config.display_path(&rfc.path).display().to_string();
+    let rfc_path_display = config.display_string(&rfc.path);
 
     let dir_name = rfc
         .path
@@ -59,7 +59,7 @@ pub(super) fn validate_rfc(rfc: &RfcIndex, config: &Config, result: &mut Validat
     validate_status_phase_constraints(rfc, config, result);
 
     for clause in &rfc.clauses {
-        let clause_path_display = config.display_path(&clause.path).display().to_string();
+        let clause_path_display = config.display_string(&clause.path);
         if clause.spec.since.is_none() {
             result.diagnostics.push(Diagnostic::new(
                 DiagnosticCode::W0102ClauseNoSince,
@@ -97,7 +97,7 @@ fn validate_status_phase_constraints(
 ) {
     let status = rfc.rfc.status;
     let phase = rfc.rfc.phase;
-    let path_display = config.display_path(&rfc.path).display().to_string();
+    let path_display = config.display_string(&rfc.path);
 
     if status == RfcStatus::Draft && phase == RfcPhase::Stable {
         result.diagnostics.push(Diagnostic::new(
@@ -139,13 +139,13 @@ pub(super) fn validate_clause_references(
                     "Superseded clause '{}' has no superseded_by target",
                     clause.spec.clause_id
                 ),
-                config.display_path(&clause.path).display().to_string(),
+                config.display_string(&clause.path),
             ));
         }
 
         if let Some(ref superseded_by) = clause.spec.superseded_by {
             let source = format!("{}:{}", rfc.rfc.rfc_id, clause.spec.clause_id);
-            let clause_path_display = config.display_path(&clause.path).display().to_string();
+            let clause_path_display = config.display_string(&clause.path);
             path_by_id.insert(source.clone(), clause_path_display.clone());
             if clause.spec.status != ClauseStatus::Superseded {
                 result.diagnostics.push(Diagnostic::new(
@@ -197,7 +197,7 @@ pub(super) fn validate_clause_references(
             let path = path_by_id
                 .get(cycle_start)
                 .cloned()
-                .unwrap_or_else(|| config.display_path(&config.rfc_dir()).display().to_string());
+                .unwrap_or_else(|| config.display_string(&config.rfc_dir()));
             result.diagnostics.push(Diagnostic::new(
                 DiagnosticCode::E0212ClauseSupersessionCycle,
                 format!("Clause supersession cycle detected: {}", cycle.join(" -> ")),

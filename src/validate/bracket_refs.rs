@@ -105,14 +105,14 @@ fn collect_rfc_text_sources<'a>(
     sources: &mut Vec<GovernedTextSource<'a>>,
 ) {
     for rfc in &index.rfcs {
-        let rfc_path = config.display_path(&rfc.path).display().to_string();
+        let rfc_path = config.display_string(&rfc.path);
         let rid = rfc.rfc.rfc_id.as_str();
         let warn_on_bare_text = rfc.rfc.status == RfcStatus::Draft;
         for clause in &rfc.clauses {
             sources.push(GovernedTextSource {
                 text: &clause.spec.text,
                 owner_id: rid,
-                path: config.display_path(&clause.path).display().to_string(),
+                path: config.display_string(&clause.path),
                 field: format!("{} content.text", clause.spec.clause_id),
                 policy: ScanPolicy {
                     scan_bare_text: true,
@@ -165,7 +165,7 @@ fn collect_adr_text_sources<'a>(
     sources: &mut Vec<GovernedTextSource<'a>>,
 ) {
     for adr in &index.adrs {
-        let adr_path = config.display_path(&adr.path).display().to_string();
+        let adr_path = config.display_string(&adr.path);
         let aid = adr.meta().id.as_str();
         let warn_on_bare_text = adr.meta().status == AdrStatus::Proposed;
         let c = &adr.spec.content;
@@ -241,7 +241,7 @@ fn collect_work_text_sources<'a>(
     sources: &mut Vec<GovernedTextSource<'a>>,
 ) {
     for work in &index.work_items {
-        let work_path = config.display_path(&work.path).display().to_string();
+        let work_path = config.display_string(&work.path);
         let wid = work.meta().id.as_str();
         let policy = ScanPolicy {
             scan_bare_text: true,

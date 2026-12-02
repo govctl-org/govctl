@@ -351,7 +351,7 @@ pub fn reject_legacy_json_storage(config: &Config) -> DiagnosticResult<()> {
         Diagnostic::io_error(
             "read RFC directory for legacy JSON scan",
             err,
-            config.display_path(&rfc_root).display().to_string(),
+            config.display_string(&rfc_root),
         )
     })?;
     let mut dirs = Vec::new();
@@ -360,7 +360,7 @@ pub fn reject_legacy_json_storage(config: &Config) -> DiagnosticResult<()> {
             Diagnostic::io_error(
                 "read RFC directory entry for legacy JSON scan",
                 err,
-                config.display_path(&rfc_root).display().to_string(),
+                config.display_string(&rfc_root),
             )
         })?;
         if entry.path().is_dir() {
@@ -390,7 +390,7 @@ fn reject_legacy_json_in_rfc_dir(config: &Config, rfc_dir: &Path) -> DiagnosticR
         Diagnostic::io_error(
             "read clause directory for legacy JSON scan",
             err,
-            config.display_path(&clauses_dir).display().to_string(),
+            config.display_string(&clauses_dir),
         )
     })?;
     let mut clauses = Vec::new();
@@ -399,7 +399,7 @@ fn reject_legacy_json_in_rfc_dir(config: &Config, rfc_dir: &Path) -> DiagnosticR
             Diagnostic::io_error(
                 "read clause directory entry for legacy JSON scan",
                 err,
-                config.display_path(&clauses_dir).display().to_string(),
+                config.display_string(&clauses_dir),
             )
         })?;
         let path = entry.path();
@@ -419,7 +419,7 @@ fn legacy_json_diagnostic(config: &Config, path: &Path) -> Diagnostic {
     Diagnostic::new(
         DiagnosticCode::E0505MigrationRequired,
         "Legacy RFC/clause JSON artifact storage is unsupported. Migrate this repository with a compatible earlier govctl version before upgrading.",
-        config.display_path(path).display().to_string(),
+        config.display_string(path),
     )
 }
 

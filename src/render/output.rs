@@ -37,7 +37,7 @@ pub(super) fn write_rendered_md(
                 Diagnostic::io_error(
                     "create render output directory",
                     err,
-                    config.display_path(parent).display().to_string(),
+                    config.display_string(parent),
                 )
             })?;
         }

@@ -42,7 +42,7 @@ pub(super) fn validate_artifact_file_names(
                     .display_path(&path.with_file_name(format!("{id}.toml")))
                     .display()
             ),
-            config.display_path(path).display().to_string(),
+            config.display_string(path),
         ));
     }
 }

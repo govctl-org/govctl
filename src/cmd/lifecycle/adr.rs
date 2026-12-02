@@ -123,12 +123,9 @@ pub fn accept_adr(
         ));
     }
 
-    if let Some(diagnostic) = validate_adr_projection(
-        &entry,
-        config.display_path(&entry.path).display().to_string(),
-    )
-    .into_iter()
-    .next()
+    if let Some(diagnostic) = validate_adr_projection(&entry, config.display_string(&entry.path))
+        .into_iter()
+        .next()
     {
         return Err(diagnostic);
     }

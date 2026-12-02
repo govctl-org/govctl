@@ -1,0 +1,31 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-02-005"
+title = "Remove remaining duplicated path display, edit field rules, and artifact directory names"
+status = "done"
+created = "2026-12-02"
+started = "2026-12-02"
+refs = ["RFC-0002:C-EDIT-FIELD-CONTRACT"]
+completed = "2026-12-02"
+
+[content]
+description = "Clear three small duplications left by the code audit: the repeated display_path(..).display().to_string() idiom, Work Item lifecycle-owned field hints in the edit commands that restate the generated edit rules, and the governed artifact directory names hard-coded in the agent hook path check. No user-visible behavior changes."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "non-test code converts a path for diagnostics through one Config helper instead of display_path(..).display().to_string()"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "edit commands decide which Work Item fields are lifecycle-owned from the generated edit rules"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "the agent hook path check derives governed artifact directories from ArtifactKind"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

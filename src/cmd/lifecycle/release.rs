@@ -17,7 +17,7 @@ pub fn cut_release(
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
     let releases_path = config.releases_path();
-    let releases_path_str = config.display_path(&releases_path).display().to_string();
+    let releases_path_str = config.display_string(&releases_path);
 
     validate_version(version).map_err(|_| {
         Diagnostic::new(
@@ -103,7 +103,7 @@ pub fn undo_release(
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
     let releases_path = config.releases_path();
-    let releases_path_str = config.display_path(&releases_path).display().to_string();
+    let releases_path_str = config.display_string(&releases_path);
 
     validate_version(expected_version).map_err(|_| {
         Diagnostic::new(

@@ -16,7 +16,7 @@ pub(super) fn validate_artifact_refs(
 
     // Validate RFC refs and supersedes
     for rfc in &index.rfcs {
-        let rfc_path_display = config.display_path(&rfc.path).display().to_string();
+        let rfc_path_display = config.display_string(&rfc.path);
         let rfc_ref_check = RefCheck {
             known_ids: &known_ids,
             owner_id: &rfc.rfc.rfc_id,
@@ -56,7 +56,7 @@ pub(super) fn validate_artifact_refs(
 
     // Validate ADR refs
     for adr in &index.adrs {
-        let adr_path_display = config.display_path(&adr.path).display().to_string();
+        let adr_path_display = config.display_string(&adr.path);
         let adr_ref_check = RefCheck {
             known_ids: &known_ids,
             owner_id: &adr.meta().id,
@@ -75,7 +75,7 @@ pub(super) fn validate_artifact_refs(
 
     // Validate Work Item refs
     for work in &index.work_items {
-        let work_path_display = config.display_path(&work.path).display().to_string();
+        let work_path_display = config.display_string(&work.path);
         let work_ref_check = RefCheck {
             known_ids: &known_ids,
             owner_id: &work.meta().id,

@@ -78,7 +78,7 @@ pub fn validate_project(index: &ProjectIndex, config: &Config) -> ValidationResu
 
     // Validate ADRs
     for adr in &index.adrs {
-        let adr_path_display = config.display_path(&adr.path).display().to_string();
+        let adr_path_display = config.display_string(&adr.path);
         if adr.meta().refs.is_empty() {
             result.diagnostics.push(Diagnostic::new(
                 DiagnosticCode::W0103AdrNoRefs,
