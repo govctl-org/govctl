@@ -74,10 +74,7 @@ pub(crate) fn reject_unmigrated_conformance(
         return Err(Diagnostic::new(
             crate::diagnostic::DiagnosticCode::E0505MigrationRequired,
             "Schema version 3 cannot load Conformance Cases. Run `govctl migrate`.",
-            config
-                .display_path(&config.conformance_dir())
-                .display()
-                .to_string(),
+            config.display_string(&config.conformance_dir()),
         ));
     }
     Ok(())
@@ -92,7 +89,7 @@ fn conformance_files_present(config: &Config) -> Result<bool, Diagnostic> {
             return Err(Diagnostic::io_error(
                 "read Conformance Case directory",
                 error,
-                config.display_path(&dir).display().to_string(),
+                config.display_string(&dir),
             ));
         }
     };
@@ -101,7 +98,7 @@ fn conformance_files_present(config: &Config) -> Result<bool, Diagnostic> {
             Diagnostic::io_error(
                 "read Conformance Case directory entry",
                 error,
-                config.display_path(&dir).display().to_string(),
+                config.display_string(&dir),
             )
         })?;
         if entry

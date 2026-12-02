@@ -14,7 +14,7 @@ pub use changelog::render_changelog;
 pub use show::{show_adr, show_clause, show_rfc, show_work};
 
 fn display_path_string(config: &Config, path: impl AsRef<Path>) -> String {
-    config.display_path(path.as_ref()).display().to_string()
+    config.display_string(path.as_ref())
 }
 
 fn artifact_not_found(

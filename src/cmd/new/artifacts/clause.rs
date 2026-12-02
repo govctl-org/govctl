@@ -75,7 +75,7 @@ pub(super) fn create(
             return Err(Diagnostic::io_error(
                 "read Clause storage metadata",
                 err,
-                config.display_path(&clause_path).display().to_string(),
+                config.display_string(&clause_path),
             ));
         }
     }

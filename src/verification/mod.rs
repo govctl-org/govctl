@@ -129,7 +129,7 @@ pub fn validate_work_item_verification(
             diagnostics.push(Diagnostic::new(
                 DiagnosticCode::E1002GuardNotFound,
                 format!("Work item references unknown verification guard: {guard_id}"),
-                config.display_path(&work_item.path).display().to_string(),
+                config.display_string(&work_item.path),
             ));
         }
     }
@@ -140,7 +140,7 @@ pub fn validate_work_item_verification(
             .collect();
     let mut seen_waivers = HashSet::new();
     for waiver in &work_item.spec.verification.waivers {
-        let work_path = config.display_path(&work_item.path).display().to_string();
+        let work_path = config.display_string(&work_item.path);
         if !seen_waivers.insert(waiver.guard.as_str()) {
             diagnostics.push(Diagnostic::new(
                 DiagnosticCode::E0401WorkSchemaInvalid,

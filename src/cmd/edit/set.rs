@@ -99,9 +99,42 @@ pub(super) fn apply_set_field(
     Ok(())
 }
 
+/// Whether the generated edit rules allow `set` on `fp`. Paths deeper than
+/// one nested field are left to the edit engine.
+fn rules_allow_set(artifact: ArtifactKind, fp: &FieldPath) -> bool {
+    let kind = artifact.as_str();
+    match fp.segments.as_slice() {
+        [field] => edit_rules::simple_field_supports_verb(kind, &field.name, edit_rules::Verb::Set),
+        [root, field] => edit_rules::nested_field_supports_verb(
+            kind,
+            &root.name,
+            &field.name,
+            edit_rules::Verb::Set,
+        ),
+        _ => true,
+    }
+}
+
+/// Reject `set` on a field the edit rules reserve for a lifecycle or tick
+/// verb, naming the verb to use. The rules decide which fields are reserved;
+/// [`verb_owned_hint`] only supplies the guidance text.
 fn reject_verb_owned_set(artifact: ArtifactKind, fp: &FieldPath, id: &str) -> DiagnosticResult<()> {
-    let path = fp.to_string();
-    let msg = match artifact {
+    if rules_allow_set(artifact, fp) {
+        return Ok(());
+    }
+    if let Some(message) = verb_owned_hint(artifact, fp) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0804FieldNotEditable,
+            format!("{message} (field: `{fp}`)"),
+            id,
+        ));
+    }
+    Ok(())
+}
+
+/// Guidance for a field whose value a lifecycle or tick verb owns.
+fn verb_owned_hint(artifact: ArtifactKind, fp: &FieldPath) -> Option<&'static str> {
+    match artifact {
         ArtifactKind::Rfc => match fp.as_simple() {
             Some("status") => Some(
                 "RFC status is lifecycle-owned. Use `govctl rfc finalize`, `govctl rfc deprecate`, or `govctl rfc supersede`.",
@@ -152,17 +185,48 @@ fn reject_verb_owned_set(artifact: ArtifactKind, fp: &FieldPath, id: &str) -> Di
                 None
             }
         }
-        ArtifactKind::Guard => None,
-        ArtifactKind::Conformance => None,
-    };
-
-    if let Some(message) = msg {
-        return Err(Diagnostic::new(
-            DiagnosticCode::E0804FieldNotEditable,
-            format!("{message} (field: `{path}`)"),
-            id,
-        ));
+        ArtifactKind::Guard | ArtifactKind::Conformance => None,
     }
+}
 
-    Ok(())
+#[cfg(test)]
+mod tests {
+    use super::{ArtifactKind, rules_allow_set, verb_owned_hint};
+    use crate::cmd::edit::path::parse_field_path;
+
+    /// Every field that has verb-owned guidance must be reserved by the edit
+    /// rules; otherwise the guidance would silently stop applying.
+    #[test]
+    fn every_hinted_field_is_reserved_by_the_edit_rules() -> crate::diagnostic::DiagnosticResult<()>
+    {
+        let hinted = [
+            (ArtifactKind::Rfc, "status"),
+            (ArtifactKind::Rfc, "phase"),
+            (ArtifactKind::Rfc, "version"),
+            (ArtifactKind::Clause, "status"),
+            (ArtifactKind::Clause, "superseded_by"),
+            (ArtifactKind::Clause, "since"),
+            (ArtifactKind::Adr, "status"),
+            (ArtifactKind::Adr, "superseded_by"),
+            (ArtifactKind::Adr, "alternatives[0].status"),
+            (ArtifactKind::Work, "status"),
+            (ArtifactKind::Work, "acceptance_criteria[0].status"),
+        ];
+        for (kind, path) in hinted {
+            let fp = parse_field_path(path)?;
+            assert!(
+                verb_owned_hint(kind, &fp).is_some(),
+                "{kind:?} {path} has no hint"
+            );
+            assert!(
+                !rules_allow_set(kind, &fp),
+                "{kind:?} {path} is settable by the rules"
+            );
+        }
+        assert!(rules_allow_set(
+            ArtifactKind::Work,
+            &parse_field_path("title")?
+        ));
+        Ok(())
+    }
 }

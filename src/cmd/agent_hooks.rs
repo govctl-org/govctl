@@ -220,7 +220,13 @@ fn is_lifecycle_managed_path(project_root: &Path, cwd: &Path, path: &Path) -> bo
         return false;
     }
     match components.next().and_then(|part| part.as_os_str().to_str()) {
-        Some("rfc" | "adr" | "work" | "guard" | "conformance") => true,
+        Some(name)
+            if crate::model::ArtifactKind::ALL
+                .iter()
+                .any(|kind| kind.dir_name() == name) =>
+        {
+            true
+        }
         Some("releases.toml") => components.next().is_none(),
         _ => false,
     }

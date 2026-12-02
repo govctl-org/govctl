@@ -137,7 +137,7 @@ pub fn installed_schema_diagnostics(config: &Config) -> Diagnostics {
     let mut diagnostics = Vec::new();
     for template in ARTIFACT_SCHEMA_TEMPLATES {
         let path = config.schema_dir().join(template.filename);
-        let display = config.display_path(&path).display().to_string();
+        let display = config.display_string(&path);
         match std::fs::read_to_string(&path) {
             Ok(existing) if normalized_text_eq(&existing, template.content) => {}
             Ok(_) => diagnostics.push(stale_schema_diagnostic(&display)),
@@ -178,7 +178,7 @@ pub fn validate_toml_value(
                 kind.display_name(),
                 err
             ),
-            config.display_path(artifact_path).display().to_string(),
+            config.display_string(artifact_path),
         )
     })?;
     validate_value(kind, config, artifact_path, &json_value)
@@ -190,9 +190,9 @@ fn validate_value(
     artifact_path: &Path,
     value: &Value,
 ) -> Result<(), Diagnostic> {
-    let artifact_display = config.display_path(artifact_path).display().to_string();
+    let artifact_display = config.display_string(artifact_path);
     let schema_path = config.schema_dir().join(kind.filename());
-    let schema_display = config.display_path(&schema_path).display().to_string();
+    let schema_display = config.display_string(&schema_path);
 
     let schema_text = if kind == ArtifactSchema::Conformance
         && config.schema.version < crate::cmd::migrate::CONFORMANCE_SCHEMA_VERSION

@@ -79,6 +79,18 @@ impl ArtifactKind {
         }
     }
 
+    /// The directory under the governance root that stores this kind.
+    /// Clauses live inside their RFC's directory.
+    pub fn dir_name(self) -> &'static str {
+        match self {
+            Self::Rfc | Self::Clause => "rfc",
+            Self::Adr => "adr",
+            Self::Work => "work",
+            Self::Guard => "guard",
+            Self::Conformance => "conformance",
+        }
+    }
+
     /// The kind whose resource name is `value`.
     pub fn parse(value: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == value)

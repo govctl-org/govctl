@@ -366,7 +366,7 @@ impl App {
             .rfcs
             .iter()
             .enumerate()
-            .find(|(_, rfc)| file == self.config.display_path(&rfc.path).display().to_string())
+            .find(|(_, rfc)| file == self.config.display_string(&rfc.path))
         {
             self.view = View::RfcDetail(idx);
             return;
@@ -380,9 +380,7 @@ impl App {
                     rfc.clauses
                         .iter()
                         .enumerate()
-                        .find(|(_, clause)| {
-                            file == self.config.display_path(&clause.path).display().to_string()
-                        })
+                        .find(|(_, clause)| file == self.config.display_string(&clause.path))
                         .map(|(clause_idx, _)| (rfc_idx, clause_idx))
                 })
         {
@@ -394,15 +392,17 @@ impl App {
             .adrs
             .iter()
             .enumerate()
-            .find(|(_, adr)| file == self.config.display_path(&adr.path).display().to_string())
+            .find(|(_, adr)| file == self.config.display_string(&adr.path))
         {
             self.view = View::AdrDetail(idx);
             return;
         }
-        if let Some((idx, _)) =
-            self.index.work_items.iter().enumerate().find(|(_, item)| {
-                file == self.config.display_path(&item.path).display().to_string()
-            })
+        if let Some((idx, _)) = self
+            .index
+            .work_items
+            .iter()
+            .enumerate()
+            .find(|(_, item)| file == self.config.display_string(&item.path))
         {
             self.view = View::WorkDetail(idx);
             return;
@@ -412,7 +412,7 @@ impl App {
             .guards
             .iter()
             .enumerate()
-            .find(|(_, guard)| file == self.config.display_path(&guard.path).display().to_string())
+            .find(|(_, guard)| file == self.config.display_string(&guard.path))
         {
             self.view = View::GuardDetail(idx);
             return;
@@ -422,7 +422,7 @@ impl App {
             .conformance_cases
             .iter()
             .enumerate()
-            .find(|(_, case)| file == self.config.display_path(&case.path).display().to_string())
+            .find(|(_, case)| file == self.config.display_string(&case.path))
         {
             self.view = View::ConformanceDetail(idx);
         }

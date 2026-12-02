@@ -16,7 +16,7 @@ pub struct LoadedDoc<T> {
 }
 
 pub(super) fn display_scope_for_dir(config: &Config, path: PathBuf) -> String {
-    config.display_path(&path).display().to_string()
+    config.display_string(&path)
 }
 
 /// Adapter contract for RFC/clause document-backed artifacts.

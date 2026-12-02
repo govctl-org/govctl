@@ -158,7 +158,6 @@ pub fn simple_field_supports_verb(artifact: &str, field: &str, verb: Verb) -> bo
     simple_field_rule(artifact, field).is_some_and(|rule| rule.verbs.contains(&verb.as_str()))
 }
 
-#[cfg(test)]
 pub fn nested_field_rule(
     artifact: &str,
     root: &str,
@@ -198,7 +197,6 @@ pub fn nested_status_list_spec(node: &NestedNodeRule) -> Option<NestedStatusList
     })
 }
 
-#[cfg(test)]
 pub fn nested_field_supports_verb(artifact: &str, root: &str, field: &str, verb: Verb) -> bool {
     nested_field_rule(artifact, root, field)
         .is_some_and(|rule| rule.node.verbs.contains(&verb.as_str()))

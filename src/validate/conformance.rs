@@ -48,7 +48,7 @@ pub(super) fn validate_cases_with_index(
 
     for entry in cases {
         let id = entry.meta().id.as_str();
-        let display = config.display_path(&entry.path).display().to_string();
+        let display = config.display_string(&entry.path);
         let expected_stem = entry.path.file_stem().and_then(|stem| stem.to_str());
         if expected_stem != Some(id) {
             diagnostics.push(invalid(
@@ -96,7 +96,7 @@ pub(super) fn validate_cases_with_index(
                         guard.meta().id,
                         reference
                     ),
-                    &config.display_path(&guard.path).display().to_string(),
+                    &config.display_string(&guard.path),
                 ));
             }
         }
@@ -128,7 +128,7 @@ pub(crate) fn validate_case_mutation(
         .map(String::as_str)
         .collect::<HashSet<_>>();
     let id = entry.meta().id.as_str();
-    let display = config.display_path(&entry.path).display().to_string();
+    let display = config.display_string(&entry.path);
     let mut diagnostics = Vec::new();
 
     if entry.path.file_stem().and_then(|stem| stem.to_str()) != Some(id) {
@@ -183,7 +183,7 @@ pub(crate) fn validate_case_mutation(
                     "Verification Guard '{}' cannot reference Conformance Case '{id}'",
                     guard.meta().id
                 ),
-                &config.display_path(&guard.path).display().to_string(),
+                &config.display_string(&guard.path),
             ));
         }
     }
@@ -200,7 +200,7 @@ fn validate_case_contents(
     diagnostics: &mut Vec<Diagnostic>,
 ) -> Option<PathBuf> {
     let id = entry.meta().id.as_str();
-    let display = config.display_path(&entry.path).display().to_string();
+    let display = config.display_string(&entry.path);
 
     if entry.meta().title.trim().is_empty() {
         diagnostics.push(invalid("Conformance Case title cannot be empty", &display));

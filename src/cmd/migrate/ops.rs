@@ -44,10 +44,10 @@ pub(super) fn execute_ops(config: &Config, ops: &[FileOp]) -> DiagnosticResult<(
     if stage_root.exists() || backup_root.exists() {
         let mut conflicts = Vec::new();
         if stage_root.exists() {
-            conflicts.push(config.display_path(&stage_root).display().to_string());
+            conflicts.push(config.display_string(&stage_root));
         }
         if backup_root.exists() {
-            conflicts.push(config.display_path(&backup_root).display().to_string());
+            conflicts.push(config.display_string(&backup_root));
         }
         return Err(Diagnostic::new(
             DiagnosticCode::E0504PathConflict,
@@ -55,7 +55,7 @@ pub(super) fn execute_ops(config: &Config, ops: &[FileOp]) -> DiagnosticResult<(
                 "Migration staging directories already exist: {}",
                 conflicts.join(", ")
             ),
-            config.display_path(gov_root).display().to_string(),
+            config.display_string(gov_root),
         ));
     }
 
@@ -171,7 +171,7 @@ fn retain_recovery_error(
     backup_root: &Path,
 ) -> Diagnostic {
     cleanup_dir(stage_root);
-    let backup_display = config.display_path(backup_root).display().to_string();
+    let backup_display = config.display_string(backup_root);
     Diagnostic::new(
         DiagnosticCode::E0903UnexpectedError,
         format!(

@@ -45,7 +45,7 @@ pub(super) fn write_new_artifact_toml_exclusive<T: Serialize>(
         return Err(Diagnostic::new(
             schema_error,
             format!("{kind} file already exists: {}", path.display()),
-            config.display_path(path).display().to_string(),
+            config.display_string(path),
         ));
     }
     let content = render_new_artifact_toml(config, path, value, schema, schema_error, label)?;

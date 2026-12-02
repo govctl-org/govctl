@@ -51,6 +51,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - commands that load all ADRs, Work Items, Guards, or Conformance Cases fail while any file of that kind is unloadable (WI-2026-12-02-004)
 - govctl check reports every unloadable file and still validates the artifacts that load (WI-2026-12-02-004)
 - govctl tui opens and lists unloadable files in its diagnostics view (WI-2026-12-02-004)
+- non-test code converts a path for diagnostics through one Config helper instead of display_path(..).display().to_string() (WI-2026-12-02-005)
+- edit commands decide which Work Item fields are lifecycle-owned from the generated edit rules (WI-2026-12-02-005)
+- the agent hook path check derives governed artifact directories from ArtifactKind (WI-2026-12-02-005)
 
 ### Removed
 

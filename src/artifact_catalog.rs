@@ -15,17 +15,6 @@ use std::time::UNIX_EPOCH;
 
 const CATALOG_SCHEMA_VERSION: i64 = 1;
 
-/// The directory that holds artifacts of `kind`.
-fn kind_dir(kind: ArtifactKind, config: &Config) -> PathBuf {
-    match kind {
-        ArtifactKind::Rfc | ArtifactKind::Clause => config.rfc_dir(),
-        ArtifactKind::Adr => config.adr_dir(),
-        ArtifactKind::Work => config.work_dir(),
-        ArtifactKind::Guard => config.guard_dir(),
-        ArtifactKind::Conformance => config.conformance_dir(),
-    }
-}
-
 #[derive(Debug, Clone)]
 pub(crate) struct CatalogRecord {
     pub(crate) kind: ArtifactKind,
@@ -127,10 +116,7 @@ fn load_cataloged_entry<T>(
     let entries = load_all(config)?;
     let found = entries.into_iter().find(|entry| entry_id(entry) == id);
     let Some(entry) = found else {
-        let location = config
-            .display_path(&kind_dir(kind, config))
-            .display()
-            .to_string();
+        let location = config.display_string(&config.artifact_dir(kind));
         return Err(Diagnostic::new(
             missing.code,
             format!("{} not found: {id}", missing.label),
@@ -445,7 +431,7 @@ fn scan_kind(config: &Config, kind: ArtifactKind) -> DiagnosticResult<Vec<Catalo
         | ArtifactKind::Conformance => {}
     }
 
-    let dir = kind_dir(kind, config);
+    let dir = config.artifact_dir(kind);
     if !dir.exists() {
         return Ok(vec![]);
     }
@@ -579,7 +565,7 @@ fn read_catalog_entry(config: &Config, path: &Path) -> DiagnosticResult<Option<C
     })?;
     Ok(Some(CatalogEntry {
         id: id.to_string(),
-        path: config.display_path(path).display().to_string(),
+        path: config.display_string(path),
         mtime_ns: mtime_ns(&metadata),
         size: i64::try_from(metadata.len()).unwrap_or(i64::MAX),
         source_hash: sha256_hex(&content),
@@ -709,8 +695,8 @@ text = "Catalog clause"
         let config = test_config(temp.path());
 
         assert!(ArtifactKind::parse("unknown").is_none());
-        assert_eq!(kind_dir(ArtifactKind::Rfc, &config), config.rfc_dir());
-        assert_eq!(kind_dir(ArtifactKind::Clause, &config), config.rfc_dir());
+        assert_eq!(config.artifact_dir(ArtifactKind::Rfc), config.rfc_dir());
+        assert_eq!(config.artifact_dir(ArtifactKind::Clause), config.rfc_dir());
 
         let record = CatalogRecord {
             kind: ArtifactKind::Work,

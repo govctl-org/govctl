@@ -137,7 +137,7 @@ pub fn scan_source_refs(config: &Config, index: &ProjectIndex) -> ScanResult {
                 result.diagnostics.push(Diagnostic::new(
                     DiagnosticCode::E0501ConfigInvalid,
                     format!("Source scan traversal failed: {error}"),
-                    config.display_path(project_root).display().to_string(),
+                    config.display_string(project_root),
                 ));
                 continue;
             }
@@ -146,7 +146,7 @@ pub fn scan_source_refs(config: &Config, index: &ProjectIndex) -> ScanResult {
             result.diagnostics.push(Diagnostic::new(
                 DiagnosticCode::E0501ConfigInvalid,
                 format!("Invalid source scan ignore rule: {error}"),
-                config.display_path(entry.path()).display().to_string(),
+                config.display_string(entry.path()),
             ));
         }
 
@@ -176,7 +176,7 @@ pub fn scan_source_refs(config: &Config, index: &ProjectIndex) -> ScanResult {
                 result.diagnostics.push(Diagnostic::io_error(
                     "read selected source file",
                     error,
-                    config.display_path(path).display().to_string(),
+                    config.display_string(path),
                 ));
                 continue;
             }
@@ -367,7 +367,7 @@ fn validate_reached_ignore_files(config: &Config, directory: &Path, result: &mut
             Err(error) => result.diagnostics.push(Diagnostic::io_error(
                 "read source scan ignore file",
                 error,
-                config.display_path(&path).display().to_string(),
+                config.display_string(&path),
             )),
         }
     }

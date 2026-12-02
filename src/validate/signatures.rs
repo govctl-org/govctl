@@ -30,13 +30,13 @@ pub(super) fn validate_rfc_signatures(
                         "Could not read rendered markdown: {} (hint: run `govctl rfc render`)",
                         e
                     ),
-                    config.display_path(&md_path).display().to_string(),
+                    config.display_string(&md_path),
                 ));
                 continue;
             }
         };
 
-        let md_path_display = config.display_path(&md_path).display().to_string();
+        let md_path_display = config.display_string(&md_path);
 
         // Extract signature from rendered markdown
         let Some(existing_sig) = extract_signature(&md_content) else {
