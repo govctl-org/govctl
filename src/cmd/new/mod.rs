@@ -7,6 +7,7 @@ use crate::ui;
 use crate::write::{WriteOp, create_dir_all, write_file};
 
 mod artifacts;
+pub(crate) use artifacts::write_new_artifact_toml_exclusive;
 mod skills;
 pub use artifacts::create;
 pub use skills::sync_skills;

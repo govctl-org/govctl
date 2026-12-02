@@ -28,7 +28,7 @@ pub(super) fn write_new_artifact_toml<T: Serialize>(
 
 /// Like [`write_new_artifact_toml`], but fails when any entry already occupies
 /// `path`, including a dangling symlink. [[RFC-0002:C-ARTIFACT-FILE]]
-pub(super) fn write_new_artifact_toml_exclusive<T: Serialize>(
+pub(crate) fn write_new_artifact_toml_exclusive<T: Serialize>(
     config: &Config,
     path: &Path,
     value: &T,

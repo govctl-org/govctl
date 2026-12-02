@@ -29,7 +29,7 @@ gov/
 ├── rfc/                  # RFC-NNNN/rfc.toml + clauses/*.toml
 ├── adr/                  # ADR-NNNN.toml
 ├── work/                 # WI-YYYY-MM-DD-NNN.toml
-├── guard/                # <slug>.toml verification guards
+├── guard/                # GUARD-NAME.toml verification guards
 └── releases.toml         # Release history
 ```
 

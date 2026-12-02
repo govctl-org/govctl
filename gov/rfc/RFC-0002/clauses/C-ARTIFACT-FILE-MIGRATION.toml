@@ -2,7 +2,7 @@
 
 [govctl]
 id = "C-ARTIFACT-FILE-MIGRATION"
-title = "ADR and Work Item file-name migration"
+title = "ADR, Work Item, and Guard file-name migration"
 kind = "normative"
 status = "active"
 since = "4.0.0"
@@ -11,10 +11,10 @@ since = "4.0.0"
 text = """
 Project schema version 6 MUST establish the file-name contract in [[RFC-0002:C-ARTIFACT-FILE]]. Migration from version 5 to version 6 MUST follow the transactional and dry-run behavior in [[RFC-0002:C-GLOBAL-COMMANDS]].
 
-Migration MUST rename each ADR and Work Item TOML file whose file name stem differs from its `id` field to `{id}.toml` in the same directory. The content of a renamed file MUST remain byte-for-byte unchanged. Migration MUST NOT modify an ADR or Work Item file whose stem already equals its ID, and MUST NOT rename files of any other artifact kind.
+Migration MUST rename each ADR, Work Item, and Guard TOML file whose file name stem differs from its `id` field to `{id}.toml` in the same directory. The content of a renamed file MUST remain byte-for-byte unchanged. Migration MUST NOT modify an ADR, Work Item, or Guard file whose stem already equals its ID, and MUST NOT rename files of any other artifact kind.
 
 Migration MUST fail without mutation, and its diagnostic MUST identify each affected file, when any of the following holds:
-- an ADR or Work Item file cannot be loaded;
+- an ADR, Work Item, or Guard file cannot be loaded;
 - two files in the same directory declare the same ID; or
 - the target path is occupied by a file other than the one being renamed.
 

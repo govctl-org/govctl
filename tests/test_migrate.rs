@@ -1136,3 +1136,70 @@ fn test_work_new_fails_when_a_dangling_symlink_occupies_the_id_path() -> TestRes
     assert!(fs::symlink_metadata(&link)?.file_type().is_symlink());
     Ok(())
 }
+
+/// A Guard named from its title slug, as `guard new` wrote before schema 6.
+fn slug_named_guard_project() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
+    let temp_dir = init_project()?;
+    run_commands(temp_dir.path(), &[&["guard", "new", "Slug guard"]])?;
+    let guard_dir = temp_dir.path().join("gov/guard");
+    fs::rename(
+        guard_dir.join("GUARD-SLUG-GUARD.toml"),
+        guard_dir.join("slug-guard.toml"),
+    )?;
+    Ok(temp_dir)
+}
+
+// [[RFC-0002:C-ARTIFACT-FILE-MIGRATION]]
+#[test]
+fn test_migrate_v5_renames_guard_files_to_ids() -> TestResult {
+    let temp_dir = slug_named_guard_project()?;
+    set_schema_version(temp_dir.path(), 5)?;
+    let guard_dir = temp_dir.path().join("gov/guard");
+    let before = fs::read(guard_dir.join("slug-guard.toml"))?;
+
+    let preview = run_commands(temp_dir.path(), &[&["migrate", "--dry-run"]])?;
+    assert!(
+        preview.contains("gov/guard/slug-guard.toml -> gov/guard/GUARD-SLUG-GUARD.toml"),
+        "{preview}"
+    );
+
+    let output = run_commands(temp_dir.path(), &[&["migrate"]])?;
+    assert!(!output.contains("error["), "{output}");
+    assert_eq!(fs::read(guard_dir.join("GUARD-SLUG-GUARD.toml"))?, before);
+    assert!(!guard_dir.join("slug-guard.toml").exists());
+    Ok(())
+}
+
+// [[RFC-0002:C-ARTIFACT-FILE]]
+#[test]
+fn test_check_rejects_a_guard_file_name_that_differs_from_its_id() -> TestResult {
+    let temp_dir = slug_named_guard_project()?;
+    let output = run_commands(temp_dir.path(), &[&["check"]])?;
+    assert!(
+        output.contains(
+            "error[E1001]: Guard GUARD-SLUG-GUARD must be stored in gov/guard/GUARD-SLUG-GUARD.toml"
+        ),
+        "{output}"
+    );
+    Ok(())
+}
+
+// [[RFC-0002:C-ARTIFACT-FILE]]: an occupied ID path, even a dangling
+// symlink, makes `guard new` fail without writing through it.
+#[cfg(unix)]
+#[test]
+fn test_guard_new_fails_when_the_id_path_is_occupied() -> TestResult {
+    let temp_dir = init_project()?;
+    let guard_dir = temp_dir.path().join("gov/guard");
+    fs::create_dir_all(&guard_dir)?;
+    let referent = temp_dir.path().join("referent.toml");
+    let link = guard_dir.join("GUARD-OCCUPIED.toml");
+    std::os::unix::fs::symlink(&referent, &link)?;
+
+    let output = run_commands(temp_dir.path(), &[&["guard", "new", "Occupied"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    assert!(output.contains("GUARD-OCCUPIED.toml"), "{output}");
+    assert!(!referent.exists());
+    assert!(fs::symlink_metadata(&link)?.file_type().is_symlink());
+    Ok(())
+}

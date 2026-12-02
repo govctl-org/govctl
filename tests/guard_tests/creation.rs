@@ -18,7 +18,7 @@ fn test_guard_new_scaffolds_file() -> common::TestResult {
         output
     );
 
-    let guard_path = temp_dir.path().join("gov/guard/clippy-lint.toml");
+    let guard_path = temp_dir.path().join("gov/guard/GUARD-CLIPPY-LINT.toml");
     assert!(guard_path.exists(), "guard file should be created");
 
     let content = fs::read_to_string(&guard_path)?;

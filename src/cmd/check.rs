@@ -120,6 +120,10 @@ pub(crate) fn collect_diagnostics(
         Ok(result) => {
             summary.guard_count = result.items.len();
             all_diagnostics.extend(result.warnings);
+            all_diagnostics.extend(crate::validate::artifact_files::validate_guard_file_names(
+                config,
+                &result.items,
+            ));
             let (guards_by_id, guard_diags) = verification::build_guard_index(result.items);
             all_diagnostics.extend(guard_diags);
             all_diagnostics.extend(verification::validate_guard_configuration(

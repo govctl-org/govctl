@@ -10,7 +10,7 @@ use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::model::{AdrStatus, ProjectIndex};
 
 mod adr_projection;
-mod artifact_files;
+pub(crate) mod artifact_files;
 mod artifact_refs;
 mod bracket_refs;
 pub(crate) mod conformance;
