@@ -1,5 +1,6 @@
 ---
 source: tests/test_move.rs
+assertion_line: 57
 expression: value
 ---
 $ govctl work new Test task
@@ -19,7 +20,7 @@ $ govctl work list all
 exit: 0
 
 $ govctl work move WI-<DATE>-001 active
-error[E0402]: No work item found matching: WI-<DATE>-001 (WI-<DATE>-001)
+error[E0402]: Work item not found: WI-<DATE>-001 (gov/work)
 exit: 1
 
 $ govctl work list all

@@ -157,7 +157,9 @@ fn test_move_by_work_item_id() -> common::TestResult {
 }
 
 #[test]
-fn test_move_falls_back_to_partial_filename_starting_with_wi() -> common::TestResult {
+/// [[RFC-0002:C-ARTIFACT-ARGUMENTS]]: a partial file name does not resolve;
+/// the exact ID and the file path do.
+fn test_move_rejects_a_partial_filename() -> common::TestResult {
     let temp_dir = init_project()?;
     let work_path = temp_dir.path().join("gov/work/WI-partial-custom.toml");
     fs::write(
@@ -179,10 +181,27 @@ description = "Partial filename lookup"
         &[
             &["work", "move", "WI-partial", "cancelled"],
             &["work", "get", "WI-2026-01-01-777", "status"],
+            &[
+                "work",
+                "move",
+                "gov/work/WI-partial-custom.toml",
+                "cancelled",
+            ],
+            &["work", "get", "WI-2026-01-01-777", "status"],
         ],
     )?;
-    assert!(output.contains("Moved WI-partial-custom.toml to cancelled"));
-    assert!(output.contains("$ govctl work get WI-2026-01-01-777 status\ncancelled"));
+    assert!(
+        output.contains("Work item not found: WI-partial"),
+        "{output}"
+    );
+    assert!(
+        output.contains("$ govctl work get WI-2026-01-01-777 status\nactive"),
+        "{output}"
+    );
+    assert!(
+        output.contains("Moved WI-partial-custom.toml to cancelled"),
+        "{output}"
+    );
     Ok(())
 }
 

@@ -27,7 +27,7 @@ pub fn move_item(
         if in_work_dir.exists() {
             in_work_dir
         } else {
-            // Try to find by partial name
+            // Otherwise the argument must be an exact Work Item ID.
             find_work_item_by_name(config, &file.to_string_lossy())?
         }
     };
@@ -192,56 +192,7 @@ fn valid_work_targets(status: WorkItemStatus) -> &'static str {
 }
 
 /// Find work item by partial name or ID
+/// Find a Work Item by its exact ID. [[RFC-0002:C-ARTIFACT-ARGUMENTS]]
 fn find_work_item_by_name(config: &Config, name: &str) -> DiagnosticResult<std::path::PathBuf> {
-    if name.starts_with("WI-") {
-        match crate::artifact_catalog::load_work_item_by_id(config, name) {
-            Ok(item) => return Ok(item.path),
-            Err(err) if err.code == DiagnosticCode::E0402WorkNotFound => {}
-            Err(err) => return Err(err),
-        }
-    }
-
-    let work_dir = &config.work_dir();
-
-    if !work_dir.exists() {
-        return Err(Diagnostic::new(
-            DiagnosticCode::E0405WorkDirNotFound,
-            format!("Work directory not found: {}", work_dir.display()),
-            work_dir.display().to_string(),
-        ));
-    }
-
-    let entries: Vec<_> = std::fs::read_dir(work_dir)
-        .map_err(|err| {
-            Diagnostic::io_error("read work directory", err, work_dir.display().to_string())
-        })?
-        .filter_map(Result::ok)
-        .filter(|e| {
-            e.path()
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(|n| n.contains(name))
-                .unwrap_or(false)
-        })
-        .collect();
-
-    match entries.len() {
-        0 => Err(Diagnostic::new(
-            DiagnosticCode::E0402WorkNotFound,
-            format!("No work item found matching: {name}"),
-            name,
-        )),
-        1 => Ok(entries[0].path()),
-        _ => {
-            let names: Vec<_> = entries
-                .iter()
-                .filter_map(|e| e.file_name().to_str().map(String::from))
-                .collect();
-            Err(Diagnostic::new(
-                DiagnosticCode::E0406WorkAmbiguousMatch,
-                format!("Multiple work items match '{}': {}", name, names.join(", ")),
-                name,
-            ))
-        }
-    }
+    crate::artifact_catalog::load_work_item_by_id(config, name).map(|item| item.path)
 }

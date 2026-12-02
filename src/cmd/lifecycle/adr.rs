@@ -25,7 +25,8 @@ fn replacement_adr_not_found(by: &str) -> Diagnostic {
 }
 
 fn adr_matches_lifecycle_lookup(entry: &AdrEntry, adr_id: &str) -> bool {
-    entry.spec.govctl.id == adr_id || entry.path.to_string_lossy().contains(adr_id)
+    // [[RFC-0002:C-ARTIFACT-ARGUMENTS]]: exact ID only.
+    entry.spec.govctl.id == adr_id
 }
 
 fn load_lifecycle_adr(config: &Config, adr_id: &str) -> DiagnosticResult<AdrEntry> {

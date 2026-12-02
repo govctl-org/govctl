@@ -1,15 +1,10 @@
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::model::ArtifactKind;
 
-/// The artifact kind an edit command targets.
-///
-/// Beyond [`ArtifactKind::from_id`], edits accept any ID containing `:` as a
-/// Clause and any other hyphenated name as a partial Work Item file name.
+/// The artifact kind an edit command targets, judged from the exact ID.
+/// [[RFC-0002:C-ARTIFACT-ARGUMENTS]]
 pub fn edit_target_kind(id: &str) -> Option<ArtifactKind> {
-    if id.contains(':') {
-        return Some(ArtifactKind::Clause);
-    }
-    ArtifactKind::from_id(id).or_else(|| id.contains('-').then_some(ArtifactKind::Work))
+    ArtifactKind::from_id(id)
 }
 
 pub fn unknown_artifact_error(id: &str) -> Diagnostic {

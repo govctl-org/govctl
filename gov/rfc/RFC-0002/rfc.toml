@@ -3,7 +3,7 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.3.0"
+version = "4.4.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "d89c1f58d6aaa626b5c08a31728dd68fdb181530a9ee65977734ad4f43e63679"
+signature = "ddbddbc89082b65e34a8c661541a7719d357feab14cf2f4746d0b56e8538ceb5"
 
 [[sections]]
 title = "Summary"
@@ -47,6 +47,7 @@ clauses = [
     "clauses/C-ARTIFACT-FILE.toml",
     "clauses/C-ARTIFACT-FILE-MIGRATION.toml",
     "clauses/C-ARTIFACT-LOADING.toml",
+    "clauses/C-ARTIFACT-ARGUMENTS.toml",
 ]
 
 [[sections]]
@@ -55,6 +56,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.4.0"
+date = "2026-12-02"
+notes = "Resolve artifact arguments by exact ID only"
+changed = ["Artifact arguments resolve only by exact ID"]
 
 [[changelog]]
 version = "4.3.0"

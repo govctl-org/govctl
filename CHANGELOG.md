@@ -10,6 +10,15 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ## [Unreleased]
 
+### Changed
+
+- ADR lifecycle commands and edit, get, and show commands resolve an artifact argument only when it equals the artifact's ID (WI-2026-12-02-008)
+- work move accepts an exact Work Item ID or a path to a Work Item file, and no longer matches part of a file name (WI-2026-12-02-008)
+
+### Removed
+
+- treating any hyphenated argument as a Work Item in edit commands (WI-2026-12-02-008)
+
 ## [0.23.0] - 2026-12-02
 
 0.23.0 names every ADR, Work Item, and Guard file by its ID, so editing a

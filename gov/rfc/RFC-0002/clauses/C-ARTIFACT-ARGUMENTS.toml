@@ -1,0 +1,17 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-ARTIFACT-ARGUMENTS"
+title = "Artifact arguments"
+kind = "normative"
+status = "active"
+since = "4.4.0"
+
+[content]
+text = """
+A command argument that names an artifact MUST resolve only to the artifact whose ID equals the argument exactly. A command MUST NOT resolve it by substring, prefix, case-insensitive comparison, or file name. When no artifact has that ID, the command MUST fail and MUST NOT act on any other artifact.
+
+`govctl work move` MAY also accept a path to a Work Item file in place of its ID.
+
+**Rationale:**
+Partial matching can pick an artifact the user did not mean, which is harmful for lifecycle commands that cannot be undone by editing."""
