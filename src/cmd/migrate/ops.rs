@@ -269,7 +269,13 @@ fn move_no_replace_with(
     let staged = tempfile::Builder::new()
         .prefix(".govctl-move-")
         .make_in(parent, |path| fs::hard_link(from, path))
-        .map_err(MoveError::Io)?;
+        .map_err(|err| {
+            if links_unsupported(&err) {
+                MoveError::LinksUnsupported(err)
+            } else {
+                MoveError::Io(err)
+            }
+        })?;
     fs::remove_file(from).map_err(MoveError::Io)?;
     before_claim();
     let Err(claim) = fs::hard_link(staged.path(), to) else {
@@ -307,7 +313,31 @@ enum MoveError {
         restore: io::Error,
         kept: PathBuf,
     },
+    /// The first hard link failed in a way that means the file system does
+    /// not support or allow hard links. Nothing was renamed for this file.
+    LinksUnsupported(io::Error),
     Io(io::Error),
+}
+
+/// Whether a failed hard link means the file system does not support or
+/// allow hard links. FAT and some network mounts report `ENOTSUP` or
+/// `EOPNOTSUPP` (not always mapped to `Unsupported`, e.g. on macOS) or
+/// `EPERM`; Windows reports `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`.
+fn links_unsupported(err: &io::Error) -> bool {
+    #[cfg(target_os = "macos")]
+    const UNSUPPORTED_CODES: &[i32] = &[45, 102];
+    #[cfg(target_os = "linux")]
+    const UNSUPPORTED_CODES: &[i32] = &[95];
+    #[cfg(windows)]
+    const UNSUPPORTED_CODES: &[i32] = &[1, 50];
+    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+    const UNSUPPORTED_CODES: &[i32] = &[];
+    matches!(
+        err.kind(),
+        io::ErrorKind::Unsupported | io::ErrorKind::PermissionDenied
+    ) || err
+        .raw_os_error()
+        .is_some_and(|code| UNSUPPORTED_CODES.contains(&code))
 }
 
 fn rename_error(from: &Path, to: &Path, err: MoveError) -> Diagnostic {
@@ -331,6 +361,14 @@ fn rename_error(from: &Path, to: &Path, err: MoveError) -> Diagnostic {
                 kept.display()
             ),
             kept.display().to_string(),
+        ),
+        MoveError::LinksUnsupported(err) => Diagnostic::new(
+            DiagnosticCode::E0901IoError,
+            format!(
+                "Cannot create a hard link next to {} ({err}). govctl migrate renames files through hard links so it never overwrites a file, and this file system may not support or allow them. Migration stopped before renaming this file. Run govctl migrate in a clone on a file system that supports hard links, or rename the files listed by `govctl migrate --dry-run` by hand.",
+                from.display()
+            ),
+            from.display().to_string(),
         ),
         MoveError::Io(err) => io_error(from, "rename migrated file", err),
     }

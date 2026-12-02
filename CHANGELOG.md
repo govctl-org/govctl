@@ -19,6 +19,10 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 - treating any hyphenated argument as a Work Item in edit commands (WI-2026-12-02-008)
 
+### Fixed
+
+- when the first hard link of a migration rename fails because the file system does not support or allow hard links, govctl migrate reports that cause, states that it stopped before renaming the file, and names the remedies (WI-2026-12-03-001)
+
 ## [0.23.0] - 2026-12-02
 
 0.23.0 names every ADR, Work Item, and Guard file by its ID, so editing a

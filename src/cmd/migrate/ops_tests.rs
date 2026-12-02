@@ -363,3 +363,32 @@ fn move_reports_where_content_is_kept_when_the_source_cannot_be_restored()
     assert_eq!(fs::read_to_string(&target)?, "occupant");
     Ok(())
 }
+
+#[test]
+fn unsupported_hard_links_get_an_explanatory_diagnostic() {
+    use std::io;
+    for kind in [io::ErrorKind::Unsupported, io::ErrorKind::PermissionDenied] {
+        assert!(super::links_unsupported(&io::Error::from(kind)), "{kind:?}");
+    }
+    assert!(!super::links_unsupported(&io::Error::from(
+        io::ErrorKind::NotFound
+    )));
+
+    let diagnostic = super::rename_error(
+        Path::new("gov/adr/ADR-0001-slug.toml"),
+        Path::new("gov/adr/ADR-0001.toml"),
+        super::MoveError::LinksUnsupported(io::Error::from(io::ErrorKind::Unsupported)),
+    );
+    assert_eq!(diagnostic.code, DiagnosticCode::E0901IoError);
+    assert!(
+        diagnostic
+            .message
+            .contains("hard link next to gov/adr/ADR-0001-slug.toml")
+    );
+    assert!(
+        diagnostic
+            .message
+            .contains("file system that supports hard links")
+    );
+    assert!(diagnostic.message.contains("govctl migrate --dry-run"));
+}
