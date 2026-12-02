@@ -33,6 +33,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - govctl migrate from schema version 5 renames each mismatched ADR and Work Item file to {id}.toml with unchanged content and bumps the schema version to 6 (WI-2026-12-01-001)
 - migration fails without mutation on an unloadable file, a duplicate ID, or an occupied target, and dry-run reports each planned rename (WI-2026-12-01-001)
 - a test checks that the bundled JSON Schema ID patterns match the shared ID patterns (WI-2026-12-02-002)
+- the failure names every unloadable file of the kinds the command loads (WI-2026-12-02-004)
 
 ### Changed
 
@@ -47,6 +48,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - rendering links, reference validation, the reference hierarchy, and conformance trace targets classify IDs through ArtifactKind::from_id (WI-2026-12-02-002)
 - Conformance Cases load through the shared artifact directory loader (WI-2026-12-02-003)
 - conformance commands still fail when any Conformance Case file cannot be loaded (WI-2026-12-02-003)
+- commands that load all ADRs, Work Items, Guards, or Conformance Cases fail while any file of that kind is unloadable (WI-2026-12-02-004)
+- govctl check reports every unloadable file and still validates the artifacts that load (WI-2026-12-02-004)
+- govctl tui opens and lists unloadable files in its diagnostics view (WI-2026-12-02-004)
 
 ### Removed
 

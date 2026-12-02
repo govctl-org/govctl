@@ -4,12 +4,20 @@ use crate::config::Config;
 use crate::diagnostic::Diagnostic;
 use crate::model::ProjectIndex;
 
-/// Load full project index (RFCs, ADRs, Work Items)
+/// Load the full project index. Fails, naming every unloadable artifact file,
+/// when any file cannot be loaded. [[RFC-0002:C-ARTIFACT-LOADING]]
 pub fn load_project(config: &Config) -> Result<ProjectIndex, Vec<Diagnostic>> {
-    load_project_with_warnings(config).map(|r| r.index)
+    let result = load_project_with_warnings(config)?;
+    if result.warnings.is_empty() {
+        Ok(result.index)
+    } else {
+        Err(result.warnings)
+    }
 }
 
-/// Load full project index, returning both the index and any parse warnings
+/// Load the project index from every file that loads, plus a diagnostic for
+/// each artifact file that cannot. Only callers that report those diagnostics,
+/// such as `govctl check`, may use the partial index.
 pub fn load_project_with_warnings(config: &Config) -> Result<ProjectLoadResult, Vec<Diagnostic>> {
     reject_unmigrated_conformance(config).map_err(|error| vec![error])?;
     let mut index = ProjectIndex::default();
@@ -37,13 +45,10 @@ pub fn load_project_with_warnings(config: &Config) -> Result<ProjectLoadResult, 
         Err(e) => errors.push(e),
     }
 
-    // [[RFC-0008:C-VALIDATION]]: an unloadable Case is an error, not a
-    // warning, so no command runs on a trace graph that silently lacks it.
-    // Every such file is reported.
     match crate::parse::load_conformance_cases_with_warnings(config) {
         Ok(result) => {
             index.conformance_cases = result.items;
-            errors.extend(result.warnings);
+            warnings.extend(result.warnings);
         }
         Err(e) => errors.push(e),
     }

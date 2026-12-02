@@ -1,0 +1,33 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0077"
+title = "Fail commands on unloadable artifact files"
+status = "accepted"
+date = "2026-12-02"
+refs = ["RFC-0002:C-ARTIFACT-LOADING"]
+
+[content]
+context = "Only govctl check, describe --context, and deletion looked at the diagnostics for artifact files that could not be loaded. About 25 other call sites dropped them, so an unparseable ADR, Work Item, or Guard file simply vanished: lists were short, status counts and rendered docs were wrong, release notes could omit a finished Work Item, references to it reported not found, and deletion could miss a referrer inside it. Conformance Cases already failed closed under [[RFC-0008:C-VALIDATION]]."
+decision = "Commands that load every artifact of a kind fail while any file of that kind is unloadable and name every such file. govctl check keeps reporting each unloadable file and validating the rest, so the repair list is complete. The TUI is the exception: it opens and lists the unloadable files in its diagnostics view, because failing to open would hide the very report that names them. [[RFC-0002:C-ARTIFACT-LOADING]] defines the behavior."
+consequences = "A repository with an unparseable artifact file can no longer list, render, release, or plan until the file is repaired by hand; govctl cannot edit a file it cannot parse in any case. Repositories that pass govctl check see no change, which is why [[RFC-0002]] takes a minor version."
+
+[[content.alternatives]]
+text = "Warn and continue in every command"
+status = "rejected"
+pros = ["One broken file never blocks unrelated work"]
+cons = ["Release, deletion, and reference checks still succeed on incomplete data, only with a warning that is easy to miss in scripts"]
+rejection_reason = "A warning does not stop a command from producing a wrong result"
+
+[[content.alternatives]]
+text = "Warn in display commands and fail in commands that need the full set"
+status = "rejected"
+pros = ["Lists and status stay usable while correctness-sensitive commands are protected"]
+cons = ["Every command needs a classification that must be kept current as commands change, and display output is still silently short"]
+rejection_reason = "The per-command split is a second rule set to maintain, for a state that check already reports and that is fixed by repairing one file"
+
+[[content.alternatives]]
+text = "Fail every command that loads a kind with an unloadable file"
+status = "accepted"
+pros = ["One rule for every artifact kind, matching Conformance Cases, and no command answers about a project that is not the real one"]
+cons = ["A single broken file blocks commands such as work list until it is repaired by hand"]

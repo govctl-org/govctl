@@ -4,7 +4,7 @@ use crate::config::Config;
 use crate::diagnostic::{
     Diagnostic, DiagnosticCode, DiagnosticLevel, DiagnosticResult, Diagnostics,
 };
-use crate::parse::{load_guard, load_guards_with_warnings};
+use crate::parse::load_guard;
 use crate::ui;
 use crate::verification;
 use crate::write::WriteOp;
@@ -364,10 +364,8 @@ fn guard_requirement_failure(work_id: &str, errors: &[String]) -> Diagnostic {
 fn load_guard_context(
     config: &Config,
 ) -> DiagnosticResult<(HashMap<String, crate::model::GuardEntry>, Diagnostics)> {
-    let guard_result = load_guards_with_warnings(config)?;
-    let mut diagnostics = guard_result.warnings;
-    let (guards_by_id, guard_diags) = verification::build_guard_index(guard_result.items);
-    diagnostics.extend(guard_diags);
+    let guards = crate::parse::load_guards(config)?;
+    let (guards_by_id, mut diagnostics) = verification::build_guard_index(guards);
     diagnostics.extend(verification::validate_verification_config(
         config,
         &guards_by_id,

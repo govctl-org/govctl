@@ -10,7 +10,7 @@ use crate::cmd::output::{print_json_array, table_with_bold_headers};
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
 use crate::load::load_rfcs;
-use crate::parse::{load_adrs, load_guards_with_warnings, load_work_items};
+use crate::parse::{load_adrs, load_work_items};
 use comfy_table::Cell;
 use registry::{
     get_allowed_tags, has_allowed_tag, read_config_table, set_allowed_tags, validate_tag_format,
@@ -165,8 +165,7 @@ fn build_tag_usage_map(config: &Config) -> DiagnosticResult<HashMap<String, usiz
         increment_tag_usage(&mut usage, &item.spec.govctl.tags);
     }
 
-    let guard_result = load_guards_with_warnings(config)?;
-    for guard in &guard_result.items {
+    for guard in &crate::parse::load_guards(config)? {
         increment_tag_usage(&mut usage, &guard.spec.govctl.tags);
     }
     for case in crate::parse::load_conformance_cases(config)? {

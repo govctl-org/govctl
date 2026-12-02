@@ -11,7 +11,7 @@ mod ui;
 
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLevel, DiagnosticResult};
-use crate::load::load_project;
+use crate::load::load_project_with_warnings;
 use crossterm::{
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
@@ -43,7 +43,11 @@ fn project_load_error(diags: Vec<Diagnostic>, gov_root: &std::path::Path) -> Dia
 pub fn run(config: &Config) -> DiagnosticResult<()> {
     // Load project data
     let index =
-        load_project(config).map_err(|diags| project_load_error(diags, &config.gov_root))?;
+        // [[RFC-0002:C-ARTIFACT-LOADING]]: the TUI opens on the files that load;
+        // its diagnostics view names every unloadable file.
+        load_project_with_warnings(config)
+            .map_err(|diags| project_load_error(diags, &config.gov_root))?
+            .index;
 
     // Setup terminal
     enable_raw_mode().map_err(|err| terminal_error("enable raw mode", err))?;

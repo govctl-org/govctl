@@ -13,15 +13,49 @@ use crate::schema::ArtifactSchema;
 use crate::write::WriteOp;
 use std::path::Path;
 
-/// Result of loading items: successfully loaded items plus any warnings
+/// Result of loading items: successfully loaded items plus a diagnostic for
+/// each file that could not be loaded.
 pub struct LoadResult<T> {
     pub items: Vec<T>,
     pub warnings: Vec<Diagnostic>,
 }
 
+impl<T> LoadResult<T> {
+    /// The items, or an error naming every file that could not be loaded.
+    /// [[RFC-0002:C-ARTIFACT-LOADING]]
+    pub fn into_complete(self) -> Result<Vec<T>, Diagnostic> {
+        match combine_load_failures(self.warnings) {
+            Some(failure) => Err(failure),
+            None => Ok(self.items),
+        }
+    }
+}
+
+/// One diagnostic that names every unloadable file, or `None` when all loaded.
+/// [[RFC-0002:C-ARTIFACT-LOADING]]
+pub fn combine_load_failures(mut failures: Vec<Diagnostic>) -> Option<Diagnostic> {
+    if failures.len() <= 1 {
+        return failures.pop();
+    }
+    let first = &failures[0];
+    let listed: Vec<String> = failures
+        .iter()
+        .map(|failure| format!("{}: {}", failure.file, failure.message))
+        .collect();
+    Some(Diagnostic::new(
+        first.code,
+        format!(
+            "{} artifact files cannot be loaded:\n  {}",
+            failures.len(),
+            listed.join("\n  ")
+        ),
+        first.file.clone(),
+    ))
+}
+
 /// Load all ADRs from the adr directory
 pub fn load_adrs(config: &Config) -> Result<Vec<AdrEntry>, Diagnostic> {
-    load_adrs_with_warnings(config).map(|r| r.items)
+    load_adrs_with_warnings(config)?.into_complete()
 }
 
 /// Load all ADRs, returning both items and parse warnings
@@ -70,7 +104,7 @@ pub fn write_adr(
 
 /// Load all work items from the work directory
 pub fn load_work_items(config: &Config) -> Result<Vec<WorkItemEntry>, Diagnostic> {
-    load_work_items_with_warnings(config).map(|r| r.items)
+    load_work_items_with_warnings(config)?.into_complete()
 }
 
 /// Load all work items, returning both items and parse warnings
@@ -87,7 +121,7 @@ pub fn load_work_items_with_warnings(
 
 /// Load all verification guards from the guard directory.
 pub fn load_guards(config: &Config) -> Result<Vec<GuardEntry>, Diagnostic> {
-    load_guards_with_warnings(config).map(|r| r.items)
+    load_guards_with_warnings(config)?.into_complete()
 }
 
 /// Load all verification guards, returning both items and parse warnings.
@@ -168,12 +202,9 @@ pub fn write_guard(
 ///
 /// Fails when any Case file cannot be loaded, so no command acts on a trace
 /// graph that silently lacks a Case. [[RFC-0008:C-VALIDATION]]
+/// [[RFC-0002:C-ARTIFACT-LOADING]]
 pub fn load_conformance_cases(config: &Config) -> Result<Vec<ConformanceEntry>, Diagnostic> {
-    let result = load_conformance_cases_with_warnings(config)?;
-    match result.warnings.into_iter().next() {
-        Some(first) => Err(first),
-        None => Ok(result.items),
-    }
+    load_conformance_cases_with_warnings(config)?.into_complete()
 }
 
 /// Load all Conformance Cases, returning both items and a diagnostic for

@@ -9,7 +9,6 @@ use crate::ListOutputFormat;
 use crate::config::Config;
 use crate::diagnostic::{DiagnosticResult, Diagnostics};
 use crate::load::load_project;
-use crate::parse::load_guards_with_warnings;
 use resources::{list_adrs, list_clauses, list_guards, list_rfcs, list_work_items};
 
 /// List artifacts
@@ -24,9 +23,9 @@ pub fn list(
 ) -> DiagnosticResult<Diagnostics> {
     let output = output::resolve_list_output(output);
     if target == ArtifactKind::Guard {
-        let result = load_guards_with_warnings(config)?;
-        list_guards(&result.items, filter, limit, output, tags)?;
-        return Ok(result.warnings);
+        let guards = crate::parse::load_guards(config)?;
+        list_guards(&guards, filter, limit, output, tags)?;
+        return Ok(vec![]);
     }
 
     let index = match load_project(config) {

@@ -1,0 +1,21 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-ARTIFACT-LOADING"
+title = "Unloadable artifact files"
+kind = "normative"
+status = "active"
+since = "4.1.0"
+
+[content]
+text = """
+An artifact file is unloadable when it cannot be read, cannot be parsed, or does not satisfy its schema.
+
+`govctl check` MUST report an error for every unloadable artifact file and MUST continue validating the artifacts that load.
+
+Any other command that loads every artifact of a kind MUST fail when any file of that kind is unloadable, before it changes any file, and its diagnostics MUST identify every unloadable file of the kinds it loads. Such a command MUST NOT complete as if an unloadable file were absent.
+
+`govctl tui` MAY open while artifact files are unloadable, provided its diagnostics view reports every unloadable file. The agent `SessionStart` hook follows [[RFC-0002:C-AGENT-INTEGRATION]] when governance state cannot be loaded.
+
+**Rationale:**
+A command that skips an unreadable file reports an answer about a project that does not exist: release notes without a finished Work Item, a deletion that misses a referrer, a list that is quietly short. Failing names the file so it can be repaired."""

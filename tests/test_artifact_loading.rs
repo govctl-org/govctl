@@ -1,0 +1,77 @@
+//! [[RFC-0002:C-ARTIFACT-LOADING]]: unloadable artifact files.
+
+mod common;
+
+use common::{TestResult, init_project, run_commands};
+use std::fs;
+
+/// Two unparseable ADRs next to a valid one, plus one unparseable Work Item
+/// and one unparseable Guard.
+fn project_with_unloadable_files() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
+    let temp_dir = init_project()?;
+    run_commands(temp_dir.path(), &[&["adr", "new", "Valid decision"]])?;
+    let gov = temp_dir.path().join("gov");
+    fs::write(gov.join("adr/ADR-0098.toml"), "not = [valid")?;
+    fs::write(gov.join("adr/ADR-0099.toml"), "also = [bad")?;
+    fs::write(gov.join("work/WI-2026-01-01-001.toml"), "broken = [")?;
+    fs::create_dir_all(gov.join("guard"))?;
+    fs::write(gov.join("guard/broken.toml"), "broken = [")?;
+    Ok(temp_dir)
+}
+
+#[test]
+fn list_commands_fail_and_name_every_unloadable_file_of_their_kind() -> TestResult {
+    let temp_dir = project_with_unloadable_files()?;
+
+    let adrs = run_commands(temp_dir.path(), &[&["adr", "list"]])?;
+    assert!(adrs.contains("exit: 1"), "{adrs}");
+    assert!(
+        adrs.contains("ADR-0098.toml") && adrs.contains("ADR-0099.toml"),
+        "{adrs}"
+    );
+    assert!(
+        !adrs.contains("Valid decision"),
+        "a partial list must not be printed: {adrs}"
+    );
+
+    let work = run_commands(temp_dir.path(), &[&["work", "list"]])?;
+    assert!(work.contains("exit: 1"), "{work}");
+    assert!(work.contains("WI-2026-01-01-001.toml"), "{work}");
+
+    let guards = run_commands(temp_dir.path(), &[&["guard", "list"]])?;
+    assert!(guards.contains("exit: 1"), "{guards}");
+    assert!(guards.contains("broken.toml"), "{guards}");
+    Ok(())
+}
+
+#[test]
+fn commands_that_change_files_fail_before_writing() -> TestResult {
+    let temp_dir = project_with_unloadable_files()?;
+    let work_dir = temp_dir.path().join("gov/work");
+    let before = fs::read_dir(&work_dir)?.count();
+
+    let output = run_commands(temp_dir.path(), &[&["work", "new", "Must not be created"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    assert!(output.contains("WI-2026-01-01-001.toml"), "{output}");
+    assert_eq!(fs::read_dir(&work_dir)?.count(), before);
+    Ok(())
+}
+
+#[test]
+fn check_reports_every_unloadable_file_and_keeps_validating() -> TestResult {
+    let temp_dir = project_with_unloadable_files()?;
+
+    let output = run_commands(temp_dir.path(), &[&["check"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    for file in [
+        "ADR-0098.toml",
+        "ADR-0099.toml",
+        "WI-2026-01-01-001.toml",
+        "broken.toml",
+    ] {
+        assert!(output.contains(file), "{file} missing from: {output}");
+    }
+    // The valid ADR still loads and is validated: its placeholder context is reported.
+    assert!(output.contains("W0113"), "{output}");
+    Ok(())
+}
