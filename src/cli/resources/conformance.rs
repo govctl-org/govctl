@@ -33,6 +33,9 @@ pub(crate) enum ConformanceCommand {
         /// Explicit CONF-* identifier
         #[arg(long)]
         id: Option<String>,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
     /// Edit a Conformance Case through canonical logical paths
     Edit(CommonEditArgs),

@@ -15,13 +15,20 @@ mod ops;
 use ops::{FileOp, execute_ops, preview_ops};
 
 /// Latest schema version. Bump when adding a new migration step.
-pub const CURRENT_SCHEMA_VERSION: u32 = 6;
+pub const CURRENT_SCHEMA_VERSION: u32 = 7;
 /// Oldest project schema accepted by this binary.
 pub const MIN_SUPPORTED_SCHEMA_VERSION: u32 = 3;
 /// First schema version with Conformance Case storage and validation.
-/// Versions from here up to the current one must migrate before normal
-/// commands run. [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]
+/// Versions from here up to [`REQUIRED_SCHEMA_VERSION`] must migrate before
+/// normal commands run. [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]
 pub const CONFORMANCE_SCHEMA_VERSION: u32 = 4;
+/// Oldest schema version, from version 4 on, that normal commands accept
+/// without migrating; later versions are optional upgrades.
+/// [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]
+pub const REQUIRED_SCHEMA_VERSION: u32 = 6;
+/// First schema version that allows facet tags and artifact links.
+/// [[RFC-0002:C-FACET-TAGS]] [[RFC-0011:C-LINKS]]
+pub const FACET_TAG_SCHEMA_VERSION: u32 = 7;
 /// First schema version that requires ADR and Work Item files named by ID.
 /// [[RFC-0002:C-ARTIFACT-FILE]]
 pub const ARTIFACT_FILE_NAME_SCHEMA_VERSION: u32 = 6;
@@ -79,7 +86,19 @@ const MIGRATIONS: &[MigrationStep] = &[
         name: "name ADR, Work Item, and Guard files by ID",
         plan_fn: plan_v5_to_v6,
     },
+    MigrationStep {
+        from: 6,
+        to: 7,
+        name: "enable facet tags and artifact links",
+        plan_fn: plan_v6_to_v7,
+    },
 ];
+
+/// Schema 7 only adds optional capabilities: no artifact changes.
+/// [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]
+fn plan_v6_to_v7(_config: &Config) -> DiagnosticResult<Vec<FileOp>> {
+    Ok(vec![])
+}
 
 fn plan_v3_to_v4(config: &Config) -> DiagnosticResult<Vec<FileOp>> {
     validate_prospective_conformance_cases(config)?;

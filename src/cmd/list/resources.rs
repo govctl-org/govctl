@@ -212,8 +212,5 @@ where
     if required.is_empty() {
         return;
     }
-    items.retain(|item| {
-        let item_tags = tags_for(item);
-        required.iter().all(|tag| item_tags.contains(tag))
-    });
+    items.retain(|item| crate::cmd::tag::facets::tags_match(required, tags_for(item)));
 }

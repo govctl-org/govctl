@@ -15,10 +15,11 @@ impl ToPlan for GuardCommand {
             GuardCommand::Show(args) => {
                 Ok(compile_common_show(cmd::edit::ArtifactKind::Guard, args))
             }
-            GuardCommand::New { title } => Ok(plan_create(
+            GuardCommand::New { title, tags } => Ok(plan_create(
                 ArtifactKind::Guard,
                 CreateOp::Guard {
                     title: title.clone(),
+                    tags: tags.clone(),
                 },
             )),
             GuardCommand::Edit(args) => compile_common_edit(args),

@@ -39,6 +39,7 @@ impl ToPlan for ConformanceCommand {
                 requirements,
                 guards,
                 id,
+                tags,
             } => BuiltinOp::ConformanceNew {
                 title: title.clone(),
                 path: path.clone(),
@@ -46,6 +47,7 @@ impl ToPlan for ConformanceCommand {
                 requirements: requirements.clone(),
                 guards: guards.clone(),
                 id: id.clone(),
+                tags: tags.clone(),
             },
             ConformanceCommand::Edit(args) => BuiltinOp::ConformanceEdit {
                 id: args.id.clone(),

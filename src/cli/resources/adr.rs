@@ -55,6 +55,9 @@ NOTES:
     New {
         /// ADR title
         title: String,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
     /// Canonical path-first edit entrypoint
     #[command(after_help = "\

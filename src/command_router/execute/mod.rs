@@ -16,11 +16,12 @@ type CommandResult = DiagnosticResult<Diagnostics>;
 
 fn execute_create(config: &Config, create: &CreateOp, op: WriteOp) -> CommandResult {
     match create {
-        CreateOp::Rfc { title, id } => cmd::new::create(
+        CreateOp::Rfc { title, id, tags } => cmd::new::create(
             config,
             &NewTarget::Rfc {
                 title: title.clone(),
                 id: id.clone(),
+                tags: tags.clone(),
             },
             op,
         ),
@@ -29,6 +30,7 @@ fn execute_create(config: &Config, create: &CreateOp, op: WriteOp) -> CommandRes
             title,
             section,
             kind,
+            tags,
         } => {
             // [[RFC-0010:C-ARTIFACT-CLAIM]]: clause authoring is content work;
             // a foreign live claim on the parent RFC warns without blocking.
@@ -40,27 +42,34 @@ fn execute_create(config: &Config, create: &CreateOp, op: WriteOp) -> CommandRes
                     title: title.clone(),
                     section: section.clone(),
                     kind: *kind,
+                    tags: tags.clone(),
                 },
                 op,
             )?);
             Ok(diags)
         }
-        CreateOp::Adr { title } => cmd::new::create(
+        CreateOp::Adr { title, tags } => cmd::new::create(
             config,
             &NewTarget::Adr {
                 title: title.clone(),
+                tags: tags.clone(),
             },
             op,
         ),
-        CreateOp::Work { title, active } => cmd::new::create(
+        CreateOp::Work {
+            title,
+            active,
+            tags,
+        } => cmd::new::create(
             config,
             &NewTarget::Work {
                 title: title.clone(),
                 active: *active,
+                tags: tags.clone(),
             },
             op,
         ),
-        CreateOp::Guard { title } => cmd::guard::new_guard(config, title, op),
+        CreateOp::Guard { title, tags } => cmd::guard::new_guard(config, title, tags, op),
     }
 }
 

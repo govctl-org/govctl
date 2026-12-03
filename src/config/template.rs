@@ -3,6 +3,18 @@ use super::Config;
 impl Config {
     /// Generate default config TOML at the given schema version.
     pub fn default_toml(schema_version: u32) -> String {
+        // [[RFC-0002:C-GLOBAL-COMMANDS]]: new projects get a `priority` facet.
+        let facets = if schema_version >= crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION {
+            "
+# Facet tags: an ordered vocabulary, optionally one value per artifact —
+# [[RFC-0002:C-FACET-TAGS]]. Change or delete this facet freely.
+[tags.facets.priority]
+values = [\"p0\", \"p1\", \"p2\", \"p3\"]
+single = true
+"
+        } else {
+            ""
+        };
         format!(
             r#"[project]
 name = "my-project"
@@ -51,7 +63,7 @@ version = {schema_version}
 # Controlled-vocabulary tags for artifact classification — [[RFC-0002:C-RESOURCES]]
 # Artifacts may only use tags listed here.
 # allowed = ["security", "breaking-change", "performance"]
-"#
+{facets}"#
         )
     }
 }

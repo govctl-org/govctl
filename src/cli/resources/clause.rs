@@ -64,6 +64,9 @@ NOTES:
         /// Clause kind
         #[arg(short = 'k', long, value_enum, default_value = "normative")]
         kind: ClauseKind,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
     /// Canonical path-first clause edit entrypoint
     #[command(after_help = "\

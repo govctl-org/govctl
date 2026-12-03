@@ -112,6 +112,23 @@ pub struct TagsConfig {
     /// Empty = deny all.
     #[serde(default)]
     pub allowed: Vec<String>,
+    /// Declared facets, keyed by facet name. [[RFC-0002:C-FACET-TAGS]]
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub facets: std::collections::BTreeMap<String, FacetConfig>,
+}
+
+/// One facet declaration under `[tags.facets.<name>]`. [[RFC-0002:C-FACET-TAGS]]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct FacetConfig {
+    /// Allowed values; their order is the facet's value order.
+    #[serde(default)]
+    pub values: Vec<String>,
+    /// At most one value per artifact.
+    #[serde(default)]
+    pub single: bool,
+    /// Artifact kinds that may carry the facet; all kinds when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kinds: Option<Vec<String>>,
 }
 
 /// Project-level verification guard policy.

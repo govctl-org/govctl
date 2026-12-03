@@ -18,6 +18,30 @@ pub fn remove_from_field(
     opts: &MatchOptions,
     op: WriteOp,
 ) -> DiagnosticResult<Vec<Diagnostic>> {
+    // [[RFC-0002:C-FACET-TAGS]]: `tags --remove <facet>` removes every value.
+    if let Some(pattern) = opts
+        .pattern
+        .filter(|_| !opts.regex && !opts.all && opts.at.is_none())
+        && let Some(values) = super::tags::facet_values_removed_by_name(config, field, pattern, id)?
+    {
+        if values.is_empty() {
+            return Err(Diagnostic::new(
+                crate::diagnostic::DiagnosticCode::E0806InvalidPattern,
+                format!("{id} has no value of facet '{pattern}'"),
+                id,
+            ));
+        }
+        let mut diagnostics = Vec::new();
+        for value in values {
+            let exact = MatchOptions {
+                pattern: Some(&value),
+                exact: true,
+                ..Default::default()
+            };
+            diagnostics.extend(remove_from_field(config, id, field, &exact, op)?);
+        }
+        return Ok(diagnostics);
+    }
     let plan = plan_mutation_target(id, field, edit_rules::Verb::Remove)?;
     let artifact = plan.artifact;
     let target = &plan.target;

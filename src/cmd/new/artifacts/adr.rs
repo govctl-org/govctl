@@ -5,7 +5,13 @@ use crate::model::{AdrContent, AdrMeta, AdrSpec, AdrStatus};
 use crate::schema::ArtifactSchema;
 use crate::ui;
 use crate::write::{WriteOp, create_dir_all, today};
-pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticResult<Diagnostics> {
+pub(super) fn create(
+    config: &Config,
+    title: &str,
+    tags: &[String],
+    op: WriteOp,
+) -> DiagnosticResult<Diagnostics> {
+    crate::cmd::tag::validate_new_tags(config, crate::model::ArtifactKind::Adr, tags)?;
     let adr_dir = config.adr_dir();
     let display_adr_dir = config.display_path(&adr_dir);
     create_dir_all(&adr_dir, op, Some(&display_adr_dir))?;
@@ -40,8 +46,10 @@ pub(super) fn create(config: &Config, title: &str, op: WriteOp) -> DiagnosticRes
     // [[RFC-0002:C-ARTIFACT-FILE]]: the file name is the ID. The title is not part of it.
     let adr_path = adr_dir.join(format!("{adr_id}.toml"));
 
+    let mut govctl = AdrMeta::new(adr_id.clone(), title, AdrStatus::Proposed, today());
+    govctl.tags = tags.to_vec();
     let spec = AdrSpec {
-        govctl: AdrMeta::new(adr_id.clone(), title, AdrStatus::Proposed, today()),
+        govctl,
         content: AdrContent {
             context: "Describe the context and problem statement.\nWhat is the issue that we're seeing that is motivating this decision?".to_string(),
             decision: "Describe the decision that was made.\nWhat is the change that we're proposing and/or doing?".to_string(),

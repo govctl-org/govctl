@@ -45,6 +45,17 @@ pub(crate) fn validate_registered_tag(
     tag: &str,
     file: &str,
 ) -> DiagnosticResult<()> {
+    // `file` is the artifact ID on the edit path, which also gives its kind.
+    if let super::facets::TagRef::Facet { facet, value } = super::facets::parse(tag) {
+        return super::facets::validate_facet_tag(
+            config,
+            facet,
+            value,
+            crate::model::ArtifactKind::from_id(file),
+            "Tag",
+            file,
+        );
+    }
     let re = tag_re_diagnostic(file)?;
     if !re.is_match(tag) {
         return Err(Diagnostic::new(
@@ -71,6 +82,16 @@ pub(crate) fn validate_artifact_tag(
     tag: &str,
     file: &str,
 ) -> DiagnosticResult<()> {
+    if let super::facets::TagRef::Facet { facet, value } = super::facets::parse(tag) {
+        return super::facets::validate_facet_tag(
+            config,
+            facet,
+            value,
+            crate::model::ArtifactKind::from_id(artifact_id),
+            &format!("Artifact '{artifact_id}'"),
+            file,
+        );
+    }
     let re = tag_re_diagnostic(file)?;
     if !re.is_match(tag) {
         return Err(Diagnostic::new(

@@ -116,6 +116,12 @@ pub enum DiagnosticCode {
     E1104TagStillReferenced,
     /// Artifact uses a tag not in `config.toml` `[tags] allowed` — per [[RFC-0002:C-RESOURCES]]
     E1105TagUnknown,
+    /// Artifact carries more than one value of a single-value facet — [[RFC-0002:C-FACET-TAGS]]
+    E1106TagFacetSingle,
+    /// Facet tag used on an artifact kind the facet does not allow — [[RFC-0002:C-FACET-TAGS]]
+    E1107TagFacetKind,
+    /// Facet declaration in `gov/config.toml` is invalid — [[RFC-0002:C-FACET-TAGS]]
+    E1108TagFacetDeclarationInvalid,
 
     // Loop state errors (E12xx)
     E1201LoopStateInvalid,

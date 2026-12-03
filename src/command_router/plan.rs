@@ -86,6 +86,8 @@ pub enum BuiltinOp {
     },
     TagNew {
         tag: String,
+        single: bool,
+        kinds: Vec<String>,
     },
     TagDelete {
         tag: String,
@@ -148,6 +150,7 @@ pub enum BuiltinOp {
         requirements: Vec<String>,
         guards: Vec<String>,
         id: Option<String>,
+        tags: Vec<String>,
     },
     ConformanceEdit {
         id: String,
@@ -226,22 +229,27 @@ pub enum CreateOp {
     Rfc {
         title: String,
         id: Option<String>,
+        tags: Vec<String>,
     },
     Clause {
         clause_id: String,
         title: String,
         section: String,
         kind: ClauseKind,
+        tags: Vec<String>,
     },
     Adr {
         title: String,
+        tags: Vec<String>,
     },
     Work {
         title: String,
         active: bool,
+        tags: Vec<String>,
     },
     Guard {
         title: String,
+        tags: Vec<String>,
     },
 }
 

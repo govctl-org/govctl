@@ -20,6 +20,7 @@ impl ToPlan for ClauseCommand {
                 title,
                 section,
                 kind,
+                tags,
             } => Ok(plan_create(
                 ArtifactKind::Clause,
                 crate::command_router::CreateOp::Clause {
@@ -27,6 +28,7 @@ impl ToPlan for ClauseCommand {
                     title: title.clone(),
                     section: section.clone(),
                     kind: *kind,
+                    tags: tags.clone(),
                 },
             )),
             ClauseCommand::Edit(args) => compile_common_edit(args),

@@ -12,6 +12,10 @@ pub(super) fn validate_artifact_tags(
     config: &Config,
     result: &mut ValidationResult,
 ) {
+    // [[RFC-0002:C-FACET-TAGS]]: facet declarations are part of tag validation.
+    result
+        .diagnostics
+        .extend(crate::cmd::tag::facets::validate_declarations(config));
     let mut check_tags = |tags: &[String], artifact_id: &str, path_display: &str| {
         for tag in tags {
             if let Err(diagnostic) =
@@ -19,6 +23,16 @@ pub(super) fn validate_artifact_tags(
             {
                 result.diagnostics.push(diagnostic);
             }
+        }
+        for (facet, values) in crate::cmd::tag::facets::single_facet_conflicts(config, tags) {
+            result.diagnostics.push(crate::diagnostic::Diagnostic::new(
+                crate::diagnostic::DiagnosticCode::E1106TagFacetSingle,
+                format!(
+                    "Artifact '{artifact_id}' has more than one value of single-value facet '{facet}': {}",
+                    values.join(", ")
+                ),
+                path_display,
+            ));
         }
     };
 

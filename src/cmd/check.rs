@@ -76,7 +76,8 @@ pub(crate) fn collect_diagnostics(
     // newer artifact fields before users see the migrate hint.
     let current_schema = config.schema.version;
     let latest_schema = crate::cmd::migrate::CURRENT_SCHEMA_VERSION;
-    if current_schema < latest_schema {
+    // Versions from REQUIRED_SCHEMA_VERSION on are optional upgrades.
+    if current_schema < crate::cmd::migrate::REQUIRED_SCHEMA_VERSION {
         all_diagnostics.push(Diagnostic::new(
             DiagnosticCode::W0110SchemaOutdated,
             format!(

@@ -174,7 +174,11 @@ fn plan_loop_command(command: &LoopCommand) -> CommandPlan {
 
 fn plan_tag_command(command: &TagCommand) -> CommandPlan {
     let op = match command {
-        TagCommand::New { tag } => BuiltinOp::TagNew { tag: tag.clone() },
+        TagCommand::New { tag, single, kinds } => BuiltinOp::TagNew {
+            tag: tag.clone(),
+            single: *single,
+            kinds: kinds.clone(),
+        },
         TagCommand::Delete { tag } => BuiltinOp::TagDelete { tag: tag.clone() },
         TagCommand::List { output } => BuiltinOp::TagList { output: *output },
     };

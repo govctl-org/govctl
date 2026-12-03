@@ -13,10 +13,11 @@ impl ToPlan for AdrCommand {
             AdrCommand::List(args) => Ok(compile_common_list(ArtifactKind::Adr, args)),
             AdrCommand::Get(args) => compile_common_get(args),
             AdrCommand::Show(args) => Ok(compile_common_show(cmd::edit::ArtifactKind::Adr, args)),
-            AdrCommand::New { title } => Ok(plan_create(
+            AdrCommand::New { title, tags } => Ok(plan_create(
                 ArtifactKind::Adr,
                 CreateOp::Adr {
                     title: title.clone(),
+                    tags: tags.clone(),
                 },
             )),
             AdrCommand::Edit(args) => compile_common_edit(args),

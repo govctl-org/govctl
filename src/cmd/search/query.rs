@@ -153,10 +153,9 @@ pub(super) fn decode_tags(value: &str) -> Vec<String> {
         .collect()
 }
 
+/// [[RFC-0002:C-FACET-TAGS]]: values of one facet are alternatives.
 pub(super) fn has_all_tags(tags: &[String], filters: &[&str]) -> bool {
-    filters
-        .iter()
-        .all(|filter| tags.iter().any(|tag| tag == filter))
+    crate::cmd::tag::facets::tags_match(filters, tags)
 }
 
 pub(super) fn clean_snippet(snippet: &str) -> String {
