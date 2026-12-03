@@ -185,11 +185,11 @@ fn resolve_path(path: &Path) -> Option<std::path::PathBuf> {
         std::env::current_dir().ok()?.join(path)
     };
     if absolute.exists() {
-        return crate::fs_path::canonicalize(&absolute).ok();
+        return std::fs::canonicalize(&absolute).ok();
     }
     let parent = absolute.parent()?;
     let name = absolute.file_name()?;
-    Some(crate::fs_path::canonicalize(parent).ok()?.join(name))
+    Some(std::fs::canonicalize(parent).ok()?.join(name))
 }
 
 fn checkout_diagnostics(err: super::pass_record::InspectError, work_id: &str) -> Diagnostics {

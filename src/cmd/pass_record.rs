@@ -330,13 +330,13 @@ fn record_relative(repo_root: &Path, record_path: &Path) -> Option<String> {
     } else {
         std::env::current_dir().ok()?.join(record_path)
     };
-    let repo = crate::fs_path::canonicalize(repo_root).ok()?;
+    let repo = std::fs::canonicalize(repo_root).ok()?;
     let anchor = if absolute.exists() {
-        crate::fs_path::canonicalize(&absolute).ok()?
+        std::fs::canonicalize(&absolute).ok()?
     } else {
         let parent = absolute.parent()?;
         let name = absolute.file_name()?;
-        crate::fs_path::canonicalize(parent).ok()?.join(name)
+        std::fs::canonicalize(parent).ok()?.join(name)
     };
     let relative = anchor.strip_prefix(&repo).ok()?;
     let mut parts = Vec::new();

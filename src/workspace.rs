@@ -252,7 +252,7 @@ fn jj_shared_storage(dir: &Path) -> StorageLookup {
         } else {
             root.join(".jj").join(pointer)
         };
-        if let Ok(store) = crate::fs_path::canonicalize(&target)
+        if let Ok(store) = std::fs::canonicalize(&target)
             && store.is_dir()
         {
             return StorageLookup::Found(SharedStorage {
@@ -311,8 +311,7 @@ fn git_context(dir: &Path) -> Option<WorkspaceContext> {
         // toward caution instead of naming a bogus primary workspace.
         match common_dir.parent() {
             Some(primary)
-                if crate::fs_path::canonicalize(primary.join(".git")).ok()
-                    == Some(common_dir.clone()) =>
+                if std::fs::canonicalize(primary.join(".git")).ok() == Some(common_dir.clone()) =>
             {
                 Some(WorkspaceContext::Secondary {
                     primary: PrimaryWorkspace::Root(primary.to_path_buf()),
@@ -398,7 +397,7 @@ fn parse_jj_workspace(line: &str) -> Option<JjWorkspace> {
     let (current, root) = rest.split_once('\t')?;
     Some(JjWorkspace {
         name: name.to_string(),
-        root: crate::fs_path::canonicalize(root).ok(),
+        root: std::fs::canonicalize(root).ok(),
         at_current_commit: current == "1",
     })
 }
@@ -467,7 +466,7 @@ fn resolve_reported(dir: &Path, reported: &str) -> Option<PathBuf> {
     } else {
         dir.join(path)
     };
-    crate::fs_path::canonicalize(path).ok()
+    std::fs::canonicalize(path).ok()
 }
 
 /// Whether `dir` or any ancestor contains an entry named `name`. Unreadable
@@ -545,8 +544,8 @@ mod tests {
             shared_storage(temp.path()),
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Git,
-                storage: crate::fs_path::canonicalize(temp.path().join(".git"))?,
-                repo_root: crate::fs_path::canonicalize(temp.path())?,
+                storage: std::fs::canonicalize(temp.path().join(".git"))?,
+                repo_root: std::fs::canonicalize(temp.path())?,
             })
         );
         Ok(())
@@ -576,7 +575,7 @@ mod tests {
                 "secondary",
             ],
         )?;
-        let expected_primary = crate::fs_path::canonicalize(&main)?;
+        let expected_primary = std::fs::canonicalize(&main)?;
         assert_eq!(
             detect(&secondary, &Config::default()),
             WorkspaceContext::Secondary {
@@ -586,13 +585,13 @@ mod tests {
 
         // Both workspaces resolve to the same shared storage, each with its
         // own workspace root.
-        let common = crate::fs_path::canonicalize(main.join(".git"))?;
+        let common = std::fs::canonicalize(main.join(".git"))?;
         assert_eq!(
             shared_storage(&secondary),
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Git,
                 storage: common.clone(),
-                repo_root: crate::fs_path::canonicalize(&secondary)?,
+                repo_root: std::fs::canonicalize(&secondary)?,
             })
         );
         assert_eq!(
@@ -600,7 +599,7 @@ mod tests {
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Git,
                 storage: common,
-                repo_root: crate::fs_path::canonicalize(&main)?,
+                repo_root: std::fs::canonicalize(&main)?,
             })
         );
         Ok(())
@@ -648,7 +647,7 @@ mod tests {
         assert_eq!(
             detect(&secondary, &Config::default()),
             WorkspaceContext::Secondary {
-                primary: PrimaryWorkspace::Root(crate::fs_path::canonicalize(&main)?)
+                primary: PrimaryWorkspace::Root(std::fs::canonicalize(&main)?)
             }
         );
         assert_eq!(detect(&main, &Config::default()), WorkspaceContext::Primary);
@@ -683,7 +682,7 @@ mod tests {
         assert_eq!(
             detect(&main, &config),
             WorkspaceContext::Secondary {
-                primary: PrimaryWorkspace::Root(crate::fs_path::canonicalize(&other)?)
+                primary: PrimaryWorkspace::Root(std::fs::canonicalize(&other)?)
             }
         );
 
@@ -871,13 +870,13 @@ mod tests {
         // The secondary records `.jj/repo` as a pointer file, not a directory.
         assert!(secondary.join(".jj/repo").is_file());
 
-        let store = crate::fs_path::canonicalize(main.join(".jj/repo"))?;
+        let store = std::fs::canonicalize(main.join(".jj/repo"))?;
         assert_eq!(
             shared_storage(&secondary),
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Jj,
                 storage: store.clone(),
-                repo_root: crate::fs_path::canonicalize(&secondary)?,
+                repo_root: std::fs::canonicalize(&secondary)?,
             })
         );
         assert_eq!(
@@ -885,7 +884,7 @@ mod tests {
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Jj,
                 storage: store,
-                repo_root: crate::fs_path::canonicalize(&main)?,
+                repo_root: std::fs::canonicalize(&main)?,
             })
         );
         Ok(())
@@ -913,8 +912,8 @@ mod tests {
             shared_storage(&inner),
             StorageLookup::Found(SharedStorage {
                 kind: VcsKind::Jj,
-                storage: crate::fs_path::canonicalize(inner.join(".jj/repo"))?,
-                repo_root: crate::fs_path::canonicalize(&inner)?,
+                storage: std::fs::canonicalize(inner.join(".jj/repo"))?,
+                repo_root: std::fs::canonicalize(&inner)?,
             })
         );
         Ok(())

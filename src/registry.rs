@@ -200,7 +200,7 @@ fn registry_paths(
     config: &Config,
     storage: &workspace::SharedStorage,
 ) -> Result<(PathBuf, PathBuf), String> {
-    let gov_root = crate::fs_path::canonicalize(&config.gov_root)
+    let gov_root = std::fs::canonicalize(&config.gov_root)
         .map_err(|err| format!("cannot canonicalize the gov root: {err}"))?;
     let gov_rel = gov_root
         .strip_prefix(&storage.repo_root)
@@ -360,8 +360,7 @@ impl ReservationSession {
         let reservation = Reservation {
             id: id.to_string(),
             workspace: active.repo_root.clone(),
-            artifact: crate::fs_path::canonicalize(artifact)
-                .unwrap_or_else(|_| artifact.to_path_buf()),
+            artifact: std::fs::canonicalize(artifact).unwrap_or_else(|_| artifact.to_path_buf()),
         };
         if let Err(reason) = write_reservation(&active.root, &reservation) {
             self.warnings.push(Diagnostic::new(

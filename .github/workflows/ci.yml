@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Lets maintainers run the Windows tests on a branch before merging.
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
@@ -55,11 +57,11 @@ jobs:
       - name: govctl check
         run: ./target/release/govctl check
 
-  # Windows tests take about ten minutes, so they run after merge rather
-  # than on every pull request; the release workflow requires them.
+  # Windows tests take about ten minutes, so they run after merge (or on a
+  # manual run) rather than on every pull request; releases require them.
   test-windows:
     name: Test (windows-latest)
-    if: github.event_name == 'push'
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

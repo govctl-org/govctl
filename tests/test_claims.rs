@@ -153,7 +153,7 @@ fn foreign_live_claim_blocks_finalize_and_names_workspace() -> TestResult {
     assert!(!output.status.success());
     let stderr = stderr(&output);
     assert!(stderr.contains("E0824"), "expected claim error: {stderr}");
-    let main_root = common::canonical(main.path())?;
+    let main_root = std::fs::canonicalize(main.path())?;
     assert!(
         stderr.contains(&main_root.display().to_string()),
         "diagnostic must name the claiming workspace: {stderr}"
@@ -175,7 +175,7 @@ fn content_edits_warn_but_succeed_on_claimed_rfc() -> TestResult {
     let holder = TempDir::new()?;
     let secondary = add_worktree(main.path(), &holder, "secondary")?;
     run_govctl(main.path(), &["rfc", "finalize", "RFC-0001", "normative"])?;
-    let main_root = common::canonical(main.path())?;
+    let main_root = std::fs::canonicalize(main.path())?;
 
     let output = run_govctl(
         &secondary,
@@ -246,7 +246,7 @@ fn supersede_requires_claims_on_both_rfcs() -> TestResult {
     assert!(!output.status.success());
     let stderr = stderr(&output);
     assert!(stderr.contains("E0824"), "expected claim error: {stderr}");
-    let secondary_root = common::canonical(&secondary)?;
+    let secondary_root = std::fs::canonicalize(&secondary)?;
     assert!(
         stderr.contains(&secondary_root.display().to_string()),
         "diagnostic must name the claiming workspace: {stderr}"
@@ -297,7 +297,7 @@ fn expired_claim_does_not_block() -> TestResult {
 
     // The expired claim was re-acquired by the finalizing workspace.
     let claim = read_claim(main.path(), "RFC-0001")?;
-    let main_root = common::canonical(main.path())?;
+    let main_root = std::fs::canonicalize(main.path())?;
     assert!(
         common::toml_mentions(&claim, &main_root),
         "expected the claim to be re-acquired by main: {claim}"
@@ -366,7 +366,7 @@ fn steal_transfers_claim_and_records_audit_event() -> TestResult {
 
     // The claim now belongs to the secondary workspace.
     let claim = read_claim(main.path(), "RFC-0001")?;
-    let secondary_root = common::canonical(&secondary)?;
+    let secondary_root = std::fs::canonicalize(&secondary)?;
     assert!(
         common::toml_mentions(&claim, &secondary_root),
         "claim must name the new owner: {claim}"
@@ -380,7 +380,7 @@ fn steal_transfers_claim_and_records_audit_event() -> TestResult {
         .collect();
     assert_eq!(events.len(), 1, "expected one audit event in {audit_dir:?}");
     let event = std::fs::read_to_string(&events[0])?;
-    let main_root = common::canonical(main.path())?;
+    let main_root = std::fs::canonicalize(main.path())?;
     assert!(event.contains("takeover"), "{event}");
     assert!(common::toml_mentions(&event, &main_root), "{event}");
     assert!(common::toml_mentions(&event, &secondary_root), "{event}");
@@ -420,7 +420,7 @@ fn failed_steal_leaves_no_orphan_audit_event() -> TestResult {
         "steal must fail when the claim record cannot be written"
     );
     let claim = read_claim(main.path(), "RFC-0001")?;
-    let main_root = common::canonical(main.path())?;
+    let main_root = std::fs::canonicalize(main.path())?;
     assert!(
         common::toml_mentions(&claim, &main_root),
         "the failed steal must not transfer the claim: {claim}"
@@ -484,7 +484,7 @@ fn failed_supersede_releases_claim_acquired_by_the_invocation() -> TestResult {
         "the failing invocation must release the claim it acquired on RFC-0001"
     );
     let replacement = std::fs::read_to_string(claims.join("RFC-0002.toml"))?;
-    let secondary_root = common::canonical(&secondary)?;
+    let secondary_root = std::fs::canonicalize(&secondary)?;
     assert!(
         common::toml_mentions(&replacement, &secondary_root),
         "the other workspace's claim must be untouched: {replacement}"

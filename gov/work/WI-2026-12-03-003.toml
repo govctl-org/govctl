@@ -35,7 +35,7 @@ text = "displayed governance paths use / as the separator on every platform"
 [[content.acceptance_criteria]]
 category = "fixed"
 status = "done"
-text = 'displayed paths on Windows omit the extended-length `\\?\` prefix'
+text = 'on Windows, paths in diagnostic locations and status omit the extended-length `\\?\` prefix'
 
 [verification]
 required_guards = ["GUARD-CARGO-TEST"]

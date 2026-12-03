@@ -166,7 +166,7 @@ fn activation_registers_presence_visible_from_other_workspaces() -> TestResult {
             .join("presence")
             .join(format!("{work_id}.toml")),
     )?;
-    let secondary_root = common::canonical(&secondary)?;
+    let secondary_root = std::fs::canonicalize(&secondary)?;
     assert!(
         common::toml_mentions(&record, &secondary_root),
         "presence record must name the owning workspace: {record}"
@@ -515,7 +515,7 @@ fn status_does_not_refresh_presence_records() -> TestResult {
 
     // A presence record owned by this workspace with a stale timestamp:
     // read-only status must not rewrite it (read sessions never write).
-    let workspace = common::canonical(main.path())?;
+    let workspace = std::fs::canonicalize(main.path())?;
     write_presence(
         main.path(),
         "WI-2026-09-08-903",
@@ -564,7 +564,7 @@ fn status_shows_local_state_locations_shared_across_worktrees() -> TestResult {
     let main_out = stdout(&run_govctl(main.path(), &["status"])?);
     let secondary_out = stdout(&run_govctl(&secondary, &["status"])?);
 
-    let main_root = common::canonical(main.path())?;
+    let main_root = std::fs::canonicalize(main.path())?;
     assert_eq!(
         local_state_value(&main_out, "workspace"),
         Some(format!("{}/", common::portable(&main_root.join(".govctl")))),
@@ -575,7 +575,7 @@ fn status_shows_local_state_locations_shared_across_worktrees() -> TestResult {
         Some(common::portable(&main_root.join(".govctl/gov.lock"))),
         "status: {main_out}"
     );
-    let registry = common::canonical(registry_dir(main.path())?)?;
+    let registry = std::fs::canonicalize(registry_dir(main.path())?)?;
     let expected_registry = Some(format!("{}/", common::portable(&registry)));
     assert_eq!(
         local_state_value(&main_out, "registry"),

@@ -59,26 +59,21 @@ macro_rules! assert_normalized_command_snapshot {
     }};
 }
 
-/// `std::fs::canonicalize` as govctl reports it: without the Windows
-/// extended-length `\\?\` prefix on ordinary drive paths.
-pub fn canonical(path: impl AsRef<std::path::Path>) -> std::io::Result<std::path::PathBuf> {
-    let path = std::fs::canonicalize(path)?;
-    Ok(
-        match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
-            Some(rest) if rest.as_bytes().get(1) == Some(&b':') && rest.len() < 260 => rest.into(),
-            _ => path,
-        },
-    )
-}
-
 /// `path` as it appears inside a TOML basic string, where `\\` is escaped.
 pub fn toml_escaped(path: &std::path::Path) -> String {
     path.display().to_string().replace('\\', "\\\\")
 }
 
-/// `path` as govctl displays it: `/` as the separator on every platform.
+/// `path` as govctl displays it: on Windows without the extended-length
+/// `\\?\` prefix and with `/` separators; unchanged elsewhere.
 pub fn portable(path: &std::path::Path) -> String {
-    path.display().to_string().replace('\\', "/")
+    let text = path.display().to_string();
+    if !cfg!(windows) {
+        return text;
+    }
+    text.strip_prefix(r"\\?\")
+        .unwrap_or(&text)
+        .replace('\\', "/")
 }
 
 /// Whether TOML `text` records `path`, written either as a literal string

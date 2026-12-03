@@ -31,7 +31,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble `._*.toml` files (WI-2026-12-03-002)
 - the test suite passes on Windows (WI-2026-12-03-003)
 - guards run on Windows with the bash found on PATH, and a missing bash is reported as such (WI-2026-12-03-003)
-- displayed paths on Windows omit the extended-length `\\?\` prefix (WI-2026-12-03-003)
+- on Windows, paths in diagnostic locations and status omit the extended-length `\\?\` prefix (WI-2026-12-03-003)
 
 ## [0.23.0] - 2026-12-02
 

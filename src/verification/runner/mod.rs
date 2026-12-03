@@ -26,20 +26,18 @@ fn guard_shell() -> Option<std::path::PathBuf> {
 /// [[RFC-0000:C-GUARD-DEF]]
 #[cfg(windows)]
 fn guard_shell() -> Option<std::path::PathBuf> {
-    let system_root = std::env::var_os("SystemRoot").map(|root| {
-        crate::fs_path::simplify(std::path::PathBuf::from(root))
-            .to_string_lossy()
-            .to_lowercase()
-    });
+    let system_root =
+        std::env::var_os("SystemRoot").and_then(|root| std::fs::canonicalize(root).ok());
     let path = std::env::var_os("PATH")?;
     std::env::split_paths(&path)
+        // A relative or empty entry would let Windows search its system
+        // directory first when spawning, so only absolute entries count.
+        .filter(|dir| dir.is_absolute())
         .map(|dir| dir.join("bash.exe"))
         .filter(|candidate| candidate.is_file())
         .find(|candidate| {
-            let resolved = crate::fs_path::canonicalize(candidate)
-                .unwrap_or_else(|_| candidate.clone())
-                .to_string_lossy()
-                .to_lowercase();
+            let resolved = std::fs::canonicalize(candidate).unwrap_or_else(|_| candidate.clone());
+            // Component-wise, so `C:\WindowsTools` is not inside `C:\Windows`.
             system_root
                 .as_deref()
                 .is_none_or(|root| !resolved.starts_with(root))
@@ -48,17 +46,12 @@ fn guard_shell() -> Option<std::path::PathBuf> {
 
 const NEEDS_BASH: &str = "Guard commands run with `bash -c`; on Windows install Git for Windows (Git Bash) or put another bash.exe on PATH.";
 
-/// The diagnostic for a guard whose interpreter could not be started; a
-/// missing interpreter says that guards need `bash`. [[RFC-0000:C-GUARD-DEF]]
+/// The diagnostic for a guard whose interpreter could not be started; it
+/// always says that guards need `bash`. [[RFC-0000:C-GUARD-DEF]]
 fn spawn_error(id: &str, path: &std::path::Path, err: &std::io::Error) -> Diagnostic {
-    let needs_bash = if err.kind() == std::io::ErrorKind::NotFound {
-        format!(" {NEEDS_BASH}")
-    } else {
-        String::new()
-    };
     Diagnostic::new(
         DiagnosticCode::E1004GuardCheckFailed,
-        format!("Failed to start verification guard '{id}': {err}.{needs_bash}"),
+        format!("Failed to start verification guard '{id}': {err}. {NEEDS_BASH}"),
         path.display().to_string(),
     )
 }
@@ -70,7 +63,7 @@ mod spawn_error_tests {
     use std::path::Path;
 
     #[test]
-    fn a_missing_interpreter_says_guards_need_bash() {
+    fn every_spawn_failure_says_guards_need_bash() {
         let missing = spawn_error(
             "GUARD-X",
             Path::new("gov/guard/GUARD-X.toml"),
@@ -83,12 +76,17 @@ mod spawn_error_tests {
             "{}",
             missing.message
         );
-        let other = spawn_error(
+        let denied = spawn_error(
             "GUARD-X",
             Path::new("gov/guard/GUARD-X.toml"),
             &io::Error::from(io::ErrorKind::PermissionDenied),
         );
-        assert!(!other.message.contains("bash -c"), "{}", other.message);
+        assert!(denied.message.contains("bash -c"), "{}", denied.message);
+        assert!(
+            denied.message.contains("permission denied"),
+            "{}",
+            denied.message
+        );
     }
 }
 
