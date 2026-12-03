@@ -90,7 +90,7 @@ All date-valued resource metadata fields (such as `created`, `updated`, `started
 
 **Tags:**
 
-RFCs, clauses, ADRs, Work Items, guards, and Conformance Cases MAY include an optional `tags` array in the `[govctl]` section. Each tag MUST be a string from the project's controlled vocabulary defined in `gov/config.toml` under `[tags] allowed`. Tags MUST match the pattern `[a-z][a-z0-9-]*` (lowercase kebab-case). Releases do not carry tags. `govctl check` MUST reject any artifact that references a tag not present in the allowed set.
+RFCs, clauses, ADRs, Work Items, guards, and Conformance Cases MAY include an optional `tags` array in the `[govctl]` section. Each tag MUST be either a plain tag or a facet tag. A plain tag MUST be a string from the project's controlled vocabulary defined in `gov/config.toml` under `[tags] allowed` and MUST match the pattern `[a-z][a-z0-9-]*` (lowercase kebab-case). A facet tag MUST follow [[RFC-0002:C-FACET-TAGS]]. Releases do not carry tags. `govctl check` MUST reject any artifact that references a tag not present in the allowed set.
 
 **Future Extensions:**
 

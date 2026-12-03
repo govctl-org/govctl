@@ -48,6 +48,8 @@ clauses = [
     "clauses/C-ARTIFACT-FILE-MIGRATION.toml",
     "clauses/C-ARTIFACT-LOADING.toml",
     "clauses/C-ARTIFACT-ARGUMENTS.toml",
+    "clauses/C-FACET-TAGS.toml",
+    "clauses/C-LIST-GROUPING.toml",
 ]
 
 [[sections]]

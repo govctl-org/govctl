@@ -1,0 +1,24 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-LIST-GROUPING"
+title = "Grouping and sorting by facet"
+kind = "normative"
+status = "active"
+
+[content]
+text = """
+`govctl <resource> list` MUST accept `--sort-by <facet>` and `--group-by <facet>` for every facet declared for that resource kind. `govctl work list` and `govctl status` MUST also accept `--group-by owner`.
+
+With `--sort-by <facet>`, results MUST be ordered by the facet's value order. Artifacts without a value of that facet MUST follow all artifacts that have one. Ties, including multiple artifacts without a value, MUST be ordered by ID.
+
+With `--group-by <facet>`, results MUST be shown in one group per facet value, in the facet's value order, followed by one group for artifacts without a value. With `--group-by owner`, Work Items MUST be shown in one group per owner, ordered by owner name, followed by one group for Work Items without owners; a Work Item with several owners MUST appear in each of their groups. Empty groups MUST be omitted. Within a group, results MUST follow the order the listing would otherwise use.
+
+`govctl status --group-by <facet|owner>` MUST apply the same grouping to its list of active Work Items.
+
+In JSON output, a grouped listing MUST be an array of objects, each with `group` (the facet value or owner, or `null` for the group without one) and `items` (the listed artifacts, in the form the ungrouped listing uses), in group order.
+
+A facet that is not declared for the resource kind MUST be rejected before any output.
+
+**Rationale:**
+One grouping and sorting mechanism over facets and owners answers "what does each agent hold" and "what is most urgent" without a dedicated option for each dimension."""

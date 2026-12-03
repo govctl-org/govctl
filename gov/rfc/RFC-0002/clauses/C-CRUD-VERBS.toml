@@ -25,9 +25,9 @@ Guard creation through `govctl guard new "<title>"` MUST scaffold a Guard TOML f
 
 **2. `list` - List Resources**
 
-Syntax: `govctl <resource> list [status] [--tag <tag>[,<tag>...]]`
+Syntax: `govctl <resource> list [status] [--tag <tag>[,<tag>...]] [--sort-by <facet>] [--group-by <facet>]`
 
-`list` MUST be supported for RFCs, ADRs, Work Items, Clauses, Guards, and Conformance Cases. Results MUST be sorted lexicographically by ID. A positional status filter, where supported by the resource lifecycle, MUST accept only that resource's defined status values. Tag filtering MUST require every requested tag. Tag filtering MUST accept comma-separated tag values for taggable resource types. Output MUST follow [[RFC-0002:C-OUTPUT-FORMAT]].
+`list` MUST be supported for RFCs, ADRs, Work Items, Clauses, Guards, and Conformance Cases. Results MUST be sorted lexicographically by ID unless `--sort-by` or `--group-by` applies [[RFC-0002:C-LIST-GROUPING]]. A positional status filter, where supported by the resource lifecycle, MUST accept only that resource's defined status values. Tag filtering MUST require every requested tag. Tag filtering MUST accept comma-separated tag values for taggable resource types. Output MUST follow [[RFC-0002:C-OUTPUT-FORMAT]].
 
 **3. `get` - Read Resource**
 

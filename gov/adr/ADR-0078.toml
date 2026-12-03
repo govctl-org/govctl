@@ -1,0 +1,52 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0078"
+title = "Model only governance meaning in core; classify with facet tags"
+status = "proposed"
+date = "2026-12-03"
+refs = [
+    "RFC-0002:C-FACET-TAGS",
+    "RFC-0002:C-LIST-GROUPING",
+    "RFC-0002:C-COMPATIBILITY-BOUNDARY",
+]
+tags = [
+    "schema",
+    "cli",
+]
+
+[content]
+context = """
+Open requests (#55, #58, #23 and others) each ask for a new Work Item or Guard field: a priority, a machine class a guard needs, a scope for submodule work. Every such field adds schema, edit rules, rendering, filters, and migration cost, and most of them drive no governance rule: govctl would only store and filter them.
+
+The information artifacts carry falls into kinds with different owners. Governance meaning, such as status, dependencies, references, and verification evidence, is something govctl enforces or derives from, so it needs typed fields and RFC rules. Classification only needs a controlled vocabulary for filtering and grouping. Planning state such as milestones belongs to issue trackers, and dates and authors are already recorded by version control.
+
+Tags already provide controlled classification, but they are flat, unordered, and unbounded per artifact, so they cannot express "exactly one priority, ordered p0 first"."""
+decision = """
+govctl models a value as a typed field only when it enforces a rule on it or derives something from it. Classification uses tags, extended with facets: a declared dimension with ordered values, optionally limited to one value per artifact and to some artifact kinds. Projects declare their own facets in configuration. govctl builds in only `priority`, because tools and agents across projects benefit from one shared name and order; projects may replace its values but not its single-value rule. Listings and status group and sort by any facet, and by Work Item owner, through one mechanism. Planning state stays in trackers and dates and authors stay in version control. [[RFC-0002:C-FACET-TAGS]] and [[RFC-0002:C-LIST-GROUPING]] define the behavior.
+
+Facet tags arrive in schema version 7 as an optional upgrade, because no stored data changes; a project that does not use facets keeps working at schema version 6 ([[RFC-0002:C-COMPATIBILITY-BOUNDARY]])."""
+consequences = """
+New classification needs no govctl release, only a facet declaration, and requests for single-purpose fields are judged by whether govctl would act on the value. Priority-style requests (#55) are met without a Work Item field.
+
+Facet values live in the tag vocabulary rather than in dedicated fields, so a value with structure beyond one word from a list, such as a device count, does not fit and still needs a typed field if govctl must act on it. Older govctl versions reject a project that migrates to schema version 7, so teams upgrade govctl before migrating."""
+
+[[content.alternatives]]
+text = "Add a typed field for each requested dimension, starting with Work Item priority"
+status = "rejected"
+pros = ["Each field can get a tailored schema, editor, and rendering"]
+cons = ["Every new dimension repeats schema, edit-rule, rendering, filter, and migration work for data govctl never acts on"]
+rejection_reason = "govctl derives nothing from these values, so a field per dimension buys no enforcement for its permanent cost"
+
+[[content.alternatives]]
+text = "Add a free-form key-value metadata table to artifacts"
+status = "rejected"
+pros = ["Any dimension can be recorded without a govctl change"]
+cons = ["No controlled vocabulary or ordering, so values drift and tools cannot rely on them"]
+rejection_reason = "It gives up the controlled vocabulary that makes tags reliable for filtering and grouping"
+
+[[content.alternatives]]
+text = "Extend tags with declared facets, one built-in facet for priority, and generic grouping and sorting"
+status = "accepted"
+pros = ["One mechanism covers priority, area, team, guard requirements, and scope, with a controlled vocabulary, an order, and a single-value rule"]
+cons = ["Facet tags need schema version 7, so older govctl binaries refuse a project that upgrades"]

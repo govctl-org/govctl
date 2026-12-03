@@ -1,0 +1,29 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-FACET-TAGS"
+title = "Facet tags"
+kind = "normative"
+status = "active"
+
+[content]
+text = """
+A facet tag classifies an artifact along a named dimension. It is written `facet:value` in the same `tags` array as plain tags, where `facet` and `value` each match `[a-z][a-z0-9-]*`. A plain tag remains governed by [[RFC-0002:C-RESOURCES]].
+
+A facet is declared either as built in or in `gov/config.toml` under `[tags.facets.<facet>]`. A declaration MUST give `values`, a non-empty list of distinct values that also defines their order, and MAY give `single` (a boolean, default `false`) and `kinds` (resource names from `rfc`, `clause`, `adr`, `work`, `guard`, `conformance`; default all).
+
+govctl provides one built-in facet, `priority`, with values `p0`, `p1`, `p2`, `p3` in that order and `single = true`. A project MAY declare `[tags.facets.priority]` to replace its `values` or `kinds`. Such a declaration MUST NOT set `single` to `false`; `govctl check` MUST reject one that does.
+
+`govctl check` MUST reject:
+- a facet tag whose facet is not declared;
+- a facet tag whose value is not among the facet's values;
+- an artifact with more than one value of a facet whose `single` is `true`;
+- a facet tag on an artifact whose kind is not in the facet's `kinds`; and
+- a facet declaration whose name or values do not match `[a-z][a-z0-9-]*`, whose values are empty or repeated, or whose `kinds` names an unknown resource.
+
+Tag filters, including `--tag` on `list`, MUST match a facet tag by its full `facet:value` text. `govctl tag list` MUST report usage counts for facet tags as well as plain tags.
+
+A project at schema version 6 MUST NOT use facet tags or declare facets; `govctl check` MUST reject either and MUST tell the user to run `govctl migrate`.
+
+**Rationale:**
+Priority, area, team, and similar labels drive filtering and grouping but no governance rule. A facet adds the controlled vocabulary, ordering, and single-value rule such labels need without a new field per dimension. A built-in `priority` gives every project and tool the same name and order to rely on, while its values stay replaceable."""
