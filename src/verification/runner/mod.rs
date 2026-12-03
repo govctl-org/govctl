@@ -48,6 +48,50 @@ fn guard_shell() -> Option<std::path::PathBuf> {
 
 const NEEDS_BASH: &str = "Guard commands run with `bash -c`; on Windows install Git for Windows (Git Bash) or put another bash.exe on PATH.";
 
+/// The diagnostic for a guard whose interpreter could not be started; a
+/// missing interpreter says that guards need `bash`. [[RFC-0000:C-GUARD-DEF]]
+fn spawn_error(id: &str, path: &std::path::Path, err: &std::io::Error) -> Diagnostic {
+    let needs_bash = if err.kind() == std::io::ErrorKind::NotFound {
+        format!(" {NEEDS_BASH}")
+    } else {
+        String::new()
+    };
+    Diagnostic::new(
+        DiagnosticCode::E1004GuardCheckFailed,
+        format!("Failed to start verification guard '{id}': {err}.{needs_bash}"),
+        path.display().to_string(),
+    )
+}
+
+#[cfg(test)]
+mod spawn_error_tests {
+    use super::spawn_error;
+    use std::io;
+    use std::path::Path;
+
+    #[test]
+    fn a_missing_interpreter_says_guards_need_bash() {
+        let missing = spawn_error(
+            "GUARD-X",
+            Path::new("gov/guard/GUARD-X.toml"),
+            &io::Error::from(io::ErrorKind::NotFound),
+        );
+        assert!(
+            missing
+                .message
+                .contains("Guard commands run with `bash -c`"),
+            "{}",
+            missing.message
+        );
+        let other = spawn_error(
+            "GUARD-X",
+            Path::new("gov/guard/GUARD-X.toml"),
+            &io::Error::from(io::ErrorKind::PermissionDenied),
+        );
+        assert!(!other.message.contains("bash -c"), "{}", other.message);
+    }
+}
+
 pub const DEFAULT_GUARD_TIMEOUT_SECS: u64 = 300;
 
 #[derive(Debug, Clone)]
@@ -95,22 +139,9 @@ pub fn run_guard(config: &Config, guard: &GuardEntry) -> Result<GuardRunResult, 
         .stderr(stderr_capture.stdio(guard, "stderr")?);
     configure_guard_process_group(&mut command);
 
-    let mut child = command.spawn().map_err(|err| {
-        let needs_bash = if err.kind() == std::io::ErrorKind::NotFound {
-            format!(" {NEEDS_BASH}")
-        } else {
-            String::new()
-        };
-        Diagnostic::new(
-            DiagnosticCode::E1004GuardCheckFailed,
-            format!(
-                "Failed to start verification guard '{}': {}.{needs_bash}",
-                guard.meta().id,
-                err
-            ),
-            guard.path.display().to_string(),
-        )
-    })?;
+    let mut child = command
+        .spawn()
+        .map_err(|err| spawn_error(&guard.meta().id, &guard.path, &err))?;
     let child_id = child.id();
     let process_group = guard_process_group(child_id);
 

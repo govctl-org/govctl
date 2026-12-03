@@ -114,6 +114,17 @@ pub fn acquire_gov_lock(config: &Config) -> DiagnosticResult<GovLockGuard> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn contended_locks_are_recognised_on_every_platform() {
+        assert!(super::is_lock_contended(&std::io::Error::from(
+            std::io::ErrorKind::WouldBlock
+        )));
+        assert!(super::is_lock_contended(&fs2::lock_contended_error()));
+        assert!(!super::is_lock_contended(&std::io::Error::from(
+            std::io::ErrorKind::NotFound
+        )));
+    }
+
     use super::*;
 
     #[test]
