@@ -13,7 +13,7 @@ RFCs, Clauses, ADRs, Work Items, Guards, and Conformance Cases MAY carry a `link
 
 `edit <ID> links --add <url>` MUST add a link of kind `other`; `links[N].kind` and `links[N].label` MUST be settable with `--set`; `links --remove <url>` MUST remove the link with that URL.
 
-Links MUST NOT affect validation, lifecycle transitions, or verification. `show` MUST display an artifact's links.
+A link's target MUST NOT affect governance rules: references, lifecycle transitions, and verification. Its structure is validated as defined above. `show` MUST display an artifact's links.
 
 A project at schema version 6 MUST NOT carry links; `govctl check` MUST reject them and tell the user to run `govctl migrate`.
 

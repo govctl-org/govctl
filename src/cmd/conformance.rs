@@ -140,13 +140,33 @@ pub fn list(
             })
             .collect();
         match crate::cmd::list::output::resolve_list_output(output) {
+            ListOutputFormat::Table => {
+                for (index, group) in document.iter().enumerate() {
+                    if index > 0 {
+                        println!();
+                    }
+                    println!("{}", group["group"].as_str().unwrap_or("(none)"));
+                    let mut table = table_with_bold_headers(&["Case", "Title", "Path", "Selector"]);
+                    for item in group["items"].as_array().into_iter().flatten() {
+                        let field =
+                            |name: &str| item[name].as_str().unwrap_or_default().to_string();
+                        table.add_row(vec![
+                            field("id"),
+                            field("title"),
+                            field("path"),
+                            field("selector"),
+                        ]);
+                    }
+                    println!("{table}");
+                }
+            }
             ListOutputFormat::Yaml => print_yaml(
                 &document,
                 DiagnosticCode::E1301ConformanceSchemaInvalid,
                 "Failed to serialize Conformance Case list as YAML",
                 "conformance list",
             )?,
-            _ => print_json(
+            ListOutputFormat::Json => print_json(
                 &document,
                 DiagnosticCode::E1301ConformanceSchemaInvalid,
                 "Failed to serialize Conformance Case list as JSON",

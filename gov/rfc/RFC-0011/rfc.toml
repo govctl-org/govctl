@@ -9,7 +9,7 @@ phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-12-03"
 updated = "2026-12-03"
-signature = "2a68c2c23fff2d6fe70a26d14c9f55e71183455e9875308a9445b7156e66847f"
+signature = "0271001b7497a5c4cf022915bfe4da3177f8672a474f73d5a43f87dbd3584539"
 
 [[sections]]
 title = "Summary"

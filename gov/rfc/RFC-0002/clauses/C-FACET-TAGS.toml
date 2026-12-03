@@ -18,8 +18,9 @@ A facet tag classifies an artifact along a named dimension. It is written `facet
 - a facet tag whose value is not among the facet's values;
 - an artifact with more than one value of a facet whose `single` is `true`;
 - a facet tag on an artifact whose kind is not in the facet's `kinds`;
-- a facet declaration whose name or values do not match `[a-z][a-z0-9-]*`, whose values are empty or repeated, or whose `kinds` names an unknown resource; and
-- a plain tag in `[tags] allowed` with the same name as a declared facet.
+- a facet declaration whose name or values do not match `[a-z][a-z0-9-]*`, whose values are empty or repeated, or whose `kinds` names an unknown resource;
+- a plain tag in `[tags] allowed` with the same name as a declared facet; and
+- a facet named `owner`, which is reserved for grouping by Work Item owner ([[RFC-0002:C-LIST-GROUPING]]).
 
 **Editing.** Adding a facet tag to an artifact through `tags --add` MUST be validated like any tag. When the facet's `single` is `true` and the artifact already carries another value of it, the add MUST replace that value and MUST report the replaced value. `tags --remove <facet>` MUST remove every value of that facet from the artifact; `tags --remove <facet>:<value>` MUST remove that value only.
 

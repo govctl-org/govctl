@@ -238,6 +238,13 @@ fn facet_value_new(
             &tag,
         ));
     }
+    if facet == "owner" {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1108TagFacetDeclarationInvalid,
+            "Facet name 'owner' is reserved for --group-by owner",
+            &tag,
+        ));
+    }
     for kind in kinds {
         if crate::model::ArtifactKind::parse(kind).is_none() {
             return Err(Diagnostic::new(
@@ -256,7 +263,12 @@ fn facet_value_new(
             &tag,
         ));
     }
-    let existing = config.tags.facets.get(facet);
+    // The config passed in was loaded before the write lock; check against
+    // the file as it is now. [[RFC-0004]]
+    let current = crate::config::Config::load(Some(&config.config_path()))
+        .map(|fresh| fresh.tags.facets)
+        .unwrap_or_else(|_| config.tags.facets.clone());
+    let existing = current.get(facet);
     if existing.is_some() && (single || !kinds.is_empty()) {
         return Err(Diagnostic::new(
             DiagnosticCode::E0801MissingRequiredArg,

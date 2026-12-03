@@ -167,6 +167,11 @@ pub(crate) fn validate_declarations(config: &Config) -> Vec<Diagnostic> {
                 )));
             }
         }
+        if name == "owner" {
+            diagnostics.push(invalid(
+                "Facet name 'owner' is reserved for --group-by owner".to_string(),
+            ));
+        }
         if config.tags.allowed.iter().any(|plain| plain == name) {
             diagnostics.push(invalid(format!(
                 "Plain tag '{name}' has the same name as a facet; rename or remove one of them"

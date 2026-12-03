@@ -264,6 +264,12 @@ pub fn show_status(config: &Config, group_by: Option<&str>) -> DiagnosticResult<
             config.gov_root.display().to_string(),
         ));
     }
+    // [[RFC-0002:C-LIST-GROUPING]]: reject an undeclared facet before any output.
+    let order = crate::cmd::list::ListOrder {
+        sort_by: None,
+        group_by: group_by.map(str::to_string),
+    };
+    crate::cmd::list::grouping::validate(config, crate::model::ArtifactKind::Work, &order)?;
     // [[RFC-0002:C-ARTIFACT-LOADING]]: show what loads, name what does not,
     // and return those failures so the command still exits non-zero.
     let loaded = match load_project_with_warnings(config) {
@@ -362,12 +368,6 @@ pub fn show_status(config: &Config, group_by: Option<&str>) -> DiagnosticResult<
         .filter(|w| w.meta().status == WorkItemStatus::Active)
         .collect();
 
-    // [[RFC-0002:C-LIST-GROUPING]]
-    let order = crate::cmd::list::ListOrder {
-        sort_by: None,
-        group_by: group_by.map(str::to_string),
-    };
-    crate::cmd::list::grouping::validate(config, crate::model::ArtifactKind::Work, &order)?;
     printer.active_work(config, &active_items, group_by);
 
     // [[RFC-0010:C-PRESENCE]]: surface work items actively worked on in other

@@ -283,3 +283,20 @@ fn tag_commands_reject_misuse_and_status_and_conformance_group() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn owner_is_reserved_and_status_rejects_before_output() -> TestResult {
+    let temp_dir = init_project()?;
+    let reserved = run_commands(temp_dir.path(), &[&["tag", "new", "owner:team-a"]])?;
+    assert!(
+        reserved.contains("exit: 1") && reserved.contains("reserved"),
+        "{reserved}"
+    );
+    let status = run_commands(temp_dir.path(), &[&["status", "--group-by", "missing"]])?;
+    assert!(status.contains("exit: 1"), "{status}");
+    assert!(
+        !status.contains("RFCs"),
+        "no summary may be printed first: {status}"
+    );
+    Ok(())
+}
