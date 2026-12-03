@@ -29,10 +29,18 @@ fn guard_shell() -> Option<std::path::PathBuf> {
     let system_root =
         std::env::var_os("SystemRoot").and_then(|root| std::fs::canonicalize(root).ok());
     let path = std::env::var_os("PATH")?;
+    let cwd = std::env::current_dir().ok()?;
     std::env::split_paths(&path)
-        // A relative or empty entry would let Windows search its system
-        // directory first when spawning, so only absolute entries count.
-        .filter(|dir| dir.is_absolute())
+        // Resolve relative entries against the current directory, so the
+        // returned path is absolute and Windows does not search its system
+        // directory first when spawning it.
+        .map(|dir| {
+            if dir.is_absolute() {
+                dir
+            } else {
+                cwd.join(dir)
+            }
+        })
         .map(|dir| dir.join("bash.exe"))
         .filter(|candidate| candidate.is_file())
         .find(|candidate| {

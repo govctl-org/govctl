@@ -71,9 +71,12 @@ pub fn portable(path: &std::path::Path) -> String {
     if !cfg!(windows) {
         return text;
     }
-    text.strip_prefix(r"\\?\")
-        .unwrap_or(&text)
-        .replace('\\', "/")
+    let plain = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else {
+        text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+    };
+    plain.replace('\\', "/")
 }
 
 /// Whether TOML `text` records `path`, written either as a literal string
