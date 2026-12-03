@@ -285,7 +285,7 @@ fn missing_config_diagnostic(config_path: &Path) -> Diagnostic {
         DiagnosticCode::E0505MigrationRequired,
         format!(
             "{} is missing for an existing governance project. Restore the project configuration before using govctl.",
-            project_config_path(Path::new("")).display()
+            crate::fs_path::portable(&project_config_path(Path::new(""))).display()
         ),
         config_path.display().to_string(),
     )

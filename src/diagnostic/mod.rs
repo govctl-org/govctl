@@ -24,7 +24,8 @@ impl Diagnostic {
             level: code.level(),
             code,
             message: message.into(),
-            file: file.into(),
+            // Locations use `/` on every platform.
+            file: crate::fs_path::portable_text(file.into()),
         }
     }
 
@@ -54,7 +55,7 @@ impl fmt::Display for Diagnostic {
             level_str,
             self.code.code(),
             self.message,
-            crate::fs_path::portable(std::path::Path::new(&self.file)).display()
+            self.file
         )
     }
 }

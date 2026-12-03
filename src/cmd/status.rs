@@ -447,9 +447,9 @@ fn stale_state_warnings(
             DiagnosticCode::W0117StaleLocalState,
             format!(
                 "Legacy lock file {} is unused and was not deleted",
-                legacy_lock.display()
+                config.display_string(&legacy_lock)
             ),
-            legacy_lock.display().to_string(),
+            config.display_string(&legacy_lock),
         ));
     }
     warnings

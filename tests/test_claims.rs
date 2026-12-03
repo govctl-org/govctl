@@ -121,7 +121,7 @@ fn write_claim(
         claims.join(format!("{id}.toml")),
         format!(
             "id = \"{id}\"\nworkspace = \"{}\"\nlast_activity = {last_activity}\n",
-            workspace.display()
+            common::toml_escaped(workspace)
         ),
     )?;
     Ok(())
@@ -299,7 +299,7 @@ fn expired_claim_does_not_block() -> TestResult {
     let claim = read_claim(main.path(), "RFC-0001")?;
     let main_root = common::canonical(main.path())?;
     assert!(
-        claim.contains(&main_root.display().to_string()),
+        claim.contains(&common::toml_escaped(&main_root)),
         "expected the claim to be re-acquired by main: {claim}"
     );
     Ok(())
@@ -368,7 +368,7 @@ fn steal_transfers_claim_and_records_audit_event() -> TestResult {
     let claim = read_claim(main.path(), "RFC-0001")?;
     let secondary_root = common::canonical(&secondary)?;
     assert!(
-        claim.contains(&secondary_root.display().to_string()),
+        claim.contains(&common::toml_escaped(&secondary_root)),
         "claim must name the new owner: {claim}"
     );
 
@@ -382,9 +382,9 @@ fn steal_transfers_claim_and_records_audit_event() -> TestResult {
     let event = std::fs::read_to_string(&events[0])?;
     let main_root = common::canonical(main.path())?;
     assert!(event.contains("takeover"), "{event}");
-    assert!(event.contains(&main_root.display().to_string()), "{event}");
+    assert!(event.contains(&common::toml_escaped(&main_root)), "{event}");
     assert!(
-        event.contains(&secondary_root.display().to_string()),
+        event.contains(&common::toml_escaped(&secondary_root)),
         "{event}"
     );
 
@@ -425,7 +425,7 @@ fn failed_steal_leaves_no_orphan_audit_event() -> TestResult {
     let claim = read_claim(main.path(), "RFC-0001")?;
     let main_root = common::canonical(main.path())?;
     assert!(
-        claim.contains(&main_root.display().to_string()),
+        claim.contains(&common::toml_escaped(&main_root)),
         "the failed steal must not transfer the claim: {claim}"
     );
     let audit_dir = registry_dir(main.path())?.join("audit");
@@ -489,7 +489,7 @@ fn failed_supersede_releases_claim_acquired_by_the_invocation() -> TestResult {
     let replacement = std::fs::read_to_string(claims.join("RFC-0002.toml"))?;
     let secondary_root = common::canonical(&secondary)?;
     assert!(
-        replacement.contains(&secondary_root.display().to_string()),
+        replacement.contains(&common::toml_escaped(&secondary_root)),
         "the other workspace's claim must be untouched: {replacement}"
     );
     let rfc_toml = std::fs::read_to_string(main.path().join("gov/rfc/RFC-0001/rfc.toml"))?;

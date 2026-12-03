@@ -70,3 +70,13 @@ pub fn canonical(path: impl AsRef<std::path::Path>) -> std::io::Result<std::path
         },
     )
 }
+
+/// `path` as it appears inside a TOML basic string, where `\\` is escaped.
+pub fn toml_escaped(path: &std::path::Path) -> String {
+    path.display().to_string().replace('\\', "\\\\")
+}
+
+/// `path` as govctl displays it: `/` as the separator on every platform.
+pub fn portable(path: &std::path::Path) -> String {
+    path.display().to_string().replace('\\', "/")
+}

@@ -124,7 +124,7 @@ fn write_presence(
         presence.join(format!("{id}.toml")),
         format!(
             "id = \"{id}\"\ntitle = \"{title}\"\nworkspace = \"{}\"\nlast_activity = {last_activity}\n",
-            workspace.display()
+            common::toml_escaped(workspace)
         ),
     )?;
     Ok(())
@@ -168,7 +168,7 @@ fn activation_registers_presence_visible_from_other_workspaces() -> TestResult {
     )?;
     let secondary_root = common::canonical(&secondary)?;
     assert!(
-        record.contains(&secondary_root.display().to_string()),
+        record.contains(&common::toml_escaped(&secondary_root)),
         "presence record must name the owning workspace: {record}"
     );
 
@@ -567,16 +567,16 @@ fn status_shows_local_state_locations_shared_across_worktrees() -> TestResult {
     let main_root = common::canonical(main.path())?;
     assert_eq!(
         local_state_value(&main_out, "workspace"),
-        Some(format!("{}/", main_root.join(".govctl").display())),
+        Some(format!("{}/", common::portable(&main_root.join(".govctl")))),
         "status: {main_out}"
     );
     assert_eq!(
         local_state_value(&main_out, "lock"),
-        Some(main_root.join(".govctl/gov.lock").display().to_string()),
+        Some(common::portable(&main_root.join(".govctl/gov.lock"))),
         "status: {main_out}"
     );
     let registry = common::canonical(registry_dir(main.path())?)?;
-    let expected_registry = Some(format!("{}/", registry.display()));
+    let expected_registry = Some(format!("{}/", common::portable(&registry)));
     assert_eq!(
         local_state_value(&main_out, "registry"),
         expected_registry,

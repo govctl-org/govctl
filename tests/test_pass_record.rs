@@ -548,6 +548,9 @@ fn unicode_record_path_closes_when_it_is_the_only_extra() -> TestResult {
     Ok(())
 }
 
+// These names are distinct from `notes/pass.toml` only on Unix: Windows
+// treats `\\` as a separator and forbids tab and carriage return in names.
+#[cfg(unix)]
 #[test]
 fn lookalike_names_do_not_count_as_the_pass_record() -> TestResult {
     let recorded = recorded_project()?;

@@ -29,6 +29,15 @@ pub fn simplify(path: PathBuf) -> PathBuf {
     path
 }
 
+/// `text` naming a path, with `/` as the separator on every platform.
+pub fn portable_text(text: String) -> String {
+    if cfg!(windows) {
+        text.replace('\\', "/")
+    } else {
+        text
+    }
+}
+
 /// `path` for display, with `/` as the separator on every platform.
 pub fn portable(path: &Path) -> PathBuf {
     if cfg!(windows) {
