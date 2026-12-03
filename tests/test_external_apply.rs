@@ -168,3 +168,92 @@ fn managed_by_must_be_local_or_external() -> TestResult {
     assert!(output.contains("managed_by must be"), "{output}");
     Ok(())
 }
+
+#[test]
+fn apply_reaches_every_artifact_kind_and_reports_unloadable_files() -> TestResult {
+    let (temp_dir, work) = project_with_external_sprint()?;
+    let dir = temp_dir.path();
+    run_commands(
+        dir,
+        &[
+            &["rfc", "new", "Synced RFC"],
+            &["clause", "new", "RFC-0001:C-A", "A"],
+            &["adr", "new", "Synced ADR"],
+            &["guard", "new", "Synced guard"],
+        ],
+    )?;
+    let guard = fs::read_dir(dir.join("gov/guard"))?
+        .filter_map(Result::ok)
+        .map(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .trim_end_matches(".toml")
+                .to_string()
+        })
+        .next()
+        .ok_or("no guard")?;
+    let ids = [
+        "RFC-0001",
+        "RFC-0001:C-A",
+        "ADR-0001",
+        guard.as_str(),
+        work.as_str(),
+    ];
+    let changes: Vec<String> = ids
+        .iter()
+        .enumerate()
+        .map(|(n, id)| {
+            format!(r#"{{"id": "{id}", "add_links": [{{"url": "https://t.example/{n}", "kind": "issue"}}]}}"#)
+        })
+        .collect();
+    let file = write_changes(
+        dir,
+        "all.json",
+        &format!(
+            r#"{{"format_version": 1, "changes": [{}]}}"#,
+            changes.join(", ")
+        ),
+    )?;
+    let output = run_commands(
+        dir,
+        &[&["external", "apply", &file], &["export", "-o", "json"]],
+    )?;
+    for id in ids {
+        assert!(output.contains(&format!("Updated {id}")), "{id}: {output}");
+    }
+    assert_eq!(output.matches("https://t.example/").count(), 5, "{output}");
+
+    let unchanged = run_commands(dir, &[&["external", "apply", &file]])?;
+    assert!(
+        unchanged.contains("exit: 1") && unchanged.contains("already links"),
+        "{unchanged}"
+    );
+
+    let missing = run_commands(dir, &[&["external", "apply", "no-such-file.json"]])?;
+    assert!(missing.contains("exit: 1"), "{missing}");
+
+    fs::write(dir.join("gov/adr/ADR-0099.toml"), "not toml")?;
+    let broken = run_commands(dir, &[&["external", "apply", &file]])?;
+    assert!(
+        broken.contains("exit: 1") && broken.contains("ADR-0099.toml"),
+        "{broken}"
+    );
+    Ok(())
+}
+
+#[test]
+fn an_empty_change_list_reports_no_changes() -> TestResult {
+    let (temp_dir, _) = project_with_external_sprint()?;
+    let file = write_changes(
+        temp_dir.path(),
+        "empty.json",
+        r#"{"format_version": 1, "changes": []}"#,
+    )?;
+    let output = run_commands(temp_dir.path(), &[&["external", "apply", &file]])?;
+    assert!(
+        output.contains("exit: 0") && output.contains("No changes"),
+        "{output}"
+    );
+    Ok(())
+}

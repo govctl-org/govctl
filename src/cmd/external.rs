@@ -348,3 +348,22 @@ fn write(config: &Config, id: &str, entry: &Current, op: WriteOp) -> DiagnosticR
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn absolute_urls_need_a_scheme_and_no_whitespace() {
+        assert!(super::is_absolute_url("https://t.example/1"));
+        assert!(super::is_absolute_url("git+ssh://host/repo"));
+        for url in [
+            "t.example",
+            "://x",
+            "1http://x",
+            "https://",
+            "https://a b",
+            "ht_tp://x",
+        ] {
+            assert!(!super::is_absolute_url(url), "{url}");
+        }
+    }
+}
