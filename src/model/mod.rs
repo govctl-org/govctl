@@ -33,10 +33,10 @@ pub use conformance::{
     ConformanceTraceCase, RequirementBinding, derive_conformance_trace,
 };
 pub use guard::{GuardCheck, GuardMeta, GuardSpec};
-pub use link::{LINK_KINDS, Link};
 pub use index::{
     AdrEntry, ClauseEntry, ConformanceEntry, GuardEntry, ProjectIndex, RfcIndex, WorkItemEntry,
 };
+pub use link::{LINK_KINDS, Link};
 pub use release::{Release, ReleasesFile};
 pub use rfc::{RfcPhase, RfcSpec, RfcStatus, RfcWire, SectionSpec};
 pub use work::{
