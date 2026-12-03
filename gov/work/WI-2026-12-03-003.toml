@@ -1,0 +1,24 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-03-003"
+title = "Run the test suite on Windows in CI"
+status = "active"
+created = "2026-12-03"
+started = "2026-12-03"
+
+[content]
+description = "CI built govctl on Windows but never ran its tests there, so Windows-only path and file-system differences went unnoticed. Add a Windows test job and fix the tests or code it exposes."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "CI runs the full test suite on windows-latest"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "pending"
+text = "the test suite passes on Windows"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

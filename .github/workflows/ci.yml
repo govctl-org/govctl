@@ -55,6 +55,22 @@ jobs:
       - name: govctl check
         run: ./target/release/govctl check
 
+  test-windows:
+    name: Test (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Install jj
+        uses: taiki-e/install-action@v2
+        with:
+          tool: jj-cli
+      # jj workspace tests skip when jj is missing; fail here instead.
+      - run: jj --version
+      - name: Test
+        run: cargo test --all-features --no-fail-fast
+
   build:
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
