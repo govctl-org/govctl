@@ -152,12 +152,33 @@ impl StatusPrinter {
         }
     }
 
-    fn active_work(&self, active_items: &[&WorkItemEntry]) {
+    fn active_work(
+        &self,
+        config: &Config,
+        active_items: &[&WorkItemEntry],
+        group_by: Option<&str>,
+    ) {
         if active_items.is_empty() {
             return;
         }
 
         self.section_header("Active Work");
+        if let Some(key) = group_by {
+            let groups = crate::cmd::list::grouping::group(
+                config,
+                key,
+                active_items,
+                |item| item.meta().tags.as_slice(),
+                |item| item.meta().owners.as_slice(),
+            );
+            for (group, members) in groups {
+                println!("  {}", group.as_deref().unwrap_or("(none)"));
+                for item in members {
+                    println!("    {} {}", item.meta().id, item.meta().title);
+                }
+            }
+            return;
+        }
         for item in active_items {
             if self.colors {
                 println!("  {} {}", item.meta().id.cyan().bold(), item.meta().title);
@@ -235,7 +256,7 @@ impl StatusPrinter {
 }
 
 /// Show summary status
-pub fn show_status(config: &Config) -> DiagnosticResult<Diagnostics> {
+pub fn show_status(config: &Config, group_by: Option<&str>) -> DiagnosticResult<Diagnostics> {
     if !config.governed {
         return Err(crate::diagnostic::Diagnostic::new(
             crate::diagnostic::DiagnosticCode::E0502PathNotFound,
@@ -341,7 +362,13 @@ pub fn show_status(config: &Config) -> DiagnosticResult<Diagnostics> {
         .filter(|w| w.meta().status == WorkItemStatus::Active)
         .collect();
 
-    printer.active_work(&active_items);
+    // [[RFC-0002:C-LIST-GROUPING]]
+    let order = crate::cmd::list::ListOrder {
+        sort_by: None,
+        group_by: group_by.map(str::to_string),
+    };
+    crate::cmd::list::grouping::validate(config, crate::model::ArtifactKind::Work, &order)?;
+    printer.active_work(config, &active_items, group_by);
 
     // [[RFC-0010:C-PRESENCE]]: surface work items actively worked on in other
     // workspaces of this clone. Advisory visibility only; the read session is

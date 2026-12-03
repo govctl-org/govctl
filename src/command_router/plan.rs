@@ -45,7 +45,9 @@ pub enum BuiltinOp {
         event: crate::AgentHookEvent,
     },
     Check,
-    Status,
+    Status {
+        group_by: Option<String>,
+    },
     RenderGlobal {
         target: RenderTarget,
         dry_run: bool,
@@ -185,7 +187,7 @@ impl BuiltinOp {
     fn is_lock_free(&self) -> bool {
         match self {
             Self::Check { .. }
-            | Self::Status
+            | Self::Status { .. }
             | Self::Verify { .. }
             | Self::Describe { .. }
             | Self::Completions { .. }
@@ -308,6 +310,8 @@ pub enum Op {
         /// Work Item owners to require. Empty for every other list target.
         /// [[RFC-0002:C-WORK-OWNERS]]
         owners: Vec<String>,
+        /// [[RFC-0002:C-LIST-GROUPING]]
+        order: crate::cmd::list::ListOrder,
     },
     Get {
         output: Option<GetOutputFormat>,

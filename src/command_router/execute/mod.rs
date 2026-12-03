@@ -79,8 +79,7 @@ fn execute_list(
     filter: Option<&str>,
     limit: Option<usize>,
     output: Option<ListOutputFormat>,
-    tags: &[String],
-    owners: &[String],
+    query: &cmd::list::ListQuery<'_>,
 ) -> CommandResult {
     cmd::list::list(
         config,
@@ -88,8 +87,7 @@ fn execute_list(
         filter,
         limit,
         output,
-        tags,
-        owners,
+        query,
     )
 }
 
@@ -306,14 +304,18 @@ pub(super) fn execute_plan(plan: &CommandPlan, config: &Config, op: WriteOp) -> 
             output,
             tags,
             owners,
+            order,
         } => execute_list(
             plan,
             config,
             filter.as_deref(),
             *limit,
             *output,
-            tags,
-            owners,
+            &cmd::list::ListQuery {
+                tags,
+                owners,
+                order,
+            },
         ),
         Op::Get { output } => execute_get(plan, config, *output),
         Op::Show { output, history } => execute_show(plan, config, *output, *history),

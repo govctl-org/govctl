@@ -67,6 +67,7 @@ pub(crate) fn plan_list(
     output: Option<ListOutputFormat>,
     tags: Vec<String>,
     owners: Vec<String>,
+    order: crate::cmd::list::ListOrder,
 ) -> CommandPlan {
     collection(
         target_kind,
@@ -76,6 +77,7 @@ pub(crate) fn plan_list(
             output,
             tags,
             owners,
+            order,
         },
     )
 }

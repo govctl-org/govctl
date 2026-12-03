@@ -17,7 +17,7 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
         } => cmd::agent::manage(*operation, *selector, op),
         BuiltinOp::AgentHook { event } => cmd::agent_hooks::handle_hook(*event),
         BuiltinOp::Check => cmd::check::check_all(config),
-        BuiltinOp::Status => cmd::status::show_status(config),
+        BuiltinOp::Status { group_by } => cmd::status::show_status(config, group_by.as_deref()),
         BuiltinOp::RenderGlobal {
             target,
             dry_run,

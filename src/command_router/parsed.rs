@@ -36,7 +36,9 @@ impl CommandPlan {
                 Ok(global(Op::Builtin(op)))
             }
             Commands::Check { .. } => Ok(global(Op::Builtin(BuiltinOp::Check))),
-            Commands::Status => Ok(global(Op::Builtin(BuiltinOp::Status))),
+            Commands::Status { group_by } => Ok(global(Op::Builtin(BuiltinOp::Status {
+                group_by: group_by.clone(),
+            }))),
             Commands::Render {
                 target,
                 dry_run,
