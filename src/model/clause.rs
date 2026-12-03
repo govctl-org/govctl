@@ -19,6 +19,9 @@ pub struct ClauseSpec {
     pub since: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// [[RFC-0011:C-LINKS]]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::model::Link>,
 }
 
 /// Clause TOML wire format: `[govctl]` metadata + `[content]`.
@@ -44,6 +47,9 @@ pub struct ClauseMeta {
     pub since: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// [[RFC-0011:C-LINKS]]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::model::Link>,
 }
 
 /// Clause content section `[content]`
@@ -64,6 +70,7 @@ impl From<ClauseSpec> for ClauseWire {
                 superseded_by: s.superseded_by,
                 since: s.since,
                 tags: s.tags,
+                links: s.links,
             },
             content: ClauseContent { text: s.text },
         }
@@ -82,6 +89,7 @@ impl From<ClauseWire> for ClauseSpec {
             superseded_by: w.govctl.superseded_by,
             since: w.govctl.since,
             tags: w.govctl.tags,
+            links: w.govctl.links,
         }
     }
 }

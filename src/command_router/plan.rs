@@ -45,6 +45,7 @@ pub enum BuiltinOp {
         event: crate::AgentHookEvent,
     },
     Check,
+    Export,
     Status {
         group_by: Option<String>,
     },
@@ -189,6 +190,7 @@ impl BuiltinOp {
         match self {
             Self::Check { .. }
             | Self::Status { .. }
+            | Self::Export
             | Self::Verify { .. }
             | Self::Describe { .. }
             | Self::Completions { .. }

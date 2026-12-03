@@ -15,6 +15,9 @@ pub struct AdrMeta {
     pub refs: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// [[RFC-0011:C-LINKS]]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::model::Link>,
 }
 
 impl AdrMeta {
@@ -32,6 +35,7 @@ impl AdrMeta {
             superseded_by: None,
             refs: vec![],
             tags: vec![],
+            links: Vec::new(),
         }
     }
 }

@@ -36,6 +36,30 @@
             "pattern": "^(RFC-\\d{4}(?::C-[A-Z][A-Z0-9-]*)?|ADR-\\d{4}|WI-\\d{4}-\\d{2}-\\d{2}-(?:[a-f0-9]{4}(?:-\\d{3})?|\\d{3}))$"
           }
         },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["url", "kind"],
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://\\S+$"
+              },
+              "kind": {
+                "enum": [
+                  "issue",
+                  "merge-request",
+                  "milestone",
+                  "discussion",
+                  "other"
+                ]
+              },
+              "label": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
         "tags": {
           "type": "array",
           "items": {

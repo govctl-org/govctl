@@ -72,6 +72,7 @@ pub(super) fn rfc(
             supersedes: None,
             refs: vec![],
             tags: tags.iter().map(|tag| tag.to_string()).collect(),
+            links: Vec::new(),
             sections: vec![],
             changelog: vec![],
             signature: None,
@@ -93,6 +94,7 @@ pub(super) fn clause(id: &str, title: &str, text: &str) -> ClauseEntry {
             superseded_by: None,
             since: None,
             tags: vec![],
+            links: Vec::new(),
         },
         path: PathBuf::from(format!("gov/rfc/clauses/{id}.toml")),
     }
@@ -143,6 +145,7 @@ pub(super) fn conformance_case(
                 id: id.to_string(),
                 title: title.to_string(),
                 tags: tags.iter().map(|tag| tag.to_string()).collect(),
+                links: Vec::new(),
             },
             case: ConformanceContent {
                 path: "tests/conformance/case.toml".to_string(),

@@ -1,5 +1,6 @@
 ---
 source: tests/edit_tests/rfc.rs
+assertion_line: 285
 expression: value
 ---
 $ govctl rfc new Test RFC
@@ -8,5 +9,5 @@ Created RFC: gov/rfc/RFC-0001/rfc.toml
 exit: 0
 
 $ govctl rfc edit RFC-0001 nonexistent --set value
-error[E0101]: Unknown field: nonexistent. Known fields: changelog, created, owners, phase, refs, status, supersedes, tags, title, updated, version ()
+error[E0101]: Unknown field: nonexistent. Known fields: changelog, created, links, owners, phase, refs, status, supersedes, tags, title, updated, version ()
 exit: 1

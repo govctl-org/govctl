@@ -35,6 +35,8 @@ pub enum NestedObjectSetMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NestedListValueCodec {
     RequirementBinding,
+    /// A URL becomes a link of kind `other`. [[RFC-0011:C-LINKS]]
+    Link,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

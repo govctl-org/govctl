@@ -978,6 +978,294 @@
           ]
         }
       }
+    },
+    {
+      "artifact": "rfc",
+      "root": "links",
+      "content_path": ["links"],
+      "node": {
+        "kind": "list",
+        "verbs": ["get", "add", "remove"],
+        "text_key": null,
+        "value_codec": "link",
+        "item": {
+          "kind": "object",
+          "verbs": ["get", "remove"],
+          "fields": [
+            {
+              "name": "url",
+              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+            },
+            {
+              "name": "kind",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": {
+                  "type": "enum",
+                  "allowed": [
+                    "issue",
+                    "merge-request",
+                    "milestone",
+                    "discussion",
+                    "other"
+                  ],
+                  "invalid_msg": "invalid link kind",
+                  "code": "E0820InvalidFieldValue"
+                }
+              }
+            },
+            {
+              "name": "label",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": { "type": "string" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "clause",
+      "root": "links",
+      "content_path": ["links"],
+      "node": {
+        "kind": "list",
+        "verbs": ["get", "add", "remove"],
+        "text_key": null,
+        "value_codec": "link",
+        "item": {
+          "kind": "object",
+          "verbs": ["get", "remove"],
+          "fields": [
+            {
+              "name": "url",
+              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+            },
+            {
+              "name": "kind",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": {
+                  "type": "enum",
+                  "allowed": [
+                    "issue",
+                    "merge-request",
+                    "milestone",
+                    "discussion",
+                    "other"
+                  ],
+                  "invalid_msg": "invalid link kind",
+                  "code": "E0820InvalidFieldValue"
+                }
+              }
+            },
+            {
+              "name": "label",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": { "type": "string" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "adr",
+      "root": "links",
+      "content_path": ["govctl", "links"],
+      "node": {
+        "kind": "list",
+        "verbs": ["get", "add", "remove"],
+        "text_key": null,
+        "value_codec": "link",
+        "item": {
+          "kind": "object",
+          "verbs": ["get", "remove"],
+          "fields": [
+            {
+              "name": "url",
+              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+            },
+            {
+              "name": "kind",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": {
+                  "type": "enum",
+                  "allowed": [
+                    "issue",
+                    "merge-request",
+                    "milestone",
+                    "discussion",
+                    "other"
+                  ],
+                  "invalid_msg": "invalid link kind",
+                  "code": "E0820InvalidFieldValue"
+                }
+              }
+            },
+            {
+              "name": "label",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": { "type": "string" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "work",
+      "root": "links",
+      "content_path": ["govctl", "links"],
+      "node": {
+        "kind": "list",
+        "verbs": ["get", "add", "remove"],
+        "text_key": null,
+        "value_codec": "link",
+        "item": {
+          "kind": "object",
+          "verbs": ["get", "remove"],
+          "fields": [
+            {
+              "name": "url",
+              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+            },
+            {
+              "name": "kind",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": {
+                  "type": "enum",
+                  "allowed": [
+                    "issue",
+                    "merge-request",
+                    "milestone",
+                    "discussion",
+                    "other"
+                  ],
+                  "invalid_msg": "invalid link kind",
+                  "code": "E0820InvalidFieldValue"
+                }
+              }
+            },
+            {
+              "name": "label",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": { "type": "string" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "guard",
+      "root": "links",
+      "content_path": ["govctl", "links"],
+      "node": {
+        "kind": "list",
+        "verbs": ["get", "add", "remove"],
+        "text_key": null,
+        "value_codec": "link",
+        "item": {
+          "kind": "object",
+          "verbs": ["get", "remove"],
+          "fields": [
+            {
+              "name": "url",
+              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+            },
+            {
+              "name": "kind",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": {
+                  "type": "enum",
+                  "allowed": [
+                    "issue",
+                    "merge-request",
+                    "milestone",
+                    "discussion",
+                    "other"
+                  ],
+                  "invalid_msg": "invalid link kind",
+                  "code": "E0820InvalidFieldValue"
+                }
+              }
+            },
+            {
+              "name": "label",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": { "type": "string" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "artifact": "conformance",
+      "root": "links",
+      "content_path": ["govctl", "links"],
+      "node": {
+        "kind": "list",
+        "verbs": ["get", "add", "remove"],
+        "text_key": null,
+        "value_codec": "link",
+        "item": {
+          "kind": "object",
+          "verbs": ["get", "remove"],
+          "fields": [
+            {
+              "name": "url",
+              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+            },
+            {
+              "name": "kind",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": {
+                  "type": "enum",
+                  "allowed": [
+                    "issue",
+                    "merge-request",
+                    "milestone",
+                    "discussion",
+                    "other"
+                  ],
+                  "invalid_msg": "invalid link kind",
+                  "code": "E0820InvalidFieldValue"
+                }
+              }
+            },
+            {
+              "name": "label",
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get", "set"],
+                "set_mode": { "type": "string" }
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "validation_rules": [

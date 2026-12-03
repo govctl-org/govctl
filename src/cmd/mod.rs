@@ -8,6 +8,7 @@ pub(crate) mod confirmation;
 pub mod conformance;
 pub mod describe;
 pub mod edit;
+pub mod export;
 pub mod guard;
 pub(crate) mod guard_refs;
 pub mod lifecycle;

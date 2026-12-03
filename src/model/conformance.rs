@@ -9,6 +9,9 @@ pub struct ConformanceMeta {
     pub title: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// [[RFC-0011:C-LINKS]]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::model::Link>,
 }
 
 /// Versioned RFC Clause binding owned by a Conformance Case.

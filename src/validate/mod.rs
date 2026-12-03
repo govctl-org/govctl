@@ -16,6 +16,7 @@ mod bracket_refs;
 pub(crate) mod conformance;
 mod fields;
 mod lifecycle;
+mod links;
 mod reference_hierarchy;
 mod releases;
 mod rfc;
@@ -127,6 +128,7 @@ pub fn validate_project(index: &ProjectIndex, config: &Config) -> ValidationResu
 
     // Validate tags against allowed set — [[RFC-0002:C-RESOURCES]]
     validate_artifact_tags(index, config, &mut result);
+    links::validate_artifact_links(index, config, &mut result);
     result
         .diagnostics
         .extend(conformance::validate_cases_with_index(

@@ -41,6 +41,12 @@ pub(super) fn decode(codec: NestedListValueCodec, value: &str) -> DiagnosticResu
             object.insert("version".to_string(), Value::String(binding.version));
             Ok(Value::Object(object))
         }
+        NestedListValueCodec::Link => {
+            let mut object = Map::new();
+            object.insert("url".to_string(), Value::String(value.to_string()));
+            object.insert("kind".to_string(), Value::String("other".to_string()));
+            Ok(Value::Object(object))
+        }
     }
 }
 
@@ -77,6 +83,17 @@ pub(super) fn encode(
                 })?;
             Ok(format!("{clause_ref}@{version}"))
         }
+        NestedListValueCodec::Link => value
+            .get("url")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| {
+                Diagnostic::new(
+                    DiagnosticCode::E0817PathTypeMismatch,
+                    "Link is missing string field 'url'",
+                    id,
+                )
+            }),
     }
 }
 
@@ -114,6 +131,13 @@ pub(super) fn resolve_remove_indices(
             };
             resolve_match_indices(id, field, items, &exact, MatchUse::Remove)
         }
+        NestedListValueCodec::Link => {
+            let exact = MatchOptions {
+                exact: true,
+                ..*options
+            };
+            resolve_match_indices(id, field, items, &exact, MatchUse::Remove)
+        }
     }
 }
 
@@ -130,4 +154,21 @@ pub(super) fn validate_remaining(
         ));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod link_codec_tests {
+    use super::*;
+
+    #[test]
+    fn a_url_becomes_a_link_of_kind_other_and_back() -> DiagnosticResult<()> {
+        let value = decode(NestedListValueCodec::Link, "https://t.example/1")?;
+        assert_eq!(value["kind"], "other");
+        assert_eq!(
+            encode(NestedListValueCodec::Link, &value, "X")?,
+            "https://t.example/1"
+        );
+        assert!(encode(NestedListValueCodec::Link, &serde_json::json!({}), "X").is_err());
+        Ok(())
+    }
 }

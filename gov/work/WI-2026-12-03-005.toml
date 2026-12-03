@@ -1,0 +1,36 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-03-005"
+title = "Artifact links and a versioned export"
+status = "done"
+created = "2026-12-03"
+started = "2026-12-03"
+refs = ["RFC-0011:C-LINKS", "RFC-0011:C-EXPORT", "ADR-0079"]
+completed = "2026-12-03"
+
+[content]
+description = "Implement artifact links ([[RFC-0011:C-LINKS]]) on every artifact kind and govctl export -o json ([[RFC-0011:C-EXPORT]]), the first half of the tracker integration boundary in [[ADR-0079]]."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "every artifact kind can carry links with url, kind, and optional label, validated by check and rejected in schema version 6 projects"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "links --add, links[N].kind and links[N].label --set, and links --remove edit links, and show displays them"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "govctl export -o json writes format_version 1 and every artifact's governed fields without writing files or taking the lock"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "export fails and names every unloadable file"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

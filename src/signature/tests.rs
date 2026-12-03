@@ -150,6 +150,7 @@ fn test_rfc_index() -> RfcIndex {
             supersedes: None,
             refs: vec![],
             tags: vec![],
+            links: Vec::new(),
             sections: vec![SectionSpec {
                 title: "Specification".to_string(),
                 clauses: vec!["C-TEST".to_string()],
@@ -168,6 +169,7 @@ fn test_rfc_index() -> RfcIndex {
                 superseded_by: None,
                 since: Some("0.1.0".to_string()),
                 tags: vec![],
+                links: Vec::new(),
             },
             path: PathBuf::from("gov/rfc/RFC-0001/clauses/C-TEST.toml"),
         }],

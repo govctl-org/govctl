@@ -180,6 +180,17 @@ pub fn show_guard(
             table.add_row(["Title", guard.meta().title.as_str()]);
             table.add_row(["Refs", &guard.meta().refs.join("\n")]);
             table.add_row(["Tags", &guard.meta().tags.join("\n")]);
+            // [[RFC-0011:C-LINKS]]
+            table.add_row([
+                "Links",
+                &guard
+                    .meta()
+                    .links
+                    .iter()
+                    .map(|link| link.url.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n"),
+            ]);
             table.add_row(["Command", guard.spec.check.command.as_str()]);
             table.add_row(["Timeout", &guard.spec.check.timeout_secs.to_string()]);
             table.add_row([
@@ -193,6 +204,16 @@ pub fn show_guard(
             println!("Title: {}", guard.meta().title);
             println!("Refs: {}", guard.meta().refs.join(", "));
             println!("Tags: {}", guard.meta().tags.join(", "));
+            println!(
+                "Links: {}",
+                guard
+                    .meta()
+                    .links
+                    .iter()
+                    .map(|link| link.url.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
             println!("Command: {}", guard.spec.check.command);
             println!("Timeout: {}", guard.spec.check.timeout_secs);
             println!(

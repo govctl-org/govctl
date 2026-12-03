@@ -284,6 +284,18 @@ pub(crate) enum Commands {
     #[command(after_help = help::RELEASE)]
     Release(ReleaseArgs),
 
+    /// Write governed state as one versioned JSON document (read-only)
+    #[command(after_help = "\
+EXAMPLES:
+    govctl export -o json
+    govctl export -o json > governance.json
+")]
+    Export {
+        /// Output format
+        #[arg(short = 'o', long, value_enum, default_value = "json")]
+        output: ExportFormat,
+    },
+
     /// Output machine-readable CLI metadata for agents
     #[command(after_help = help::DESCRIBE)]
     Describe {
@@ -319,4 +331,10 @@ pub(crate) enum Commands {
         #[command(subcommand)]
         command: TagCommand,
     },
+}
+
+/// Output formats for `govctl export`. [[RFC-0011:C-EXPORT]]
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ExportFormat {
+    Json,
 }

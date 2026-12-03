@@ -86,6 +86,14 @@ where
         edit_engine::ResolvedTarget::Node {
             path,
             kind: edit_engine::TargetKind::Scalar,
+            origin: edit_engine::TargetOrigin::Nested,
+            ..
+        } if super::is_links_target(target) => {
+            edit_runtime::set_nested_field(kind.artifact(), &mut doc, path, value, id)?;
+        }
+        edit_engine::ResolvedTarget::Node {
+            path,
+            kind: edit_engine::TargetKind::Scalar,
             ..
         } => {
             let simple = require_simple_field(path, id, kind.nested_error())?;

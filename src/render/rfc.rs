@@ -53,6 +53,9 @@ pub fn render_rfc_with_projection(
     if !rfc.rfc.tags.is_empty() {
         let _ = writeln!(out, "> **Tags:** `{}`", rfc.rfc.tags.join("`, `"));
     }
+    if let Some(line) = super::links_line(&rfc.rfc.links) {
+        let _ = writeln!(out, "{line}");
+    }
     if let Some(ref supersedes) = rfc.rfc.supersedes {
         let _ = writeln!(out, "> **Supersedes:** {supersedes}");
     }
@@ -212,6 +215,10 @@ pub fn render_clause_with_projection(
     // Tags
     if !spec.tags.is_empty() {
         let _ = writeln!(out, "> **Tags:** `{}`", spec.tags.join("`, `"));
+        let _ = writeln!(out);
+    }
+    if let Some(line) = super::links_line(&spec.links) {
+        let _ = writeln!(out, "{line}");
         let _ = writeln!(out);
     }
 

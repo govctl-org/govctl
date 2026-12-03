@@ -21,6 +21,9 @@ pub struct RfcSpec {
     pub refs: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// [[RFC-0011:C-LINKS]]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::model::Link>,
     pub sections: Vec<SectionSpec>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changelog: Vec<ChangelogEntry>,
@@ -66,6 +69,9 @@ pub struct RfcMeta {
     pub refs: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// [[RFC-0011:C-LINKS]]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::model::Link>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<String>,
 }
@@ -85,6 +91,7 @@ impl From<RfcSpec> for RfcWire {
                 supersedes: s.supersedes,
                 refs: s.refs,
                 tags: s.tags,
+                links: s.links,
                 signature: s.signature,
             },
             sections: s.sections,
@@ -107,6 +114,7 @@ impl From<RfcWire> for RfcSpec {
             supersedes: w.govctl.supersedes,
             refs: w.govctl.refs,
             tags: w.govctl.tags,
+            links: w.govctl.links,
             sections: w.sections,
             changelog: w.changelog,
             signature: w.govctl.signature,

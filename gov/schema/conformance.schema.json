@@ -18,6 +18,30 @@
           "type": "string",
           "minLength": 1
         },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["url", "kind"],
+            "additionalProperties": false,
+            "properties": {
+              "url": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9+.-]*://\\S+$"
+              },
+              "kind": {
+                "enum": [
+                  "issue",
+                  "merge-request",
+                  "milestone",
+                  "discussion",
+                  "other"
+                ]
+              },
+              "label": { "type": "string", "minLength": 1 }
+            }
+          }
+        },
         "tags": {
           "type": "array",
           "items": {

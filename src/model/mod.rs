@@ -17,6 +17,7 @@ mod clause;
 mod conformance;
 mod guard;
 mod index;
+mod link;
 mod release;
 mod rfc;
 #[cfg(test)]
@@ -35,6 +36,7 @@ pub use guard::{GuardCheck, GuardMeta, GuardSpec};
 pub use index::{
     AdrEntry, ClauseEntry, ConformanceEntry, GuardEntry, ProjectIndex, RfcIndex, WorkItemEntry,
 };
+pub use link::Link;
 pub use release::{Release, ReleasesFile};
 pub use rfc::{RfcPhase, RfcSpec, RfcStatus, RfcWire, SectionSpec};
 pub use work::{
