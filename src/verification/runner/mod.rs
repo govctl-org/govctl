@@ -29,18 +29,8 @@ fn guard_shell() -> Option<std::path::PathBuf> {
     let system_root =
         std::env::var_os("SystemRoot").and_then(|root| std::fs::canonicalize(root).ok());
     let path = std::env::var_os("PATH")?;
-    let cwd = std::env::current_dir().ok()?;
     std::env::split_paths(&path)
-        // Resolve relative entries against the current directory, so the
-        // returned path is absolute and Windows does not search its system
-        // directory first when spawning it.
-        .map(|dir| {
-            if dir.is_absolute() {
-                dir
-            } else {
-                cwd.join(dir)
-            }
-        })
+        .filter_map(|dir| absolute_path_entry(&dir))
         .map(|dir| dir.join("bash.exe"))
         .filter(|candidate| candidate.is_file())
         .find(|candidate| {
@@ -50,6 +40,37 @@ fn guard_shell() -> Option<std::path::PathBuf> {
                 .as_deref()
                 .is_none_or(|root| !resolved.starts_with(root))
         })
+}
+
+/// A `PATH` entry as an absolute directory, so the interpreter path handed
+/// to the spawn is absolute and Windows does not search its system directory
+/// first. Relative entries, including drive-relative ones such as `D:tools`,
+/// resolve against the current directory; an empty entry means that
+/// directory.
+#[cfg(windows)]
+fn absolute_path_entry(dir: &std::path::Path) -> Option<std::path::PathBuf> {
+    if dir.as_os_str().is_empty() {
+        std::env::current_dir().ok()
+    } else {
+        std::path::absolute(dir).ok()
+    }
+}
+
+#[cfg(all(test, windows))]
+mod absolute_path_entry_tests {
+    use super::absolute_path_entry;
+    use std::path::Path;
+
+    #[test]
+    fn relative_and_drive_relative_entries_become_absolute() {
+        for entry in [r"tools", r".\tools", r"D:tools", ""] {
+            let resolved = absolute_path_entry(Path::new(entry));
+            assert!(
+                resolved.as_deref().is_some_and(Path::is_absolute),
+                "{entry:?} -> {resolved:?}"
+            );
+        }
+    }
 }
 
 const NEEDS_BASH: &str = "Guard commands run with `bash -c`; on Windows install Git for Windows (Git Bash) or put another bash.exe on PATH.";
