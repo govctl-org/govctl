@@ -1,0 +1,37 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0080"
+title = "Adapters write tracker-owned values through one apply command"
+status = "accepted"
+date = "2026-12-03"
+refs = [
+    "RFC-0011:C-EXTERNAL-APPLY",
+    "ADR-0079",
+]
+tags = ["core"]
+
+[content]
+context = "Under [[ADR-0079]] a tracker owns some values in govctl, such as an externally managed priority facet and links to its items. External facet values must be writable by an adapter but not by ordinary edits; links may be edited either way. Adapter writes must never reach governance fields such as status, criteria, or references."
+decision = "Adapters write tracker-owned values only through `govctl external apply`, which takes a change file, validates all of it, and applies it all or not at all. It can set external facet values and add or remove links, and nothing else; artifact creation and lifecycle transitions stay on the ordinary commands. [[RFC-0011:C-EXTERNAL-APPLY]] defines the behavior."
+consequences = "An adapter's sync is one validated change that a reviewer can read in a single diff, and a bug in an adapter cannot alter governance fields. The change-file format is a second compatibility surface next to the export, versioned the same way."
+
+[[content.alternatives]]
+text = "Let adapters edit through the ordinary commands with an override flag"
+status = "rejected"
+pros = ["No new command; adapters reuse edit"]
+cons = ["Any edit can pass the flag, one change becomes many separate writes, and nothing limits which fields an adapter touches"]
+rejection_reason = "It does not confine adapter writes to tracker-owned values or make a sync one reviewable change"
+
+[[content.alternatives]]
+text = "Let adapters write the TOML files directly"
+status = "rejected"
+pros = ["Adapters need no govctl support"]
+cons = ["Adapters depend on storage layout, skip validation, and can change any field"]
+rejection_reason = "Storage files are not a contract, and nothing would keep adapters out of governance fields"
+
+[[content.alternatives]]
+text = "Give adapters one all-or-nothing apply command limited to tracker-owned values and links"
+status = "accepted"
+pros = ["Writes are validated, atomic, confined to external facets and links, and reviewable as one change"]
+cons = ["Adds a global command and a change-file format to keep compatible"]

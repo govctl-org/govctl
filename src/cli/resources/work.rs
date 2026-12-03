@@ -77,6 +77,9 @@ NOTES:
         /// Immediately activate the work item
         #[arg(long)]
         active: bool,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
     /// Record one verification waiver on a work item
     #[command(after_help = "\

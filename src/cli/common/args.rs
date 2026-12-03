@@ -13,9 +13,15 @@ pub(crate) struct CommonListArgs {
     /// Output format; defaults to table in a TTY and JSON otherwise
     #[arg(short = 'o', long, value_enum)]
     pub(crate) output: Option<ListOutputFormat>,
-    /// Filter by tag (comma-separated, artifact must have ALL specified tags)
+    /// Filter by tag (comma-separated; all must match, values of one facet are alternatives)
     #[arg(long)]
     pub(crate) tag: Option<String>,
+    /// Sort by a facet's value order
+    #[arg(long, value_name = "FACET")]
+    pub(crate) sort_by: Option<String>,
+    /// Group by a facet, or by `owner` for Work Items
+    #[arg(long, value_name = "FACET|owner")]
+    pub(crate) group_by: Option<String>,
 }
 
 #[derive(Args, Clone, Debug)]

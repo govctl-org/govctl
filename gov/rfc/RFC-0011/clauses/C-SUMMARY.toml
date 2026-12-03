@@ -1,0 +1,11 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-SUMMARY"
+title = "Summary"
+kind = "informative"
+status = "active"
+since = "0.1.0"
+
+[content]
+text = "This RFC defines how govctl connects to an issue tracker without becoming one or depending on one. govctl owns governance fields; a tracker owns planning fields when the project has one. The boundary has four parts: links from artifacts to tracker items, a versioned read-only export of governed state, facets whose values the tracker owns, and one write path through which adapters update those values. Adapters for particular trackers live outside govctl and use only this boundary."

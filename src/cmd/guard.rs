@@ -13,7 +13,13 @@ use crate::write::{WriteOp, create_dir_all};
 use slug::slugify;
 
 /// Create a new verification guard.
-pub fn new_guard(config: &Config, title: &str, op: WriteOp) -> DiagnosticResult<Diagnostics> {
+pub fn new_guard(
+    config: &Config,
+    title: &str,
+    tags: &[String],
+    op: WriteOp,
+) -> DiagnosticResult<Diagnostics> {
+    crate::cmd::tag::validate_new_tags(config, crate::model::ArtifactKind::Guard, tags)?;
     let guard_dir = config.guard_dir();
     if !guard_dir.exists() && !op.is_preview() {
         create_dir_all(&guard_dir, op, Some(&config.display_path(&guard_dir)))?;
@@ -44,8 +50,10 @@ pub fn new_guard(config: &Config, title: &str, op: WriteOp) -> DiagnosticResult<
     // [[RFC-0002:C-ARTIFACT-FILE]]: the file name is the ID.
     let path = guard_dir.join(format!("{id}.toml"));
 
+    let mut govctl = GuardMeta::new(id.clone(), title);
+    govctl.tags = tags.to_vec();
     let spec = GuardSpec {
-        govctl: GuardMeta::new(id.clone(), title),
+        govctl,
         check: GuardCheck {
             command: "echo 'GUARD NOT CONFIGURED: replace this command' && exit 1".to_string(),
             timeout_secs: 300,

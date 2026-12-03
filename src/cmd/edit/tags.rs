@@ -17,3 +17,111 @@ pub(super) fn validate_tag_edit(
     }
     Ok(())
 }
+
+/// The current tags of artifact `id`.
+fn current_tags(config: &Config, id: &str) -> DiagnosticResult<Vec<String>> {
+    use crate::diagnostic::{Diagnostic, DiagnosticCode};
+    use crate::model::ArtifactKind;
+    let missing = || {
+        Diagnostic::new(
+            DiagnosticCode::E0819UnknownArtifactType,
+            format!("Artifact not found: {id}"),
+            id,
+        )
+    };
+    Ok(match ArtifactKind::from_id(id) {
+        Some(ArtifactKind::Rfc) => {
+            let path = crate::load::find_rfc_toml(config, id).ok_or_else(missing)?;
+            crate::load::load_rfc(config, &path)
+                .map_err(Diagnostic::from)?
+                .rfc
+                .tags
+        }
+        Some(ArtifactKind::Clause) => {
+            let path = crate::load::find_clause_toml(config, id).ok_or_else(missing)?;
+            crate::load::load_clause(config, &path)
+                .map_err(Diagnostic::from)?
+                .spec
+                .tags
+        }
+        Some(ArtifactKind::Adr) => {
+            crate::artifact_catalog::load_adr_by_id(config, id)?
+                .spec
+                .govctl
+                .tags
+        }
+        Some(ArtifactKind::Work) => {
+            crate::artifact_catalog::load_work_item_by_id(config, id)?
+                .spec
+                .govctl
+                .tags
+        }
+        Some(ArtifactKind::Guard) => {
+            crate::artifact_catalog::load_guard_by_id(config, id)?
+                .spec
+                .govctl
+                .tags
+        }
+        Some(ArtifactKind::Conformance) => {
+            crate::artifact_catalog::load_conformance_by_id(config, id)?
+                .meta()
+                .tags
+                .clone()
+        }
+        None => Vec::new(),
+    })
+}
+
+/// The values of `facet` that artifact `id` carries, as full `facet:value` tags.
+pub(super) fn facet_tags_on(
+    config: &Config,
+    id: &str,
+    facet: &str,
+) -> DiagnosticResult<Vec<String>> {
+    use crate::cmd::tag::facets::{TagRef, parse};
+    Ok(current_tags(config, id)?
+        .into_iter()
+        .filter(|tag| matches!(parse(tag), TagRef::Facet { facet: name, .. } if name == facet))
+        .collect())
+}
+
+/// For `tags --add` of a single-value facet, the facet's other values on the
+/// artifact, which the add replaces. [[RFC-0002:C-FACET-TAGS]]
+pub(super) fn values_replaced_by_add(
+    config: &Config,
+    field: &str,
+    value: &str,
+    id: &str,
+) -> DiagnosticResult<Vec<String>> {
+    use crate::cmd::tag::facets::{TagRef, parse};
+    let TagRef::Facet { facet, .. } = parse(value) else {
+        return Ok(Vec::new());
+    };
+    if field != "tags"
+        || !config
+            .tags
+            .facets
+            .get(facet)
+            .is_some_and(|declaration| declaration.single)
+    {
+        return Ok(Vec::new());
+    }
+    Ok(facet_tags_on(config, id, facet)?
+        .into_iter()
+        .filter(|tag| tag != value)
+        .collect())
+}
+
+/// For `tags --remove <facet>`, every value of that facet on the artifact.
+/// Returns `None` when the pattern is not a bare declared facet name.
+pub(super) fn facet_values_removed_by_name(
+    config: &Config,
+    field: &str,
+    pattern: &str,
+    id: &str,
+) -> DiagnosticResult<Option<Vec<String>>> {
+    if field != "tags" || pattern.contains(':') || !config.tags.facets.contains_key(pattern) {
+        return Ok(None);
+    }
+    facet_tags_on(config, id, pattern).map(Some)
+}

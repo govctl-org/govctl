@@ -8,9 +8,8 @@ use serde::Serialize;
 pub(super) fn list_rfcs(
     index: &ProjectIndex,
     filter: Option<&str>,
-    limit: Option<usize>,
-    output: ListOutputFormat,
     tags: &[String],
+    ctx: &super::ListCtx<'_>,
 ) -> DiagnosticResult<()> {
     let mut rfcs: Vec<_> = index.rfcs.iter().collect();
 
@@ -25,21 +24,21 @@ pub(super) fn list_rfcs(
     rfcs.sort_by(|a, b| a.rfc.rfc_id.cmp(&b.rfc.rfc_id));
 
     output_resource_list(
+        ctx,
         &mut rfcs,
-        limit,
         &["RFC", "Version", "Status", "Phase", "Title"],
-        output,
         |rfc| RfcSummary::from_entry(rfc),
         RfcSummary::row,
+        |r| r.rfc.tags.as_slice(),
+        |_| &[],
     )
 }
 
 pub(super) fn list_clauses(
     index: &ProjectIndex,
     filter: Option<&str>,
-    limit: Option<usize>,
-    output: ListOutputFormat,
     tags: &[String],
+    ctx: &super::ListCtx<'_>,
 ) -> DiagnosticResult<()> {
     let mut clauses: Vec<_> = index
         .iter_clauses()
@@ -60,21 +59,21 @@ pub(super) fn list_clauses(
     });
 
     output_resource_list(
+        ctx,
         &mut clauses,
-        limit,
         &["Clause", "RFC", "Kind", "Status", "Title"],
-        output,
         |(rfc_id, clause)| ClauseSummary::from_entry(rfc_id, clause),
         ClauseSummary::row,
+        |(_, c)| c.spec.tags.as_slice(),
+        |_| &[],
     )
 }
 
 pub(super) fn list_adrs(
     index: &ProjectIndex,
     filter: Option<&str>,
-    limit: Option<usize>,
-    output: ListOutputFormat,
     tags: &[String],
+    ctx: &super::ListCtx<'_>,
 ) -> DiagnosticResult<()> {
     let mut adrs: Vec<_> = index.adrs.iter().collect();
 
@@ -87,21 +86,21 @@ pub(super) fn list_adrs(
     adrs.sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
 
     output_resource_list(
+        ctx,
         &mut adrs,
-        limit,
         &["ADR", "Status", "Date", "Title"],
-        output,
         |adr| AdrSummary::from_entry(adr),
         AdrSummary::row,
+        |a| a.meta().tags.as_slice(),
+        |_| &[],
     )
 }
 
 pub(super) fn list_guards(
     guards: &[GuardEntry],
     filter: Option<&str>,
-    limit: Option<usize>,
-    output: ListOutputFormat,
     tags: &[String],
+    ctx: &super::ListCtx<'_>,
 ) -> DiagnosticResult<()> {
     let mut items: Vec<_> = guards.iter().collect();
 
@@ -114,22 +113,22 @@ pub(super) fn list_guards(
     items.sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
 
     output_resource_list(
+        ctx,
         &mut items,
-        limit,
         &["Guard", "Title", "Command"],
-        output,
         |guard| GuardSummary::from_entry(guard),
         GuardSummary::row,
+        |g| g.meta().tags.as_slice(),
+        |_| &[],
     )
 }
 
 pub(super) fn list_work_items(
     index: &ProjectIndex,
     filter: Option<&str>,
-    limit: Option<usize>,
-    output: ListOutputFormat,
     tags: &[String],
     owners: &[String],
+    ctx: &super::ListCtx<'_>,
 ) -> DiagnosticResult<()> {
     let mut items: Vec<_> = index.work_items.iter().collect();
 
@@ -159,29 +158,67 @@ pub(super) fn list_work_items(
     items.sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
 
     output_resource_list(
+        ctx,
         &mut items,
-        limit,
         &["ID", "Status", "Title"],
-        output,
         |item| WorkItemSummary::from_entry(item),
         WorkItemSummary::row,
+        |i| i.meta().tags.as_slice(),
+        |i| i.meta().owners.as_slice(),
     )
 }
 
 fn output_resource_list<T, S>(
+    ctx: &super::ListCtx<'_>,
     items: &mut Vec<T>,
-    limit: Option<usize>,
     headers: &[&str],
-    output: ListOutputFormat,
     to_summary: impl Fn(&T) -> S,
     to_row: impl Fn(&S) -> Vec<String>,
+    tags_of: impl Fn(&T) -> &[String],
+    owners_of: impl Fn(&T) -> &[String],
 ) -> DiagnosticResult<()>
 where
     S: Serialize,
 {
+    // [[RFC-0002:C-LIST-GROUPING]]
+    if let Some(facet) = &ctx.order.sort_by {
+        super::grouping::sort_by_facet(ctx.config, facet, items, &tags_of);
+    }
+    let (limit, output) = (ctx.limit, ctx.output);
     apply_limit(items, limit);
-    let summaries = items.iter().map(to_summary).collect::<Vec<_>>();
-    output_list(&summaries, headers, output, to_row)
+    let Some(key) = &ctx.order.group_by else {
+        let summaries = items.iter().map(to_summary).collect::<Vec<_>>();
+        return output_list(&summaries, headers, output, to_row);
+    };
+    let groups = super::grouping::group(ctx.config, key, items, &tags_of, &owners_of);
+    match output {
+        ListOutputFormat::Json | ListOutputFormat::Yaml => {
+            #[derive(Serialize)]
+            struct Group<S> {
+                group: Option<String>,
+                items: Vec<S>,
+            }
+            let document: Vec<Group<S>> = groups
+                .into_iter()
+                .map(|(group, members)| Group {
+                    group,
+                    items: members.into_iter().map(&to_summary).collect(),
+                })
+                .collect();
+            output_list(&document, headers, output, |_| Vec::new())
+        }
+        ListOutputFormat::Table => {
+            for (index, (group, members)) in groups.into_iter().enumerate() {
+                if index > 0 {
+                    println!();
+                }
+                println!("{}", group.as_deref().unwrap_or("(none)"));
+                let summaries = members.into_iter().map(&to_summary).collect::<Vec<_>>();
+                output_list(&summaries, headers, output, &to_row)?;
+            }
+            Ok(())
+        }
+    }
 }
 
 fn apply_limit<T>(items: &mut Vec<T>, limit: Option<usize>) {
@@ -212,8 +249,5 @@ where
     if required.is_empty() {
         return;
     }
-    items.retain(|item| {
-        let item_tags = tags_for(item);
-        required.iter().all(|tag| item_tags.contains(tag))
-    });
+    items.retain(|item| crate::cmd::tag::facets::tags_match(required, tags_for(item)));
 }

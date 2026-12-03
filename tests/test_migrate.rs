@@ -731,7 +731,7 @@ fn test_migrate_v4_source_excludes_to_govignore() -> TestResult {
 
     let output = run_commands(temp_dir.path(), &[&["migrate"]])?;
     assert!(output.contains("v4 -> v5"), "{output}");
-    assert_eq!(current_schema_version(temp_dir.path())?, 6);
+    assert_eq!(current_schema_version(temp_dir.path())?, 7);
     let config = fs::read_to_string(temp_dir.path().join("gov/config.toml"))?;
     assert!(!config.contains("exclude"), "{config}");
     assert_eq!(
@@ -768,7 +768,7 @@ fn test_migrate_v4_preserves_config_comments_and_section_order() -> TestResult {
         .map(str::to_owned)
         .collect::<Vec<_>>();
     assert!(
-        migrated.contains("version = 6 # schema version"),
+        migrated.contains("version = 7 # schema version"),
         "{migrated}"
     );
     assert!(migrated.contains("# source scan settings"), "{migrated}");
@@ -784,7 +784,7 @@ fn test_migrate_v4_empty_excludes_does_not_create_govignore() -> TestResult {
 
     let output = run_commands(temp_dir.path(), &[&["migrate"]])?;
     assert!(output.contains("v4 -> v5"), "{output}");
-    assert_eq!(current_schema_version(temp_dir.path())?, 6);
+    assert_eq!(current_schema_version(temp_dir.path())?, 7);
     assert!(!temp_dir.path().join(".govignore").exists());
     let config = fs::read_to_string(temp_dir.path().join("gov/config.toml"))?;
     assert!(!config.contains("exclude"), "{config}");
@@ -994,7 +994,7 @@ fn test_migrate_v5_renames_adr_and_work_files_to_ids() -> TestResult {
     assert!(output.contains("v5 -> v6"), "{output}");
     assert!(output.contains("2 file(s) renamed"), "{output}");
     assert!(!output.contains("error["), "{output}");
-    assert_eq!(current_schema_version(temp_dir.path())?, 6);
+    assert_eq!(current_schema_version(temp_dir.path())?, 7);
     assert!(renamed_to_ids(&adrs, &dir_snapshot(&adr_dir)?)?);
     assert!(renamed_to_ids(&work, &dir_snapshot(&work_dir)?)?);
     Ok(())

@@ -45,7 +45,9 @@ pub enum BuiltinOp {
         event: crate::AgentHookEvent,
     },
     Check,
-    Status,
+    Status {
+        group_by: Option<String>,
+    },
     RenderGlobal {
         target: RenderTarget,
         dry_run: bool,
@@ -86,6 +88,8 @@ pub enum BuiltinOp {
     },
     TagNew {
         tag: String,
+        single: bool,
+        kinds: Vec<String>,
     },
     TagDelete {
         tag: String,
@@ -130,6 +134,7 @@ pub enum BuiltinOp {
         limit: Option<usize>,
         output: Option<ListOutputFormat>,
         tags: Vec<String>,
+        order: crate::cmd::list::ListOrder,
     },
     ConformanceGet {
         id: String,
@@ -148,6 +153,7 @@ pub enum BuiltinOp {
         requirements: Vec<String>,
         guards: Vec<String>,
         id: Option<String>,
+        tags: Vec<String>,
     },
     ConformanceEdit {
         id: String,
@@ -182,7 +188,7 @@ impl BuiltinOp {
     fn is_lock_free(&self) -> bool {
         match self {
             Self::Check { .. }
-            | Self::Status
+            | Self::Status { .. }
             | Self::Verify { .. }
             | Self::Describe { .. }
             | Self::Completions { .. }
@@ -226,22 +232,27 @@ pub enum CreateOp {
     Rfc {
         title: String,
         id: Option<String>,
+        tags: Vec<String>,
     },
     Clause {
         clause_id: String,
         title: String,
         section: String,
         kind: ClauseKind,
+        tags: Vec<String>,
     },
     Adr {
         title: String,
+        tags: Vec<String>,
     },
     Work {
         title: String,
         active: bool,
+        tags: Vec<String>,
     },
     Guard {
         title: String,
+        tags: Vec<String>,
     },
 }
 
@@ -300,6 +311,8 @@ pub enum Op {
         /// Work Item owners to require. Empty for every other list target.
         /// [[RFC-0002:C-WORK-OWNERS]]
         owners: Vec<String>,
+        /// [[RFC-0002:C-LIST-GROUPING]]
+        order: crate::cmd::list::ListOrder,
     },
     Get {
         output: Option<GetOutputFormat>,

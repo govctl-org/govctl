@@ -82,14 +82,19 @@ fn render_new_artifact_toml<T: Serialize>(
 /// Create a new artifact.
 pub fn create(config: &Config, target: &NewTarget, op: WriteOp) -> DiagnosticResult<Diagnostics> {
     match target {
-        NewTarget::Rfc { title, id } => rfc::create(config, title, id.as_deref(), op),
+        NewTarget::Rfc { title, id, tags } => rfc::create(config, title, id.as_deref(), tags, op),
         NewTarget::Clause {
             clause_id,
             title,
             section,
             kind,
-        } => clause::create(config, clause_id, title, section, *kind, op),
-        NewTarget::Adr { title } => adr::create(config, title, op),
-        NewTarget::Work { title, active } => work::create(config, title, *active, op),
+            tags,
+        } => clause::create(config, clause_id, title, section, *kind, tags, op),
+        NewTarget::Adr { title, tags } => adr::create(config, title, tags, op),
+        NewTarget::Work {
+            title,
+            active,
+            tags,
+        } => work::create(config, title, *active, tags, op),
     }
 }

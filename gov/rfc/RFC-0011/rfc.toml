@@ -1,0 +1,30 @@
+#:schema ../../schema/rfc.schema.json
+
+[govctl]
+id = "RFC-0011"
+title = "Tracker integration boundary"
+version = "0.1.0"
+status = "normative"
+phase = "impl"
+owners = ["@govctl-org"]
+created = "2026-12-03"
+updated = "2026-12-03"
+signature = "7872c47173af211f3a76d9c0c7d945622eda8322a296291f4ef262bd3abed8b5"
+
+[[sections]]
+title = "Summary"
+clauses = ["clauses/C-SUMMARY.toml"]
+
+[[sections]]
+title = "Specification"
+clauses = [
+    "clauses/C-LINKS.toml",
+    "clauses/C-EXPORT.toml",
+    "clauses/C-EXTERNAL-FACETS.toml",
+    "clauses/C-EXTERNAL-APPLY.toml",
+]
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-03"
+notes = "Initial draft"

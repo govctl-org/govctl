@@ -1,15 +1,24 @@
 ---
-source: tests/test_tags.rs
-expression: "normalize_output(&output, temp_dir.path(), &date)"
+source: tests/tag_tests/mod.rs
+assertion_line: 11
+expression: value
 ---
 $ govctl tag new caching
 Added tag: caching
 exit: 0
 
 $ govctl tag list
-┌─────────┬───────┐
-│ Tag     ┆ Usage │
-╞═════════╪═══════╡
-│ caching ┆ 0     │
-└─────────┴───────┘
+┌─────────────┬───────┐
+│ Tag         ┆ Usage │
+╞═════════════╪═══════╡
+│ caching     ┆ 0     │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌┤
+│ priority:p0 ┆ 0     │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌┤
+│ priority:p1 ┆ 0     │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌┤
+│ priority:p2 ┆ 0     │
+├╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌┤
+│ priority:p3 ┆ 0     │
+└─────────────┴───────┘
 exit: 0

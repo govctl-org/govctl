@@ -3,6 +3,7 @@
 //! Implements controlled-vocabulary tag operations per [[RFC-0002:C-RESOURCES]].
 //! Tags are stored in `gov/config.toml` under `[tags] allowed`.
 
+pub(crate) mod facets;
 mod registry;
 
 use crate::OutputFormat;
@@ -30,8 +31,27 @@ struct TagEntry {
 pub fn tag_new(
     config: &Config,
     tag: &str,
+    single: bool,
+    kinds: &[String],
     op: crate::write::WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
+    if let facets::TagRef::Facet { facet, value } = facets::parse(tag) {
+        return facet_value_new(config, facet, value, single, kinds, op);
+    }
+    if single || !kinds.is_empty() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0801MissingRequiredArg,
+            "--single and --kinds apply only to a facet tag (facet:value)",
+            tag,
+        ));
+    }
+    if config.tags.facets.contains_key(tag) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1102TagAlreadyExists,
+            format!("'{tag}' is a facet; a plain tag cannot share its name"),
+            tag,
+        ));
+    }
     validate_tag_format(tag)?;
 
     let mut table = read_config_table(config)?;
@@ -64,6 +84,9 @@ pub fn tag_delete(
     tag: &str,
     op: crate::write::WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
+    if let facets::TagRef::Facet { facet, value } = facets::parse(tag) {
+        return facet_value_delete(config, facet, value, op);
+    }
     let mut table = read_config_table(config)?;
     let allowed = get_allowed_tags(&table, &config.config_location())?;
 
@@ -100,20 +123,26 @@ pub fn tag_delete(
     Ok(vec![])
 }
 
-/// List all allowed tags and their usage counts across all artifacts.
+/// List all allowed tags, then each facet's values in value order, with usage
+/// counts across all artifacts. [[RFC-0002:C-FACET-TAGS]]
 pub fn tag_list(config: &Config, output: OutputFormat) -> DiagnosticResult<Diagnostics> {
     let table = read_config_table(config)?;
     let allowed = get_allowed_tags(&table, &config.config_location())?;
 
     let usage_map = build_tag_usage_map(config)?;
+    let facet_tags = config.tags.facets.iter().flat_map(|(facet, declaration)| {
+        declaration
+            .values
+            .iter()
+            .map(move |value| format!("{facet}:{value}"))
+    });
     let entries: Vec<TagEntry> = allowed
         .iter()
+        .cloned()
+        .chain(facet_tags)
         .map(|tag| {
-            let usage = usage_map.get(tag).copied().unwrap_or(0);
-            TagEntry {
-                tag: tag.clone(),
-                usage,
-            }
+            let usage = usage_map.get(&tag).copied().unwrap_or(0);
+            TagEntry { tag, usage }
         })
         .collect();
 
@@ -179,4 +208,231 @@ fn increment_tag_usage(map: &mut HashMap<String, usize>, tags: &[String]) {
     for tag in tags {
         *map.entry(tag.clone()).or_insert(0) += 1;
     }
+}
+
+/// `tag new facet:value`: append a value, declaring the facet when needed.
+/// [[RFC-0002:C-FACET-TAGS]]
+fn facet_value_new(
+    config: &Config,
+    facet: &str,
+    value: &str,
+    single: bool,
+    kinds: &[String],
+    op: crate::write::WriteOp,
+) -> DiagnosticResult<Diagnostics> {
+    let tag = format!("{facet}:{value}");
+    if config.schema.version < crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0505MigrationRequired,
+            format!(
+                "Facet tags need schema version {}. Run `govctl migrate` to enable them.",
+                crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION
+            ),
+            config.config_location(),
+        ));
+    }
+    if !facets::is_tag_name(facet) || !facets::is_tag_name(value) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1101TagInvalidFormat,
+            format!("Invalid facet tag '{tag}': facet and value must each match ^[a-z][a-z0-9-]*$"),
+            &tag,
+        ));
+    }
+    if facet == "owner" {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1108TagFacetDeclarationInvalid,
+            "Facet name 'owner' is reserved for --group-by owner",
+            &tag,
+        ));
+    }
+    for kind in kinds {
+        if crate::model::ArtifactKind::parse(kind).is_none() {
+            return Err(Diagnostic::new(
+                DiagnosticCode::E1108TagFacetDeclarationInvalid,
+                format!(
+                    "Unknown kind '{kind}' (kinds: rfc, clause, adr, work, guard, conformance)"
+                ),
+                &tag,
+            ));
+        }
+    }
+    if config.tags.allowed.iter().any(|plain| plain == facet) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1108TagFacetDeclarationInvalid,
+            format!("Plain tag '{facet}' already exists; a facet cannot share its name"),
+            &tag,
+        ));
+    }
+    // The config passed in was loaded before the write lock; check against
+    // the file as it is now. [[RFC-0004]]
+    let current = crate::config::Config::load(Some(&config.config_path()))?
+        .tags
+        .facets;
+    let existing = current.get(facet);
+    if existing.is_some() && (single || !kinds.is_empty()) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0801MissingRequiredArg,
+            format!(
+                "Facet '{facet}' already exists; change its single or kinds settings in {}",
+                config.config_location()
+            ),
+            &tag,
+        ));
+    }
+    if existing.is_some_and(|declaration| declaration.values.iter().any(|known| known == value)) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1102TagAlreadyExists,
+            format!("Tag '{tag}' already exists"),
+            &tag,
+        ));
+    }
+
+    let mut table = read_config_table(config)?;
+    let declaration = facet_table(&mut table, facet, &config.config_location())?;
+    let values = declaration
+        .entry("values")
+        .or_insert_with(|| toml::Value::Array(Vec::new()));
+    if let toml::Value::Array(values) = values {
+        values.push(toml::Value::String(value.to_string()));
+    }
+    if existing.is_none() {
+        if single {
+            declaration.insert("single".into(), toml::Value::Boolean(true));
+        }
+        if !kinds.is_empty() {
+            declaration.insert(
+                "kinds".into(),
+                toml::Value::Array(kinds.iter().cloned().map(toml::Value::String).collect()),
+            );
+        }
+    }
+
+    if op.is_preview() {
+        println!("Would add tag: {tag}");
+    } else {
+        write_config_table(config, &table)?;
+        if existing.is_none() {
+            println!("Declared facet: {facet}");
+        }
+        println!("Added tag: {tag}");
+    }
+    Ok(vec![])
+}
+
+/// `tag delete facet:value`: remove a value; the last value removes the facet.
+fn facet_value_delete(
+    config: &Config,
+    facet: &str,
+    value: &str,
+    op: crate::write::WriteOp,
+) -> DiagnosticResult<Diagnostics> {
+    let tag = format!("{facet}:{value}");
+    let known = config
+        .tags
+        .facets
+        .get(facet)
+        .is_some_and(|declaration| declaration.values.iter().any(|known| known == value));
+    if !known {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1103TagNotFound,
+            format!("Tag '{tag}' not found"),
+            &tag,
+        ));
+    }
+    let usage = build_tag_usage_map(config)?.get(&tag).copied().unwrap_or(0);
+    if usage > 0 {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1104TagStillReferenced,
+            format!(
+                "Cannot delete tag '{tag}': still used by {usage} artifact(s). Remove the tag from all artifacts first."
+            ),
+            &tag,
+        ));
+    }
+
+    let mut table = read_config_table(config)?;
+    let declaration = facet_table(&mut table, facet, &config.config_location())?;
+    let mut emptied = false;
+    if let Some(toml::Value::Array(values)) = declaration.get_mut("values") {
+        values.retain(|item| item.as_str() != Some(value));
+        emptied = values.is_empty();
+    }
+    if emptied
+        && let Some(toml::Value::Table(facets)) = table
+            .get_mut("tags")
+            .and_then(|tags| tags.as_table_mut())
+            .and_then(|tags| tags.get_mut("facets"))
+    {
+        facets.remove(facet);
+    }
+
+    if op.is_preview() {
+        println!("Would delete tag: {tag}");
+    } else {
+        write_config_table(config, &table)?;
+        println!("Deleted tag: {tag}");
+        if emptied {
+            println!("Removed facet: {facet}");
+        }
+    }
+    Ok(vec![])
+}
+
+/// The `[tags.facets.<facet>]` table, created when missing.
+fn facet_table<'t>(
+    table: &'t mut toml::Table,
+    facet: &str,
+    config_location: &str,
+) -> DiagnosticResult<&'t mut toml::Table> {
+    let not_a_table = |path: &str| {
+        Diagnostic::new(
+            DiagnosticCode::E0501ConfigInvalid,
+            format!("'{path}' in config.toml must be a table"),
+            config_location,
+        )
+    };
+    table
+        .entry("tags")
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+        .as_table_mut()
+        .ok_or_else(|| not_a_table("tags"))?
+        .entry("facets")
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+        .as_table_mut()
+        .ok_or_else(|| not_a_table("tags.facets"))?
+        .entry(facet)
+        .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+        .as_table_mut()
+        .ok_or_else(|| not_a_table(&format!("tags.facets.{facet}")))
+}
+
+/// Validate `--tag` values for a new artifact of `kind` before anything is
+/// written. [[RFC-0002:C-CRUD-VERBS]]
+pub(crate) fn validate_new_tags(
+    config: &Config,
+    kind: crate::model::ArtifactKind,
+    tags: &[String],
+) -> DiagnosticResult<()> {
+    for tag in tags {
+        match facets::parse(tag) {
+            facets::TagRef::Facet { facet, value } => {
+                facets::validate_facet_tag(config, facet, value, Some(kind), "Tag", tag)?;
+            }
+            facets::TagRef::Plain(plain) => validate_registered_tag(config, plain, tag)?,
+        }
+    }
+    if let Some((facet, values)) = facets::single_facet_conflicts(config, tags)
+        .into_iter()
+        .next()
+    {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1106TagFacetSingle,
+            format!(
+                "Single-value facet '{facet}' was given more than once: {}",
+                values.join(", ")
+            ),
+            facet,
+        ));
+    }
+    Ok(())
 }

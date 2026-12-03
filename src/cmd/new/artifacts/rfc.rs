@@ -10,8 +10,10 @@ pub(super) fn create(
     config: &Config,
     title: &str,
     manual_id: Option<&str>,
+    tags: &[String],
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
+    crate::cmd::tag::validate_new_tags(config, crate::model::ArtifactKind::Rfc, tags)?;
     let rfcs_dir = config.rfc_dir();
 
     // [[RFC-0010:C-ID-RESERVATION]]: reserve the generated ID in the shared
@@ -90,7 +92,7 @@ pub(super) fn create(
         updated: None,
         supersedes: None,
         refs: vec![],
-        tags: vec![],
+        tags: tags.to_vec(),
         sections: vec![
             SectionSpec {
                 title: "Summary".to_string(),

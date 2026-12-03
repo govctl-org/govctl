@@ -41,7 +41,7 @@ fn test_edit_plans_are_mutating() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn test_read_plans_are_lock_free() -> Result<(), Box<dyn std::error::Error>> {
-    let status = global(Op::Builtin(BuiltinOp::Status));
+    let status = global(Op::Builtin(BuiltinOp::Status { group_by: None }));
     assert_eq!(status.lock_disposition(), LockDisposition::None);
 
     let plan = plan_get("RFC-0001", Some("title"), None)?;
@@ -55,7 +55,7 @@ fn test_read_plans_are_lock_free() -> Result<(), Box<dyn std::error::Error>> {
 fn test_lock_disposition_is_lock_free_for_inspect_commands()
 -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(
-        global(Op::Builtin(BuiltinOp::Status)).lock_disposition(),
+        global(Op::Builtin(BuiltinOp::Status { group_by: None })).lock_disposition(),
         LockDisposition::None
     );
     assert_eq!(

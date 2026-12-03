@@ -13,8 +13,10 @@ pub(super) fn create(
     config: &Config,
     title: &str,
     active: bool,
+    tags: &[String],
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
+    crate::cmd::tag::validate_new_tags(config, crate::model::ArtifactKind::Work, tags)?;
     let work_dir = config.work_dir();
     let display_work_dir = config.display_path(&work_dir);
     create_dir_all(&work_dir, op, Some(&display_work_dir))?;
@@ -63,6 +65,7 @@ pub(super) fn create(
     let mut meta = WorkItemMeta::new(work_id.clone(), title, status);
     meta.created = Some(date.clone());
     meta.started = started;
+    meta.tags = tags.to_vec();
 
     let spec = WorkItemSpec {
         govctl: meta,

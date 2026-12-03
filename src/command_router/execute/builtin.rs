@@ -17,7 +17,7 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
         } => cmd::agent::manage(*operation, *selector, op),
         BuiltinOp::AgentHook { event } => cmd::agent_hooks::handle_hook(*event),
         BuiltinOp::Check => cmd::check::check_all(config),
-        BuiltinOp::Status => cmd::status::show_status(config),
+        BuiltinOp::Status { group_by } => cmd::status::show_status(config, group_by.as_deref()),
         BuiltinOp::RenderGlobal {
             target,
             dry_run,
@@ -53,7 +53,9 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
         BuiltinOp::ReleaseUndo { expected_version } => {
             cmd::lifecycle::undo_release(config, expected_version, op)
         }
-        BuiltinOp::TagNew { tag } => cmd::tag::tag_new(config, tag, op),
+        BuiltinOp::TagNew { tag, single, kinds } => {
+            cmd::tag::tag_new(config, tag, *single, kinds, op)
+        }
         BuiltinOp::TagDelete { tag } => cmd::tag::tag_delete(config, tag, op),
         BuiltinOp::TagList { output } => cmd::tag::tag_list(config, *output),
         BuiltinOp::LoopStart { loop_id, work_ids } => {
@@ -86,7 +88,8 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
             limit,
             output,
             tags,
-        } => cmd::conformance::list(config, filter.as_deref(), *limit, *output, tags),
+            order,
+        } => cmd::conformance::list(config, filter.as_deref(), *limit, *output, tags, order),
         BuiltinOp::ConformanceGet { id, field, output } => {
             cmd::conformance::get(config, id, field.as_deref(), *output)
         }
@@ -102,6 +105,7 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
             requirements,
             guards,
             id,
+            tags,
         } => cmd::conformance::new_case(
             config,
             cmd::conformance::NewCaseRequest {
@@ -111,6 +115,7 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
                 requirements,
                 guards,
                 id: id.as_deref(),
+                tags,
             },
             op,
         ),

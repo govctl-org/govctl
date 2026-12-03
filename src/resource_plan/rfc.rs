@@ -14,11 +14,12 @@ impl ToPlan for RfcCommand {
             RfcCommand::List(args) => Ok(compile_common_list(ArtifactKind::Rfc, args)),
             RfcCommand::Get(args) => compile_common_get(args),
             RfcCommand::Show(args) => Ok(compile_common_show(cmd::edit::ArtifactKind::Rfc, args)),
-            RfcCommand::New { title, id } => Ok(plan_create(
+            RfcCommand::New { title, id, tags } => Ok(plan_create(
                 ArtifactKind::Rfc,
                 CreateOp::Rfc {
                     title: title.clone(),
                     id: id.clone(),
+                    tags: tags.clone(),
                 },
             )),
             RfcCommand::Edit(args) => compile_common_edit(args),

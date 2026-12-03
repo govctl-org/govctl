@@ -21,6 +21,10 @@ impl ToPlan for ConformanceCommand {
                             .collect()
                     })
                     .unwrap_or_default(),
+                order: crate::cmd::list::ListOrder {
+                    sort_by: args.sort_by.clone(),
+                    group_by: args.group_by.clone(),
+                },
             },
             ConformanceCommand::Get(args) => BuiltinOp::ConformanceGet {
                 id: args.id.clone(),
@@ -39,6 +43,7 @@ impl ToPlan for ConformanceCommand {
                 requirements,
                 guards,
                 id,
+                tags,
             } => BuiltinOp::ConformanceNew {
                 title: title.clone(),
                 path: path.clone(),
@@ -46,6 +51,7 @@ impl ToPlan for ConformanceCommand {
                 requirements: requirements.clone(),
                 guards: guards.clone(),
                 id: id.clone(),
+                tags: tags.clone(),
             },
             ConformanceCommand::Edit(args) => BuiltinOp::ConformanceEdit {
                 id: args.id.clone(),

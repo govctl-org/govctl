@@ -19,15 +19,15 @@ Governed artifact resources MUST expose the following universal operations where
 
 Syntax: `govctl <resource> new <arguments>`
 
-`new` MUST be supported for RFCs, ADRs, Work Items, Clauses, Guards, and Conformance Cases. It MUST validate inputs. It MUST generate or validate the resource ID. It MUST initialize schema-defined defaults and create the canonical storage structure.
+`new` MUST be supported for RFCs, ADRs, Work Items, Clauses, Guards, and Conformance Cases. It MUST validate inputs. It MUST generate or validate the resource ID. It MUST initialize schema-defined defaults and create the canonical storage structure. `new` MUST accept `--tag <tag>`, repeatable, for every taggable resource; each tag MUST be validated as `tags --add` would validate it, and an invalid tag MUST fail the command without creating the resource.
 
 Guard creation through `govctl guard new "<title>"` MUST scaffold a Guard TOML file under `gov/guard/`. The generated ID MUST use the `GUARD-` prefix. The command SHOULD print guidance for adding the Guard to project verification policy.
 
 **2. `list` - List Resources**
 
-Syntax: `govctl <resource> list [status] [--tag <tag>[,<tag>...]]`
+Syntax: `govctl <resource> list [status] [--tag <tag>[,<tag>...]] [--sort-by <facet>] [--group-by <facet>]`
 
-`list` MUST be supported for RFCs, ADRs, Work Items, Clauses, Guards, and Conformance Cases. Results MUST be sorted lexicographically by ID. A positional status filter, where supported by the resource lifecycle, MUST accept only that resource's defined status values. Tag filtering MUST require every requested tag. Tag filtering MUST accept comma-separated tag values for taggable resource types. Output MUST follow [[RFC-0002:C-OUTPUT-FORMAT]].
+`list` MUST be supported for RFCs, ADRs, Work Items, Clauses, Guards, and Conformance Cases. Results MUST be sorted lexicographically by ID unless `--sort-by` or `--group-by` applies [[RFC-0002:C-LIST-GROUPING]]. A positional status filter, where supported by the resource lifecycle, MUST accept only that resource's defined status values. Tag filtering MUST require every requested tag, except that values of the same facet are alternatives as defined by [[RFC-0002:C-FACET-TAGS]]. Tag filtering MUST accept comma-separated tag values for taggable resource types. Output MUST follow [[RFC-0002:C-OUTPUT-FORMAT]].
 
 **3. `get` - Read Resource**
 

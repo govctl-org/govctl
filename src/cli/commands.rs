@@ -126,7 +126,11 @@ pub(crate) enum Commands {
 
     /// Show summary counts
     #[command(after_help = help::STATUS)]
-    Status,
+    Status {
+        /// Group active work by a facet, or by `owner`
+        #[arg(long, value_name = "FACET|owner")]
+        group_by: Option<String>,
+    },
 
     /// Render artifacts to markdown from SSOT (bulk operation)
     ///

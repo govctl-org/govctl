@@ -94,7 +94,7 @@ impl Config {
             // [[RFC-0002:C-COMPATIBILITY-BOUNDARY]]: from version 4, an outdated
             // project must migrate before normal commands load it.
             if (crate::cmd::migrate::CONFORMANCE_SCHEMA_VERSION
-                ..crate::cmd::migrate::CURRENT_SCHEMA_VERSION)
+                ..crate::cmd::migrate::REQUIRED_SCHEMA_VERSION)
                 .contains(&schema_version)
                 && !allow_outdated_schema
             {

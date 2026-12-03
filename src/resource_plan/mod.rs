@@ -31,6 +31,14 @@ fn compile_tags(tag: Option<&str>) -> Vec<String> {
     .unwrap_or_default()
 }
 
+/// `--sort-by` and `--group-by`. [[RFC-0002:C-LIST-GROUPING]]
+fn list_order(args: &CommonListArgs) -> crate::cmd::list::ListOrder {
+    crate::cmd::list::ListOrder {
+        sort_by: args.sort_by.clone(),
+        group_by: args.group_by.clone(),
+    }
+}
+
 fn compile_common_list(target: ArtifactKind, args: &CommonListArgs) -> CommandPlan {
     plan_list(
         target,
@@ -39,6 +47,7 @@ fn compile_common_list(target: ArtifactKind, args: &CommonListArgs) -> CommandPl
         args.output,
         compile_tags(args.tag.as_deref()),
         Vec::new(),
+        list_order(args),
     )
 }
 
@@ -64,6 +73,7 @@ fn compile_work_list(args: &CommonListArgs, owners: &[String]) -> DiagnosticResu
         args.output,
         compile_tags(args.tag.as_deref()),
         normalized,
+        list_order(args),
     ))
 }
 

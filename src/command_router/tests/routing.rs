@@ -185,6 +185,8 @@ fn test_tag_commands_route_to_builtin_ops() -> Result<(), Box<dyn std::error::Er
     let new_plan = CommandPlan::from_parsed(
         &Commands::Tag {
             command: crate::TagCommand::New {
+                single: false,
+                kinds: Vec::new(),
                 tag: "cleanup".to_string(),
             },
         },
@@ -193,7 +195,7 @@ fn test_tag_commands_route_to_builtin_ops() -> Result<(), Box<dyn std::error::Er
     assert!(matches!(new_plan.scope, Scope::Global));
     assert!(matches!(
         new_plan.op,
-        Op::Builtin(BuiltinOp::TagNew { ref tag }) if tag == "cleanup"
+        Op::Builtin(BuiltinOp::TagNew { ref tag, .. }) if tag == "cleanup"
     ));
 
     let list_plan = CommandPlan::from_parsed(

@@ -1,6 +1,8 @@
 //! List command implementation.
 
+pub(crate) mod grouping;
 pub(crate) mod output;
+pub use grouping::ListOrder;
 mod resources;
 mod summaries;
 
@@ -19,13 +21,25 @@ pub fn list(
     filter: Option<&str>,
     limit: Option<usize>,
     output: Option<ListOutputFormat>,
-    tags: &[String],
-    owners: &[String],
+    query: &ListQuery<'_>,
 ) -> DiagnosticResult<Diagnostics> {
+    let ListQuery {
+        tags,
+        owners,
+        order,
+    } = *query;
     let output = output::resolve_list_output(output);
+    grouping::validate(config, target, order)?;
+    let ctx = ListCtx {
+        config,
+        order,
+        limit,
+        output,
+    };
+    let ctx = &ctx;
     if target == ArtifactKind::Guard {
         let guards = crate::parse::load_guards(config)?;
-        list_guards(&guards, filter, limit, output, tags)?;
+        list_guards(&guards, filter, tags, ctx)?;
         return Ok(vec![]);
     }
 
@@ -37,13 +51,13 @@ pub fn list(
     };
 
     match target {
-        ArtifactKind::Rfc => list_rfcs(&index, filter, limit, output, tags)?,
-        ArtifactKind::Clause => list_clauses(&index, filter, limit, output, tags)?,
-        ArtifactKind::Adr => list_adrs(&index, filter, limit, output, tags)?,
-        ArtifactKind::Work => list_work_items(&index, filter, limit, output, tags, owners)?,
+        ArtifactKind::Rfc => list_rfcs(&index, filter, tags, ctx)?,
+        ArtifactKind::Clause => list_clauses(&index, filter, tags, ctx)?,
+        ArtifactKind::Adr => list_adrs(&index, filter, tags, ctx)?,
+        ArtifactKind::Work => list_work_items(&index, filter, tags, owners, ctx)?,
         ArtifactKind::Guard => unreachable!("handled above"),
         ArtifactKind::Conformance => {
-            return crate::cmd::conformance::list(config, filter, limit, Some(output), tags);
+            return crate::cmd::conformance::list(config, filter, limit, Some(output), tags, order);
         }
     }
 
@@ -63,4 +77,19 @@ fn load_listed_kind(config: &Config, target: ArtifactKind) -> Result<ProjectInde
         ArtifactKind::Guard | ArtifactKind::Conformance => {}
     }
     Ok(index)
+}
+
+/// What every listing needs to order and group its results.
+pub(crate) struct ListCtx<'a> {
+    pub(crate) config: &'a Config,
+    pub(crate) order: &'a ListOrder,
+    pub(crate) limit: Option<usize>,
+    pub(crate) output: ListOutputFormat,
+}
+
+/// The filters and ordering a listing applies. [[RFC-0002:C-CRUD-VERBS]]
+pub struct ListQuery<'a> {
+    pub tags: &'a [String],
+    pub owners: &'a [String],
+    pub order: &'a ListOrder,
 }

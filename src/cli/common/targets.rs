@@ -13,6 +13,9 @@ pub(crate) enum NewTarget {
         /// RFC ID (e.g., RFC-0010). Auto-generated if omitted.
         #[arg(long)]
         id: Option<String>,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
     /// Create a new clause
     Clause {
@@ -26,11 +29,17 @@ pub(crate) enum NewTarget {
         /// Clause kind
         #[arg(short = 'k', long, value_enum, default_value = "normative")]
         kind: ClauseKind,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
     /// Create a new ADR
     Adr {
         /// ADR title
         title: String,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
     /// Create a new work item
     Work {
@@ -39,6 +48,9 @@ pub(crate) enum NewTarget {
         /// Immediately activate the work item
         #[arg(long)]
         active: bool,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
 }
 

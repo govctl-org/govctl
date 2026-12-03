@@ -63,6 +63,9 @@ NOTES:
         /// RFC ID (e.g., RFC-0010). Auto-generated if omitted.
         #[arg(long)]
         id: Option<String>,
+        /// Tag to assign (plain or facet:value); repeatable
+        #[arg(long = "tag")]
+        tags: Vec<String>,
     },
     /// Canonical path-first edit entrypoint
     #[command(after_help = "\

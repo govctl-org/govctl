@@ -23,6 +23,7 @@ pub struct NewCaseRequest<'a> {
     pub requirements: &'a [String],
     pub guards: &'a [String],
     pub id: Option<&'a str>,
+    pub tags: &'a [String],
 }
 
 pub fn new_case(
@@ -31,6 +32,11 @@ pub fn new_case(
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
     require_schema_v4(config)?;
+    crate::cmd::tag::validate_new_tags(
+        config,
+        crate::model::ArtifactKind::Conformance,
+        request.tags,
+    )?;
     let mut cases = load_conformance_cases(config)?;
     let id = match request.id {
         Some(id) => {
@@ -57,7 +63,7 @@ pub fn new_case(
             govctl: ConformanceMeta {
                 id: id.clone(),
                 title: request.title.to_string(),
-                tags: vec![],
+                tags: request.tags.to_vec(),
             },
             case: ConformanceContent {
                 path: request.path.to_string(),
@@ -91,17 +97,83 @@ pub fn list(
     limit: Option<usize>,
     output: Option<ListOutputFormat>,
     tags: &[String],
+    order: &crate::cmd::list::ListOrder,
 ) -> DiagnosticResult<Diagnostics> {
     require_schema_v4(config)?;
+    crate::cmd::list::grouping::validate(config, crate::model::ArtifactKind::Conformance, order)?;
     let mut cases = load_conformance_cases(config)?;
     cases.retain(|entry| {
         filter.is_none_or(|needle| {
             entry.meta().id.contains(needle) || entry.meta().title.contains(needle)
-        }) && tags.iter().all(|tag| entry.meta().tags.contains(tag))
+        }) && crate::cmd::tag::facets::tags_match(tags, &entry.meta().tags)
     });
     cases.sort_by(|left, right| left.meta().id.cmp(&right.meta().id));
+    // [[RFC-0002:C-LIST-GROUPING]]
+    if let Some(facet) = &order.sort_by {
+        crate::cmd::list::grouping::sort_by_facet(config, facet, &mut cases, |entry| {
+            entry.meta().tags.as_slice()
+        });
+    }
     if let Some(limit) = limit {
         cases.truncate(limit);
+    }
+    if let Some(key) = &order.group_by {
+        let groups = crate::cmd::list::grouping::group(
+            config,
+            key,
+            &cases,
+            |entry| entry.meta().tags.as_slice(),
+            |_| &[],
+        );
+        let document: Vec<serde_json::Value> = groups
+            .into_iter()
+            .map(|(group, members)| {
+                serde_json::json!({
+                    "group": group,
+                    "items": members.iter().map(|entry| serde_json::json!({
+                        "id": entry.meta().id,
+                        "title": entry.meta().title,
+                        "path": entry.spec.case.path,
+                        "selector": entry.spec.case.selector,
+                    })).collect::<Vec<_>>(),
+                })
+            })
+            .collect();
+        match crate::cmd::list::output::resolve_list_output(output) {
+            ListOutputFormat::Table => {
+                for (index, group) in document.iter().enumerate() {
+                    if index > 0 {
+                        println!();
+                    }
+                    println!("{}", group["group"].as_str().unwrap_or("(none)"));
+                    let mut table = table_with_bold_headers(&["Case", "Title", "Path", "Selector"]);
+                    for item in group["items"].as_array().into_iter().flatten() {
+                        let field =
+                            |name: &str| item[name].as_str().unwrap_or_default().to_string();
+                        table.add_row(vec![
+                            field("id"),
+                            field("title"),
+                            field("path"),
+                            field("selector"),
+                        ]);
+                    }
+                    println!("{table}");
+                }
+            }
+            ListOutputFormat::Yaml => print_yaml(
+                &document,
+                DiagnosticCode::E1301ConformanceSchemaInvalid,
+                "Failed to serialize Conformance Case list as YAML",
+                "conformance list",
+            )?,
+            ListOutputFormat::Json => print_json(
+                &document,
+                DiagnosticCode::E1301ConformanceSchemaInvalid,
+                "Failed to serialize Conformance Case list as JSON",
+                "conformance list",
+            )?,
+        }
+        return Ok(vec![]);
     }
     let rows = cases
         .iter()

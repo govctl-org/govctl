@@ -15,8 +15,10 @@ pub(super) fn create(
     title: &str,
     section: &str,
     kind: ClauseKind,
+    tags: &[String],
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
+    crate::cmd::tag::validate_new_tags(config, crate::model::ArtifactKind::Clause, tags)?;
     let (rfc_id, clause_name) = split_clause_id(clause_id).ok_or_else(|| {
         Diagnostic::new(
             DiagnosticCode::E0210ClauseInvalidIdFormat,
@@ -58,7 +60,7 @@ pub(super) fn create(
         anchors: vec![],
         superseded_by: None,
         since,
-        tags: vec![],
+        tags: tags.to_vec(),
     };
 
     let clause_path = config.clause_source_path(rfc_id, clause_name, "toml");

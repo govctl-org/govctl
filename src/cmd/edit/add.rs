@@ -115,6 +115,16 @@ pub fn add_to_field(request: AddFieldRequest<'_>) -> DiagnosticResult<Vec<Diagno
 
     // [[RFC-0002:C-EDIT-FIELD-CONTRACT]] requires equivalent add/set validation.
     validate_tag_edit(config, target, value, id)?;
+    // [[RFC-0002:C-FACET-TAGS]]: adding a single-value facet replaces its value.
+    for replaced in super::tags::values_replaced_by_add(config, field, value, id)? {
+        let opts = super::matching::MatchOptions {
+            pattern: Some(&replaced),
+            exact: true,
+            ..Default::default()
+        };
+        super::remove::remove_from_field(config, id, field, &opts, op)?;
+        ui::info(format!("Replaced {replaced} with {value} on {id}"));
+    }
     if is_refs_target(target) {
         validate_ref_edit(config, artifact, id, value)?;
     }

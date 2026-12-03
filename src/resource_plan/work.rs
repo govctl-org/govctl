@@ -26,11 +26,16 @@ impl ToPlan for WorkCommand {
                     evidence: evidence.clone(),
                 },
             )),
-            WorkCommand::New { title, active } => Ok(plan_create(
+            WorkCommand::New {
+                title,
+                active,
+                tags,
+            } => Ok(plan_create(
                 ArtifactKind::Work,
                 CreateOp::Work {
                     title: title.clone(),
                     active: *active,
+                    tags: tags.clone(),
                 },
             )),
             WorkCommand::Waive {

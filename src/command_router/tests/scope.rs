@@ -93,7 +93,7 @@ fn test_mutating_commands_are_branch_content_scoped() -> Result<(), Box<dyn std:
 #[test]
 fn test_read_only_commands_are_workspace_scoped() -> Result<(), Box<dyn std::error::Error>> {
     assert_eq!(
-        global(Op::Builtin(BuiltinOp::Status)).command_scope(),
+        global(Op::Builtin(BuiltinOp::Status { group_by: None })).command_scope(),
         CommandScope::Workspace
     );
     assert_eq!(
