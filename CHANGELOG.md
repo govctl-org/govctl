@@ -10,11 +10,16 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ## [Unreleased]
 
+### Added
+
+- CI runs the full test suite on windows-latest (WI-2026-12-03-003)
+
 ### Changed
 
 - ADR lifecycle commands and edit, get, and show commands resolve an artifact argument only when it equals the artifact's ID (WI-2026-12-02-008)
 - work move accepts an exact Work Item ID or a path to a Work Item file, and no longer matches part of a file name (WI-2026-12-02-008)
 - one helper decides whether a directory entry is an artifact file (WI-2026-12-03-002)
+- displayed governance paths use / as the separator on every platform (WI-2026-12-03-003)
 
 ### Removed
 
@@ -24,6 +29,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 - when the first hard link of a migration rename fails because the file system does not support or allow hard links, govctl migrate reports that cause, states that it stopped before renaming the file, and names the remedies (WI-2026-12-03-001)
 - commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble `._*.toml` files (WI-2026-12-03-002)
+- the test suite passes on Windows (WI-2026-12-03-003)
+- guards run on Windows with the bash found on PATH, and a missing bash is reported as such (WI-2026-12-03-003)
+- displayed paths on Windows omit the extended-length `\\?\` prefix (WI-2026-12-03-003)
 
 ## [0.23.0] - 2026-12-02
 

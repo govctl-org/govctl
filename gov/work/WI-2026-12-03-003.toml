@@ -3,37 +3,38 @@
 [govctl]
 id = "WI-2026-12-03-003"
 title = "Run the test suite on Windows in CI"
-status = "active"
+status = "done"
 created = "2026-12-03"
 started = "2026-12-03"
 refs = ["RFC-0000:C-GUARD-DEF"]
+completed = "2026-12-03"
 
 [content]
 description = "CI built govctl on Windows but never ran its tests there, so Windows-only path and file-system differences went unnoticed. Add a Windows test job and fix the tests or code it exposes."
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "CI runs the full test suite on windows-latest"
 
 [[content.acceptance_criteria]]
 category = "fixed"
-status = "pending"
+status = "done"
 text = "the test suite passes on Windows"
 
 [[content.acceptance_criteria]]
 category = "fixed"
-status = "pending"
+status = "done"
 text = "guards run on Windows with the bash found on PATH, and a missing bash is reported as such"
 
 [[content.acceptance_criteria]]
 category = "changed"
-status = "pending"
+status = "done"
 text = "displayed governance paths use / as the separator on every platform"
 
 [[content.acceptance_criteria]]
 category = "fixed"
-status = "pending"
+status = "done"
 text = 'displayed paths on Windows omit the extended-length `\\?\` prefix'
 
 [verification]
