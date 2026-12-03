@@ -225,3 +225,61 @@ fn schema_six_projects_keep_working_but_reject_facets() -> TestResult {
     assert_eq!(migrated.matches("exit: 0").count(), 2, "{migrated}");
     Ok(())
 }
+
+#[test]
+fn tag_commands_reject_misuse_and_status_and_conformance_group() -> TestResult {
+    let temp_dir = init_project()?;
+    let misuse = run_commands(
+        temp_dir.path(),
+        &[
+            &["tag", "new", "cli", "--single"],
+            &["tag", "new", "priority"],
+            &["tag", "new", "priority:p0"],
+            &["tag", "new", "priority:p4", "--single"],
+            &["tag", "new", "area:x", "--kinds", "nope"],
+            &["tag", "new", "Bad:x"],
+            &["tag", "delete", "area:none"],
+        ],
+    )?;
+    assert_eq!(misuse.matches("exit: 1").count(), 7, "{misuse}");
+
+    let ok = run_commands(
+        temp_dir.path(),
+        &[
+            &["tag", "new", "area:solo", "--kinds", "work"],
+            &["tag", "delete", "area:solo"],
+            &["tag", "list", "-o", "plain"],
+        ],
+    )?;
+    assert_eq!(ok.matches("exit: 0").count(), 3, "{ok}");
+    assert!(ok.contains("Removed facet: area"), "{ok}");
+
+    let id = new_work(temp_dir.path(), "Active one", &["priority:p1"])?;
+    run_commands(temp_dir.path(), &[&["work", "move", &id, "active"]])?;
+    let status = run_commands(temp_dir.path(), &[&["status", "--group-by", "priority"]])?;
+    assert!(
+        status.contains("p1") && status.contains("Active one"),
+        "{status}"
+    );
+    let bad = run_commands(temp_dir.path(), &[&["status", "--group-by", "area"]])?;
+    assert!(bad.contains("exit: 1"), "{bad}");
+
+    let conformance = run_commands(
+        temp_dir.path(),
+        &[&[
+            "conformance",
+            "list",
+            "--group-by",
+            "priority",
+            "--sort-by",
+            "priority",
+            "-o",
+            "json",
+        ]],
+    )?;
+    assert!(
+        conformance.contains("exit: 0") && conformance.contains('['),
+        "{conformance}"
+    );
+    Ok(())
+}
