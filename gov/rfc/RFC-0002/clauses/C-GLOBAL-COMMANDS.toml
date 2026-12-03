@@ -20,7 +20,7 @@ Syntax: `govctl init [--force]`
 
 Behavior:
 - Creates `gov/` directory structure
-- Generates `gov/config.toml` declaring project schema version 6
+- Generates `gov/config.toml` declaring the current project schema version and a `priority` facet with values `p0`, `p1`, `p2`, `p3` and `single = true` ([[RFC-0002:C-FACET-TAGS]]), which the project may change or delete
 - Creates subdirectories for RFCs, ADRs, Work Items, verification guards, and Conformance Cases
 - Installs bundled JSON Schema files under `gov/schema/`
 - MUST error if already initialized (unless `--force`)
@@ -168,9 +168,9 @@ Syntax:
 - `govctl tag list`
 
 Behavior:
-- `new`: registers a new tag in `gov/config.toml` under `[tags] allowed`. Tags MUST match `[a-z][a-z0-9-]*` (lowercase kebab-case). MUST error if the tag already exists.
-- `delete`: removes a tag from the allowed list. MUST error if any artifact still references the tag.
-- `list`: displays all registered tags with usage counts (how many artifacts reference each tag).
+- `new`: registers a new tag in `gov/config.toml`. A plain tag goes under `[tags] allowed` and MUST match `[a-z][a-z0-9-]*` (lowercase kebab-case). A facet tag `facet:value` appends `value` to that facet's values, declaring the facet first when it does not exist; `--single` and `--kinds <kind>[,<kind>...]` MAY set those properties when the facet is declared and MUST be rejected for an existing facet. MUST error if the tag already exists.
+- `delete`: removes a plain tag from the allowed list, or a value from its facet. Removing a facet's last value removes the facet. MUST error if any artifact still references the tag or value.
+- `list`: displays all registered plain tags, and each facet with its values in value order, with usage counts (how many artifacts reference each tag).
 
 Artifact-level tagging uses existing resource verbs on taggable types (rfc, clause, adr, work, guard, conformance):
 - `govctl {rfc|clause|adr|work|guard|conformance} edit <ID> tags --add <tag>` - assign a tag to an artifact

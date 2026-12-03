@@ -1,0 +1,43 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0079"
+title = "Work Items are governance records, not a task tracker"
+status = "proposed"
+date = "2026-12-03"
+refs = ["ADR-0078"]
+tags = ["core"]
+
+[content]
+context = """
+Recent requests ask Work Items for priority, grouping by owner, blocking on external decisions, dated and attributed notes, ranked recall, and placement metadata for guards (#55, #58, #60, #62, #63). Each is reasonable alone; together they would turn Work Items into a weaker copy of an issue tracker without the notifications, permissions, discussions, roadmaps, and cross-repository views that make trackers useful.
+
+govctl serves two kinds of projects: one developer with agents and no tracker, and teams that already plan in a tracker such as GitHub Issues, Linear, or Jira. What no tracker can provide is a record that lives on the branch with the code, is reviewed in the same pull request, cites the RFC clauses and ADRs it answers to, and closes only against verification evidence tied to a commit."""
+decision = """
+A Work Item is the governed record of a change: its scope, acceptance criteria, governing references, verification gates, evidence, and closure. Planning, meaning what to do next, who does it, when, how it ranks, and the discussion around it, is owned by a tracker when the project has one.
+
+govctl is organized in three layers. The governance layer is core and always present. A lightweight planning layer is core but opt-in: project-declared facet tags, owners, and grouping and sorting ([[ADR-0078]]), enough for a project without a tracker. A tracker integration boundary is a core contract with adapters outside govctl: links from artifacts to tracker items and a versioned read-only export, so an adapter needs no knowledge of govctl's files. Every field has exactly one owner; a value the tracker owns is not also edited in govctl. govctl does not store Work Items in a tracker."""
+consequences = """
+Requests are triaged by layer: governance features go to core, planning features become facets or tracker concerns, and integration needs go to the export and link contract. The export and links become the next core contract after facet tags, followed by a GitHub Issues adapter outside govctl to test the boundary against a real tracker.
+
+Teams that want tracker integration depend on an adapter that govctl does not ship, and the export schema becomes a compatibility surface that needs versioning. Projects without a tracker are unaffected."""
+
+[[content.alternatives]]
+text = "Store Work Items in a tracker through a backend abstraction"
+status = "rejected"
+pros = ["Teams keep a single planning tool and govctl gains every tracker feature"]
+cons = ["Loses branch-local state, pull-request review, and commit-bound evidence, and makes every command depend on the network and credentials"]
+rejection_reason = "It gives up what only an in-repository record provides, in exchange for features the tracker already has"
+
+[[content.alternatives]]
+text = "Grow Work Items into a full planning tool"
+status = "rejected"
+pros = ["Projects without a tracker get everything in one place"]
+cons = ["Duplicates and competes with trackers for teams that have one, and every planning feature becomes permanent core surface"]
+rejection_reason = "Teams with a tracker would hold the same planning fields in two places"
+
+[[content.alternatives]]
+text = "Keep governance in core, offer opt-in lightweight planning, and connect trackers through a tracker-neutral boundary"
+status = "accepted"
+pros = ["Serves projects with and without a tracker from the same mechanism, and each field has one owner"]
+cons = ["Teams need an adapter outside govctl to connect their tracker"]

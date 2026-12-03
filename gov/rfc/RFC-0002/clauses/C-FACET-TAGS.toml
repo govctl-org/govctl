@@ -10,20 +10,21 @@ status = "active"
 text = """
 A facet tag classifies an artifact along a named dimension. It is written `facet:value` in the same `tags` array as plain tags, where `facet` and `value` each match `[a-z][a-z0-9-]*`. A plain tag remains governed by [[RFC-0002:C-RESOURCES]].
 
-A facet is declared either as built in or in `gov/config.toml` under `[tags.facets.<facet>]`. A declaration MUST give `values`, a non-empty list of distinct values that also defines their order, and MAY give `single` (a boolean, default `false`) and `kinds` (resource names from `rfc`, `clause`, `adr`, `work`, `guard`, `conformance`; default all).
-
-govctl provides one built-in facet, `priority`, with values `p0`, `p1`, `p2`, `p3` in that order and `single = true`. A project MAY declare `[tags.facets.priority]` to replace its `values` or `kinds`. Such a declaration MUST NOT set `single` to `false`; `govctl check` MUST reject one that does.
+**Declaration.** A facet is declared in `gov/config.toml` under `[tags.facets.<facet>]`. A declaration MUST give `values`, a non-empty list of distinct values whose order is the facet's value order, and MAY give `single` (a boolean, default `false`; when `true`, an artifact carries at most one value of the facet) and `kinds` (resource names from `rfc`, `clause`, `adr`, `work`, `guard`, `conformance`; default all). govctl MUST NOT treat any facet as declared unless the project declares it.
 
 `govctl check` MUST reject:
 - a facet tag whose facet is not declared;
 - a facet tag whose value is not among the facet's values;
 - an artifact with more than one value of a facet whose `single` is `true`;
-- a facet tag on an artifact whose kind is not in the facet's `kinds`; and
-- a facet declaration whose name or values do not match `[a-z][a-z0-9-]*`, whose values are empty or repeated, or whose `kinds` names an unknown resource.
+- a facet tag on an artifact whose kind is not in the facet's `kinds`;
+- a facet declaration whose name or values do not match `[a-z][a-z0-9-]*`, whose values are empty or repeated, or whose `kinds` names an unknown resource; and
+- a plain tag in `[tags] allowed` with the same name as a declared facet.
 
-Tag filters, including `--tag` on `list`, MUST match a facet tag by its full `facet:value` text. `govctl tag list` MUST report usage counts for facet tags as well as plain tags.
+**Editing.** Adding a facet tag to an artifact through `tags --add` MUST be validated like any tag. When the facet's `single` is `true` and the artifact already carries another value of it, the add MUST replace that value and MUST report the replaced value. `tags --remove <facet>` MUST remove every value of that facet from the artifact; `tags --remove <facet>:<value>` MUST remove that value only.
 
-A project at schema version 6 MUST NOT use facet tags or declare facets; `govctl check` MUST reject either and MUST tell the user to run `govctl migrate`.
+**Filtering.** A tag filter that names several values of the same facet MUST match an artifact carrying any of them. Different facets and plain tags in the same filter MUST all match.
+
+**Schema version.** A project at schema version 6 MUST NOT use facet tags or declare facets. `govctl check` MUST reject either, and any command that would add a facet tag or declaration MUST fail without changing files; each MUST tell the user to run `govctl migrate`.
 
 **Rationale:**
-Priority, area, team, and similar labels drive filtering and grouping but no governance rule. A facet adds the controlled vocabulary, ordering, and single-value rule such labels need without a new field per dimension. A built-in `priority` gives every project and tool the same name and order to rely on, while its values stay replaceable."""
+Priority, area, team, and similar labels drive filtering and grouping but no governance rule. A facet adds the controlled vocabulary, ordering, and single-value rule such labels need without a new field per dimension. Declaring every facet in the project, rather than building any into govctl, lets a project without an issue tracker plan with facets while a project with one leaves planning vocabulary to the tracker."""
