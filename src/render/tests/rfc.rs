@@ -17,6 +17,7 @@ fn clause(status: ClauseStatus, superseded_by: Option<&str>) -> ClauseEntry {
             superseded_by: superseded_by.map(str::to_string),
             since: Some("0.1.0".to_string()),
             tags: vec![],
+            links: Vec::new(),
         },
         path: PathBuf::new(),
     }
@@ -117,6 +118,7 @@ fn rfc(status: RfcStatus, clause_status: ClauseStatus) -> RfcIndex {
             supersedes: None,
             refs: vec!["RFC-0002".to_string()],
             tags: vec!["cli".to_string()],
+            links: Vec::new(),
             sections: vec![SectionSpec {
                 title: "Specification".to_string(),
                 clauses: vec!["clauses/C-OLD.toml".to_string()],

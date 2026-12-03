@@ -10,6 +10,3 @@ pub struct Link {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
 }
-
-/// The link kinds RFC-0011 allows.
-pub const LINK_KINDS: &[&str] = &["issue", "merge-request", "milestone", "discussion", "other"];

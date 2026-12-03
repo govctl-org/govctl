@@ -261,6 +261,7 @@ mod tests {
                         id: "CONF-TAGS".to_string(),
                         title: "Tag summary case".to_string(),
                         tags: vec!["testing".to_string()],
+                        links: Vec::new(),
                     },
                     case: ConformanceContent {
                         path: "tests/conformance/tags.toml".to_string(),

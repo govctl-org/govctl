@@ -29,6 +29,7 @@ fn test_rfc() -> RfcSpec {
         supersedes: None,
         refs: vec![],
         tags: vec![],
+        links: Vec::new(),
         sections: vec![],
         changelog: vec![changelog_entry("0.1.0"), changelog_entry("0.2.0")],
         signature: None,
