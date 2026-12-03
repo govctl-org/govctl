@@ -9,7 +9,7 @@ started = "2026-12-03"
 refs = ["RFC-0011:C-LINKS", "RFC-0011:C-EXPORT", "ADR-0079"]
 
 [content]
-description = "Implement artifact links (RFC-0011:C-LINKS) on every artifact kind and govctl export -o json (RFC-0011:C-EXPORT), the first half of the tracker integration boundary in ADR-0079."
+description = "Implement artifact links ([[RFC-0011:C-LINKS]]) on every artifact kind and govctl export -o json ([[RFC-0011:C-EXPORT]]), the first half of the tracker integration boundary in [[ADR-0079]]."
 
 [[content.acceptance_criteria]]
 category = "added"
