@@ -80,3 +80,9 @@ pub fn toml_escaped(path: &std::path::Path) -> String {
 pub fn portable(path: &std::path::Path) -> String {
     path.display().to_string().replace('\\', "/")
 }
+
+/// Whether TOML `text` records `path`, written either as a literal string
+/// (backslashes kept) or as a basic string (backslashes escaped).
+pub fn toml_mentions(text: &str, path: &std::path::Path) -> bool {
+    text.contains(&path.display().to_string()) || text.contains(&toml_escaped(path))
+}

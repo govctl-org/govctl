@@ -168,7 +168,7 @@ fn activation_registers_presence_visible_from_other_workspaces() -> TestResult {
     )?;
     let secondary_root = common::canonical(&secondary)?;
     assert!(
-        record.contains(&common::toml_escaped(&secondary_root)),
+        common::toml_mentions(&record, &secondary_root),
         "presence record must name the owning workspace: {record}"
     );
 
