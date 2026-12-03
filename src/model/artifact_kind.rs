@@ -46,6 +46,21 @@ pub fn is_allocated_id(value: &str) -> bool {
     ALLOCATED_ID_RE.as_ref().is_ok_and(|re| re.is_match(value))
 }
 
+/// Whether `path`, found in a directory that stores artifacts, is an artifact
+/// file: a `.toml` file whose name does not begin with `.`. Hidden files such
+/// as macOS AppleDouble `._ADR-0001.toml` are not artifacts.
+/// [[RFC-0002:C-ARTIFACT-LOADING]]
+pub fn is_artifact_file(path: &std::path::Path) -> bool {
+    path.extension().is_some_and(|ext| ext == "toml") && !is_hidden(path)
+}
+
+/// Whether the file name of `path` begins with `.`. Compares raw bytes, so a
+/// visible name that is not valid UTF-8 is not mistaken for a hidden one.
+pub fn is_hidden(path: &std::path::Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."))
+}
+
 /// A governed artifact kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, clap::ValueEnum)]
 pub enum ArtifactKind {

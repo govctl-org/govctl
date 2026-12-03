@@ -9,6 +9,8 @@ since = "4.1.0"
 
 [content]
 text = """
+In a directory that stores artifacts, a file whose name begins with `.` is not an artifact file. Commands MUST NOT load, validate, rename, or report such a file as an artifact. This covers metadata files that operating systems and tools create next to artifact files, such as `._ADR-0001.toml`.
+
 An artifact file is unloadable when it cannot be read, cannot be parsed, or does not satisfy its schema.
 
 `govctl check` MUST report an error for every unloadable artifact file and MUST continue validating the artifacts that load.

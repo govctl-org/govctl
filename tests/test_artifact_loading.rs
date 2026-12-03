@@ -234,3 +234,86 @@ fn status_keeps_earlier_failures_when_releases_cannot_be_loaded() -> TestResult 
     }
     Ok(())
 }
+
+/// [[RFC-0002:C-ARTIFACT-LOADING]]: hidden files such as macOS AppleDouble
+/// `._*.toml` and `._*.json` metadata are not artifact files, so they are
+/// neither loaded, reported, nor renamed by migration.
+#[test]
+fn hidden_files_in_artifact_directories_are_ignored() -> TestResult {
+    let temp_dir = init_project()?;
+    let setup = run_commands(
+        temp_dir.path(),
+        &[
+            &["rfc", "new", "Spec", "--id", "RFC-0001"],
+            &["adr", "new", "Decision"],
+            &["work", "new", "Task"],
+            &["guard", "new", "Lint"],
+        ],
+    )?;
+    assert_eq!(setup.matches("exit: 0\n").count(), 4, "{setup}");
+    let gov = temp_dir.path().join("gov");
+    fs::create_dir_all(gov.join("rfc/RFC-0001/clauses"))?;
+    let appledouble: &[u8] = &[0x00, 0x05, 0x16, 0x07, 0xff, 0xfe];
+    for path in [
+        "adr/._ADR-0001.toml",
+        "work/._WI-2026-01-01-001.toml",
+        "guard/._GUARD-LINT.toml",
+        "rfc/RFC-0001/clauses/._C-X.toml",
+        "rfc/RFC-0001/clauses/._C-OLD.json",
+    ] {
+        fs::write(gov.join(path), appledouble)?;
+    }
+
+    for args in [
+        &["check"][..],
+        &["adr", "list"][..],
+        &["work", "list"][..],
+        &["guard", "list"][..],
+        &["rfc", "list"][..],
+    ] {
+        let output = run_commands(temp_dir.path(), &[args])?;
+        assert!(output.trim_end().ends_with("exit: 0"), "{args:?}: {output}");
+        assert!(!output.contains("._"), "{args:?}: {output}");
+    }
+
+    let config = gov.join("config.toml");
+    let text = fs::read_to_string(&config)?.replace("version = 6", "version = 5");
+    fs::write(&config, text)?;
+    let migrated = run_commands(temp_dir.path(), &[&["migrate"]])?;
+    assert!(migrated.trim_end().ends_with("exit: 0"), "{migrated}");
+    assert!(!migrated.contains("error["), "{migrated}");
+    assert!(gov.join("adr/._ADR-0001.toml").exists());
+    Ok(())
+}
+
+/// An RFC section that names a hidden Clause file is rejected, not loaded.
+#[test]
+fn an_rfc_section_cannot_reference_a_hidden_clause_file() -> TestResult {
+    let temp_dir = init_project()?;
+    let setup = run_commands(
+        temp_dir.path(),
+        &[
+            &["rfc", "new", "Spec", "--id", "RFC-0001"],
+            &["clause", "new", "RFC-0001:C-VISIBLE", "Visible"],
+        ],
+    )?;
+    assert_eq!(setup.matches("exit: 0\n").count(), 2, "{setup}");
+    let rfc_dir = temp_dir.path().join("gov/rfc/RFC-0001");
+    fs::copy(
+        rfc_dir.join("clauses/C-VISIBLE.toml"),
+        rfc_dir.join("clauses/.C-VISIBLE.toml"),
+    )?;
+    let rfc_toml = rfc_dir.join("rfc.toml");
+    let text = fs::read_to_string(&rfc_toml)?
+        .replace("\"clauses/C-VISIBLE.toml\"", "\"clauses/.C-VISIBLE.toml\"");
+    assert!(text.contains("clauses/.C-VISIBLE.toml"), "{text}");
+    fs::write(&rfc_toml, text)?;
+
+    let output = run_commands(temp_dir.path(), &[&["check"]])?;
+    assert!(output.contains("exit: 1"), "{output}");
+    assert!(
+        output.contains("Invalid clause path: clauses/.C-VISIBLE.toml"),
+        "{output}"
+    );
+    Ok(())
+}

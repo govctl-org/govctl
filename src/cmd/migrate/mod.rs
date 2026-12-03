@@ -212,7 +212,7 @@ fn plan_id_renames(
         })?;
         let name = entry.file_name().to_string_lossy().into_owned();
         let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if !is_dir && name.ends_with(".toml") {
+        if !is_dir && crate::model::artifact_kind::is_artifact_file(std::path::Path::new(&name)) {
             candidates.push(name.clone());
         }
         names.push(name);
