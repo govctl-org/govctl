@@ -104,6 +104,19 @@ govctl work list --group-by owner
 govctl status --group-by priority
 ```
 
+### Links and Export
+
+Artifacts can link to tracker items (schema version 7). A link has a URL, a kind (`issue`, `merge-request`, `milestone`, `discussion`, or `other`), and an optional label. Links do not change any governance rule.
+
+```bash
+govctl work edit WI-2026-01-01-001 links --add https://github.com/org/repo/issues/42
+govctl work edit WI-2026-01-01-001 "links[0].kind" --set issue
+govctl work edit WI-2026-01-01-001 "links[0].label" --set "Tracker issue"
+govctl work edit WI-2026-01-01-001 links --remove https://github.com/org/repo/issues/42
+```
+
+`govctl export -o json` writes every artifact's governed fields as one versioned JSON document (`format_version`), for tools such as tracker adapters. It writes no files.
+
 ### Tagging Artifacts
 
 Once a tag is registered, apply it to any artifact via the standard `edit` command with `--add`:

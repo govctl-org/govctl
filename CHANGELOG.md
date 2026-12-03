@@ -20,6 +20,10 @@ Release entries are curated summaries for readers. Work item traceability remain
 - new accepts --tag on every taggable resource (WI-2026-12-03-004)
 - init writes a priority facet into new projects (WI-2026-12-03-004)
 - list --sort-by and --group-by, and status --group-by, by facet and by owner (WI-2026-12-03-004)
+- every artifact kind can carry links with url, kind, and optional label, validated by check and rejected in schema version 6 projects (WI-2026-12-03-005)
+- links --add, links[N].kind and links[N].label --set, and links --remove edit links, and show displays them (WI-2026-12-03-005)
+- govctl export -o json writes format_version 1 and every artifact's governed fields without writing files or taking the lock (WI-2026-12-03-005)
+- export fails and names every unloadable file (WI-2026-12-03-005)
 
 ### Changed
 
