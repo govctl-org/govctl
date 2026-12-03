@@ -55,6 +55,7 @@ impl FacetValue {
 /// An artifact's tags and links as loaded, and where they live.
 struct Current {
     kind: ArtifactKind,
+    path: std::path::PathBuf,
     tags: Vec<String>,
     links: Vec<Link>,
 }
@@ -91,6 +92,16 @@ pub fn apply(config: &Config, file: &Path, op: WriteOp) -> DiagnosticResult<Diag
             errors.push(invalid(format!("Unknown artifact: {}", change.id)));
             continue;
         };
+        if (!change.add_links.is_empty() || !change.remove_links.is_empty())
+            && config.schema.version < crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION
+        {
+            errors.push(invalid(format!(
+                "{}: links need schema version {}. Run `govctl migrate` to enable them.",
+                change.id,
+                crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION
+            )));
+            continue;
+        }
         let before = (entry.tags.clone(), entry.links.clone());
         apply_facets(config, change, entry, &mut errors, &invalid);
         apply_links(change, entry, &mut errors, &invalid);
@@ -103,12 +114,30 @@ pub fn apply(config: &Config, file: &Path, op: WriteOp) -> DiagnosticResult<Diag
         return Ok(errors);
     }
 
-    for id in &changed {
-        let entry = &current[id];
-        if op.is_preview() {
+    if op.is_preview() {
+        for id in &changed {
             println!("Would update {id}");
-        } else {
-            write(config, id, entry, op)?;
+        }
+    } else {
+        // All or nothing: restore every file already written if a later write
+        // fails. [[RFC-0011:C-EXTERNAL-APPLY]]
+        let mut originals = Vec::new();
+        for id in &changed {
+            let path = &current[id].path;
+            let original = std::fs::read(path).map_err(|err| {
+                Diagnostic::io_error("read artifact", err, path.display().to_string())
+            })?;
+            originals.push((path.clone(), original));
+        }
+        for (written, id) in changed.iter().enumerate() {
+            if let Err(err) = write(config, id, &current[id], op) {
+                for (path, original) in originals.iter().take(written + 1) {
+                    let _ = std::fs::write(path, original);
+                }
+                return Err(err);
+            }
+        }
+        for id in &changed {
             println!("Updated {id}");
         }
     }
@@ -251,11 +280,12 @@ fn load_current(
         }
     };
     let mut current = HashMap::new();
-    let mut put = |id: String, kind, tags: &[String], links: &[Link]| {
+    let mut put = |id: String, kind, path: &Path, tags: &[String], links: &[Link]| {
         current.insert(
             id,
             Current {
                 kind,
+                path: path.to_path_buf(),
                 tags: tags.to_vec(),
                 links: links.to_vec(),
             },
@@ -265,6 +295,7 @@ fn load_current(
         put(
             rfc.rfc.rfc_id.clone(),
             ArtifactKind::Rfc,
+            &rfc.path,
             &rfc.rfc.tags,
             &rfc.rfc.links,
         );
@@ -274,23 +305,37 @@ fn load_current(
         put(
             id,
             ArtifactKind::Clause,
+            &clause.path,
             &clause.spec.tags,
             &clause.spec.links,
         );
     }
     for adr in &index.adrs {
         let meta = adr.meta();
-        put(meta.id.clone(), ArtifactKind::Adr, &meta.tags, &meta.links);
+        put(
+            meta.id.clone(),
+            ArtifactKind::Adr,
+            &adr.path,
+            &meta.tags,
+            &meta.links,
+        );
     }
     for item in &index.work_items {
         let meta = item.meta();
-        put(meta.id.clone(), ArtifactKind::Work, &meta.tags, &meta.links);
+        put(
+            meta.id.clone(),
+            ArtifactKind::Work,
+            &item.path,
+            &meta.tags,
+            &meta.links,
+        );
     }
     for guard in &guards {
         let meta = guard.meta();
         put(
             meta.id.clone(),
             ArtifactKind::Guard,
+            &guard.path,
             &meta.tags,
             &meta.links,
         );
@@ -300,6 +345,7 @@ fn load_current(
         put(
             meta.id.clone(),
             ArtifactKind::Conformance,
+            &case.path,
             &meta.tags,
             &meta.links,
         );

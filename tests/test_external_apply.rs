@@ -257,3 +257,96 @@ fn an_empty_change_list_reports_no_changes() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn regex_indexed_removal_and_indexed_set_keep_external_values() -> TestResult {
+    let (temp_dir, id) = project_with_external_sprint()?;
+    let dir = temp_dir.path();
+    let file = write_changes(
+        dir,
+        "set.json",
+        &format!(
+            r#"{{"format_version": 1, "changes": [{{"id": "{id}", "facets": {{"sprint": "s1"}}}}]}}"#
+        ),
+    )?;
+    let output = run_commands(
+        dir,
+        &[
+            &["external", "apply", &file],
+            &["tag", "new", "cli"],
+            &["work", "edit", &id, "tags", "--remove", ".*", "--regex"],
+            &["work", "edit", &id, "tags[0]", "--remove"],
+            &["work", "edit", &id, "tags[0]", "--set", "cli"],
+            &["work", "get", &id, "tags"],
+        ],
+    )?;
+    assert_eq!(
+        output.matches("managed by the tracker").count(),
+        3,
+        "{output}"
+    );
+    assert!(
+        output.ends_with("sprint:s1\n") || output.contains("sprint:s1\n"),
+        "{output}"
+    );
+    Ok(())
+}
+
+#[test]
+fn links_in_change_files_need_schema_seven() -> TestResult {
+    let (temp_dir, id) = project_with_external_sprint()?;
+    let dir = temp_dir.path();
+    let config_path = dir.join("gov/config.toml");
+    let config = fs::read_to_string(&config_path)?;
+    let start = config.find("[tags.facets").ok_or("facets")?;
+    fs::write(
+        &config_path,
+        config[..start].replace("version = 7", "version = 6"),
+    )?;
+    let file = write_changes(
+        dir,
+        "links.json",
+        &format!(
+            r#"{{"format_version": 1, "changes": [{{"id": "{id}", "add_links": [{{"url": "https://t.example/1", "kind": "issue"}}]}}]}}"#
+        ),
+    )?;
+    let output = run_commands(dir, &[&["external", "apply", &file]])?;
+    assert!(
+        output.contains("exit: 1") && output.contains("need schema version 7"),
+        "{output}"
+    );
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_write_restores_files_already_written() -> TestResult {
+    use std::os::unix::fs::PermissionsExt;
+    let (temp_dir, work) = project_with_external_sprint()?;
+    let dir = temp_dir.path();
+    run_commands(dir, &[&["adr", "new", "Locked ADR"]])?;
+    let work_file = dir.join(format!("gov/work/{work}.toml"));
+    let before = fs::read_to_string(&work_file)?;
+    let file = write_changes(
+        dir,
+        "both.json",
+        &format!(
+            r#"{{"format_version": 1, "changes": [
+                {{"id": "{work}", "add_links": [{{"url": "https://t.example/w", "kind": "issue"}}]}},
+                {{"id": "ADR-0001", "add_links": [{{"url": "https://t.example/a", "kind": "issue"}}]}}
+            ]}}"#
+        ),
+    )?;
+    let adr_dir = dir.join("gov/adr");
+    fs::set_permissions(&adr_dir, fs::Permissions::from_mode(0o555))?;
+    let output = run_commands(dir, &[&["external", "apply", &file]]);
+    fs::set_permissions(&adr_dir, fs::Permissions::from_mode(0o755))?;
+    let output = output?;
+    assert!(output.contains("exit: 1"), "{output}");
+    assert_eq!(
+        fs::read_to_string(&work_file)?,
+        before,
+        "the earlier write is undone: {output}"
+    );
+    Ok(())
+}
