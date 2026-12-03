@@ -1,0 +1,20 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-LINKS"
+title = "Artifact links"
+kind = "normative"
+status = "active"
+
+[content]
+text = """
+RFCs, Clauses, ADRs, Work Items, Guards, and Conformance Cases MAY carry a `links` list in their `[govctl]` section. Each link MUST have `url`, an absolute URL, and `kind`, one of `issue`, `merge-request`, `milestone`, `discussion`, or `other`, and MAY have `label`, a non-empty string. An artifact MUST NOT carry two links with the same `url`. `govctl check` MUST reject a link that breaks these rules.
+
+`edit <ID> links --add <url>` MUST add a link of kind `other`; `links[N].kind` and `links[N].label` MUST be settable with `--set`; `links --remove <url>` MUST remove the link with that URL.
+
+Links MUST NOT affect validation, lifecycle transitions, or verification. `show` MUST display an artifact's links.
+
+A project at schema version 6 MUST NOT carry links; `govctl check` MUST reject them and tell the user to run `govctl migrate`.
+
+**Rationale:**
+A link is the shared key between a governed artifact and the tracker item that plans it, so an adapter can match them without parsing titles or notes."""

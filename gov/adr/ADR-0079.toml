@@ -5,7 +5,12 @@ id = "ADR-0079"
 title = "Work Items are governance records, not a task tracker"
 status = "proposed"
 date = "2026-12-03"
-refs = ["ADR-0078"]
+refs = [
+    "ADR-0078",
+    "RFC-0011:C-LINKS",
+    "RFC-0011:C-EXPORT",
+    "RFC-0011:C-EXTERNAL-FACETS",
+]
 tags = ["core"]
 
 [content]

@@ -1,0 +1,20 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-EXPORT"
+title = "Export"
+kind = "normative"
+status = "active"
+
+[content]
+text = """
+`govctl export -o json` MUST write one JSON document describing the governed state of the working tree to standard output. It MUST NOT modify any file or acquire the gov-root write lock.
+
+The document MUST contain `format_version`, an integer, and `artifacts`, a list ordered by artifact kind and then by ID. Each artifact entry MUST contain `id`, `kind`, `title`, `status`, `tags`, `facets` (an object from facet name to the list of that artifact's values), `refs`, and `links`, and MUST contain the kind's other lifecycle and relationship fields that the project stores, including RFC `phase` and `version` and Work Item `owners`, `depends_on`, and lifecycle dates. Fields the artifact does not have MUST be omitted rather than invented.
+
+`format_version` MUST increase when a field is removed, renamed, or changes meaning. Adding a field MUST NOT increase it. Consumers SHOULD ignore fields they do not recognize.
+
+`export` loads every artifact kind and MUST follow [[RFC-0002:C-ARTIFACT-LOADING]]: while any artifact file is unloadable it MUST exit non-zero, write no document, and name every unloadable file.
+
+**Rationale:**
+A stable, versioned document lets an adapter compare governed state with a tracker without reading govctl's storage files, which remain free to change behind it."""
