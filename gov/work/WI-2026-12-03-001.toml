@@ -1,0 +1,22 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-03-001"
+title = "Explain a migration rename failure on file systems without hard links"
+status = "done"
+created = "2026-12-03"
+started = "2026-12-03"
+refs = ["RFC-0002:C-ARTIFACT-FILE-MIGRATION"]
+completed = "2026-12-03"
+
+[content]
+description = "The schema version 6 migration renames files through hard links so it never overwrites a file. On a file system without hard links (FAT, some network mounts) the first link fails before any change, but the diagnostic was a bare I/O error. It now says the file system may not support hard links and names the remedies."
+notes = ["Verified on a real FAT disk image on macOS: os error 45 is not mapped to ErrorKind::Unsupported there, so raw OS codes are matched per platform."]
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "when the first hard link of a migration rename fails because the file system does not support or allow hard links, govctl migrate reports that cause, states that it stopped before renaming the file, and names the remedies"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

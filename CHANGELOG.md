@@ -22,6 +22,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ### Fixed
 
+- when the first hard link of a migration rename fails because the file system does not support or allow hard links, govctl migrate reports that cause, states that it stopped before renaming the file, and names the remedies (WI-2026-12-03-001)
 - commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble `._*.toml` files (WI-2026-12-03-002)
 
 ## [0.23.0] - 2026-12-02
