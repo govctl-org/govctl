@@ -17,6 +17,7 @@ mod clause;
 mod conformance;
 mod guard;
 mod index;
+mod link;
 mod release;
 mod rfc;
 #[cfg(test)]
@@ -32,6 +33,7 @@ pub use conformance::{
     ConformanceTraceCase, RequirementBinding, derive_conformance_trace,
 };
 pub use guard::{GuardCheck, GuardMeta, GuardSpec};
+pub use link::{LINK_KINDS, Link};
 pub use index::{
     AdrEntry, ClauseEntry, ConformanceEntry, GuardEntry, ProjectIndex, RfcIndex, WorkItemEntry,
 };
