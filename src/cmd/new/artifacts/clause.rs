@@ -61,6 +61,7 @@ pub(super) fn create(
         superseded_by: None,
         since,
         tags: tags.to_vec(),
+        links: Vec::new(),
     };
 
     let clause_path = config.clause_source_path(rfc_id, clause_name, "toml");

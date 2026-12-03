@@ -21,6 +21,9 @@ pub struct WorkItemMeta {
     pub depends_on: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// [[RFC-0011:C-LINKS]]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::model::Link>,
     /// People responsible for the work item. Omitted means empty.
     /// [[RFC-0000:C-WORK-DEF]], [[RFC-0002:C-WORK-OWNERS]]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -39,6 +42,7 @@ impl WorkItemMeta {
             refs: vec![],
             depends_on: vec![],
             tags: vec![],
+            links: Vec::new(),
             owners: vec![],
         }
     }

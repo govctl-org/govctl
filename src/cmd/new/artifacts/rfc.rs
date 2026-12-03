@@ -93,6 +93,7 @@ pub(super) fn create(
         supersedes: None,
         refs: vec![],
         tags: tags.to_vec(),
+        links: Vec::new(),
         sections: vec![
             SectionSpec {
                 title: "Summary".to_string(),

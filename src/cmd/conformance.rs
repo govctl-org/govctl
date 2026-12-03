@@ -64,6 +64,7 @@ pub fn new_case(
                 id: id.clone(),
                 title: request.title.to_string(),
                 tags: request.tags.to_vec(),
+                links: Vec::new(),
             },
             case: ConformanceContent {
                 path: request.path.to_string(),

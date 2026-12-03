@@ -9,6 +9,9 @@ pub struct GuardMeta {
     pub refs: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// [[RFC-0011:C-LINKS]]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub links: Vec<crate::model::Link>,
 }
 
 impl GuardMeta {
@@ -18,6 +21,7 @@ impl GuardMeta {
             title: title.into(),
             refs: vec![],
             tags: vec![],
+            links: Vec::new(),
         }
     }
 }
