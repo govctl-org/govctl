@@ -414,6 +414,7 @@ pub(crate) fn validate_new_tags(
     tags: &[String],
 ) -> DiagnosticResult<()> {
     for tag in tags {
+        facets::ensure_locally_managed(config, tag, tag)?;
         match facets::parse(tag) {
             facets::TagRef::Facet { facet, value } => {
                 facets::validate_facet_tag(config, facet, value, Some(kind), "Tag", tag)?;

@@ -13,7 +13,56 @@ pub(super) fn validate_tag_edit(
         edit_engine::ResolvedTarget::IndexedItem { container_path, .. } => container_path,
     };
     if path.as_simple() == Some("tags") {
+        crate::cmd::tag::facets::ensure_locally_managed(config, value, id)?;
         crate::cmd::tag::validate_registered_tag(config, value, id)?;
+        // [[RFC-0011:C-EXTERNAL-FACETS]]: an indexed set must not overwrite a
+        // tracker-owned value either.
+        if let edit_engine::ResolvedTarget::IndexedItem { index, .. } = target
+            && let Some(old) = usize::try_from(*index)
+                .ok()
+                .and_then(|index| current_tags(config, id).ok()?.into_iter().nth(index))
+        {
+            crate::cmd::tag::facets::ensure_locally_managed(config, &old, id)?;
+        }
+    }
+    Ok(())
+}
+
+/// [[RFC-0011:C-EXTERNAL-FACETS]]: fail when a `tags` removal would select a
+/// value of a tracker-owned facet, whatever selector chose it.
+pub(super) fn ensure_removal_keeps_external_values(
+    config: &Config,
+    id: &str,
+    field: &str,
+    opts: &super::matching::MatchOptions<'_>,
+) -> DiagnosticResult<()> {
+    let current = current_tags(config, id)?;
+    let selected: Vec<String> = if let Some(index) = field
+        .strip_prefix("tags[")
+        .and_then(|rest| rest.strip_suffix(']'))
+    {
+        index
+            .parse::<usize>()
+            .ok()
+            .and_then(|index| current.get(index).cloned())
+            .into_iter()
+            .collect()
+    } else if field == "tags" {
+        let items: Vec<&str> = current.iter().map(String::as_str).collect();
+        super::matching::resolve_match_indices(
+            id,
+            field,
+            &items,
+            opts,
+            super::matching::MatchUse::Remove,
+        )
+        .map(|indices| indices.into_iter().map(|i| current[i].clone()).collect())
+        .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
+    for tag in &selected {
+        crate::cmd::tag::facets::ensure_locally_managed(config, tag, id)?;
     }
     Ok(())
 }

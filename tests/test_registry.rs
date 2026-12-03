@@ -488,6 +488,10 @@ fn jj_secondary_workspace_reserves_distinct_ids() -> TestResult {
         &[
             "workspace",
             "add",
+            // jj 0.48 bases new workspaces on the closest immutable
+            // ancestor; keep them on the committed gov tree.
+            "-r",
+            "@-",
             secondary.to_str().ok_or("non-utf8 workspace path")?,
         ],
     )?;

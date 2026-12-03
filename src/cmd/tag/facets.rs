@@ -97,6 +97,34 @@ pub(crate) fn validate_facet_tag(
     Ok(())
 }
 
+/// Fail when `tag` is a value of a facet the tracker owns: ordinary edits may
+/// not change it. [[RFC-0011:C-EXTERNAL-FACETS]]
+pub(crate) fn ensure_locally_managed(
+    config: &Config,
+    tag: &str,
+    file: &str,
+) -> DiagnosticResult<()> {
+    let facet = match parse(tag) {
+        TagRef::Facet { facet, .. } => facet,
+        TagRef::Plain(name) => name,
+    };
+    if config
+        .tags
+        .facets
+        .get(facet)
+        .is_some_and(crate::config::FacetConfig::is_external)
+    {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1109TagFacetExternal,
+            format!(
+                "Facet '{facet}' is managed by the tracker; its values change only through `govctl external apply`"
+            ),
+            file,
+        ));
+    }
+    Ok(())
+}
+
 /// Single-value facets that `tags` carries more than once, each with its values.
 pub(crate) fn single_facet_conflicts(
     config: &Config,
@@ -166,6 +194,14 @@ pub(crate) fn validate_declarations(config: &Config) -> Vec<Diagnostic> {
                     "Facet '{name}' names unknown kind '{kind}' (kinds: rfc, clause, adr, work, guard, conformance)"
                 )));
             }
+        }
+        if let Some(owner) = declaration.managed_by.as_deref()
+            && owner != "local"
+            && owner != "external"
+        {
+            diagnostics.push(invalid(format!(
+                "Facet '{name}' managed_by must be \"local\" or \"external\", not \"{owner}\""
+            )));
         }
         if name == "owner" {
             diagnostics.push(invalid(

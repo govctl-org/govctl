@@ -9,6 +9,7 @@ pub mod conformance;
 pub mod describe;
 pub mod edit;
 pub mod export;
+pub mod external;
 pub mod guard;
 pub(crate) mod guard_refs;
 pub mod lifecycle;

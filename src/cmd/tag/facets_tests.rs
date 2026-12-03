@@ -52,6 +52,7 @@ fn config_with(facets: &[FacetSpec<'_>]) -> Config {
                 values: values.iter().map(|value| value.to_string()).collect(),
                 single: *single,
                 kinds: kinds.map(|kinds| kinds.iter().map(|kind| kind.to_string()).collect()),
+                managed_by: None,
             },
         );
     }

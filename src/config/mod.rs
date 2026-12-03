@@ -129,6 +129,17 @@ pub struct FacetConfig {
     /// Artifact kinds that may carry the facet; all kinds when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kinds: Option<Vec<String>>,
+    /// `local` (default) or `external`: who owns the facet's values.
+    /// [[RFC-0011:C-EXTERNAL-FACETS]]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub managed_by: Option<String>,
+}
+
+impl FacetConfig {
+    /// Whether a tracker owns this facet's values. [[RFC-0011:C-EXTERNAL-FACETS]]
+    pub fn is_external(&self) -> bool {
+        self.managed_by.as_deref() == Some("external")
+    }
 }
 
 /// Project-level verification guard policy.

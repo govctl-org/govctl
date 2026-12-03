@@ -284,6 +284,17 @@ pub(crate) enum Commands {
     #[command(after_help = help::RELEASE)]
     Release(ReleaseArgs),
 
+    /// Apply tracker-owned values from an adapter change file
+    #[command(after_help = "\
+EXAMPLES:
+    govctl external apply changes.json
+    govctl external apply changes.json --dry-run
+")]
+    External {
+        #[command(subcommand)]
+        command: ExternalCommand,
+    },
+
     /// Write governed state as one versioned JSON document (read-only)
     #[command(after_help = "\
 EXAMPLES:
@@ -337,4 +348,14 @@ EXAMPLES:
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ExportFormat {
     Json,
+}
+
+/// Tracker adapter write path. [[RFC-0011:C-EXTERNAL-APPLY]]
+#[derive(clap::Subcommand, Clone, Debug)]
+pub(crate) enum ExternalCommand {
+    /// Apply external facet values and links from a JSON change file, all or nothing
+    Apply {
+        /// Path to the change file
+        file: std::path::PathBuf,
+    },
 }

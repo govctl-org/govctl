@@ -24,6 +24,10 @@ Release entries are curated summaries for readers. Work item traceability remain
 - links --add, links[N].kind and links[N].label --set, and links --remove edit links, and show displays them (WI-2026-12-03-005)
 - govctl export -o json writes format_version 1 and every artifact's governed fields without writing files or taking the lock (WI-2026-12-03-005)
 - export fails and names every unloadable file (WI-2026-12-03-005)
+- a facet declaration may set managed_by to local or external, and check rejects any other value (WI-2026-12-03-006)
+- ordinary tag edits and new --tag fail for external facets with a message that the tracker manages them (WI-2026-12-03-006)
+- govctl external apply applies an adapter change file of external facet values and links all or nothing, with --dry-run (WI-2026-12-03-006)
+- external apply rejects an unsupported format_version, unknown artifacts, non-external facets, invalid values, and results that would not validate, without writing (WI-2026-12-03-006)
 
 ### Changed
 

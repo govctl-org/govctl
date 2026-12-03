@@ -117,6 +117,24 @@ govctl work edit WI-2026-01-01-001 links --remove https://github.com/org/repo/is
 
 `govctl export -o json` writes every artifact's governed fields as one versioned JSON document (`format_version`), for tools such as tracker adapters. It writes no files.
 
+### Facets Owned by a Tracker
+
+A project that plans in an issue tracker can let the tracker own a facet's values. Set `managed_by = "external"` on its declaration; ordinary `tags` edits and `new --tag` then refuse it, and only an adapter's change file changes it:
+
+```toml
+[tags.facets.sprint]
+values = ["s1", "s2"]
+single = true
+managed_by = "external"
+```
+
+```bash
+govctl external apply changes.json --dry-run
+govctl external apply changes.json
+```
+
+A change file has `format_version` (currently `1`) and `changes`, each naming an artifact `id` with any of `facets` (each external facet's complete new values: a value, a list, or `null`), `add_links`, and `remove_links`. The whole file is validated first and applied all or nothing; it never changes other fields, creates artifacts, or moves their status.
+
 ### Tagging Artifacts
 
 Once a tag is registered, apply it to any artifact via the standard `edit` command with `--add`:

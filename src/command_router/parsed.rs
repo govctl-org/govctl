@@ -36,6 +36,11 @@ impl CommandPlan {
                 Ok(global(Op::Builtin(op)))
             }
             Commands::Check { .. } => Ok(global(Op::Builtin(BuiltinOp::Check))),
+            Commands::External {
+                command: crate::cli::ExternalCommand::Apply { file },
+            } => Ok(global(Op::Builtin(BuiltinOp::ExternalApply {
+                file: file.clone(),
+            }))),
             Commands::Export { output: _ } => Ok(global(Op::Builtin(BuiltinOp::Export))),
             Commands::Status { group_by } => Ok(global(Op::Builtin(BuiltinOp::Status {
                 group_by: group_by.clone(),
