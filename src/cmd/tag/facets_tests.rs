@@ -39,7 +39,10 @@ fn tag_names_follow_the_grammar() {
     assert!(!is_tag_name(""));
 }
 
-fn config_with(facets: &[(&str, &[&str], bool, Option<&[&str]>)]) -> Config {
+/// A facet name, its values, `single`, and `kinds`.
+type FacetSpec<'a> = (&'a str, &'a [&'a str], bool, Option<&'a [&'a str]>);
+
+fn config_with(facets: &[FacetSpec<'_>]) -> Config {
     let mut config = Config::default();
     config.schema.version = crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION;
     for (name, values, single, kinds) in facets {
