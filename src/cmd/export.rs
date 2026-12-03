@@ -11,11 +11,16 @@ pub const EXPORT_FORMAT_VERSION: u32 = 1;
 pub fn export(config: &Config) -> DiagnosticResult<Diagnostics> {
     // [[RFC-0002:C-ARTIFACT-LOADING]]: every unloadable file is named and no
     // document is written.
-    let index = match crate::load::load_project(config) {
-        Ok(index) => index,
-        Err(diagnostics) => return Ok(diagnostics),
+    let project = crate::load::load_project(config);
+    let guards = crate::parse::load_guards(config);
+    let (index, guards) = match (project, guards) {
+        (Ok(index), Ok(guards)) => (index, guards),
+        (project, guards) => {
+            let mut diagnostics = project.err().unwrap_or_default();
+            diagnostics.extend(guards.err());
+            return Ok(diagnostics);
+        }
     };
-    let guards = crate::parse::load_guards(config)?;
 
     let mut artifacts = Vec::new();
     let mut rfcs: Vec<_> = index.rfcs.iter().collect();

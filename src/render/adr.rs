@@ -55,6 +55,7 @@ pub fn render_adr_with_projection(
     }
     if let Some(line) = super::links_line(&meta.links) {
         let _ = writeln!(out, "{line}");
+        let _ = writeln!(out);
     }
 
     // References (expanded to markdown links)

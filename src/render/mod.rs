@@ -52,11 +52,25 @@ pub(crate) fn links_line(links: &[crate::model::Link]) -> Option<String> {
     let rendered: Vec<String> = links
         .iter()
         .map(|link| {
-            let text = link.label.as_deref().unwrap_or(&link.url);
-            format!("[{text}]({}) ({})", link.url, link.kind)
+            let text = escape_link_text(link.label.as_deref().unwrap_or(&link.url));
+            // An angle-bracket destination keeps `(`, `)`, and spaces literal.
+            let destination = link.url.replace('<', "%3C").replace('>', "%3E");
+            format!("[{text}](<{destination}>) ({})", link.kind)
         })
         .collect();
     Some(format!("> **Links:** {}", rendered.join(", ")))
+}
+
+/// Escape characters that would end or nest Markdown link text.
+fn escape_link_text(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        if matches!(c, '\\' | '[' | ']') {
+            escaped.push('\\');
+        }
+        escaped.push(c);
+    }
+    escaped
 }
 
 #[cfg(test)]
@@ -66,6 +80,15 @@ mod links_line_tests {
     #[test]
     fn links_render_with_label_or_url() {
         assert_eq!(super::links_line(&[]), None);
+        let odd = [Link {
+            url: "https://t.example/a)b<c>".into(),
+            kind: "issue".into(),
+            label: Some("[x]".into()),
+        }];
+        assert_eq!(
+            super::links_line(&odd).as_deref(),
+            Some("> **Links:** [\\[x\\]](<https://t.example/a)b%3Cc%3E>) (issue)")
+        );
         let links = [
             Link {
                 url: "https://t.example/1".into(),
@@ -81,7 +104,7 @@ mod links_line_tests {
         assert_eq!(
             super::links_line(&links).as_deref(),
             Some(
-                "> **Links:** [Bug](https://t.example/1) (issue), [https://t.example/2](https://t.example/2) (other)"
+                "> **Links:** [Bug](<https://t.example/1>) (issue), [https://t.example/2](<https://t.example/2>) (other)"
             )
         );
     }

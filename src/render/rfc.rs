@@ -219,6 +219,7 @@ pub fn render_clause_with_projection(
     }
     if let Some(line) = super::links_line(&spec.links) {
         let _ = writeln!(out, "{line}");
+        let _ = writeln!(out);
     }
 
     // Since version

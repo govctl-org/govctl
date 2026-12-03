@@ -77,6 +77,7 @@ pub fn render_work_item_with_projection(
     }
     if let Some(line) = super::links_line(&meta.links) {
         let _ = writeln!(out, "{line}");
+        let _ = writeln!(out);
     }
 
     if !meta.owners.is_empty() {

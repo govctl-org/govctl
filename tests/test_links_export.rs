@@ -165,11 +165,17 @@ fn export_writes_a_versioned_document_and_fails_on_unloadable_files() -> TestRes
 
     fs::write(dir.join("gov/work/WI-2026-01-01-999.toml"), "not toml")?;
     fs::write(dir.join("gov/adr/ADR-0099.toml"), "not toml")?;
+    fs::create_dir_all(dir.join("gov/guard"))?;
+    fs::write(dir.join("gov/guard/GUARD-BROKEN.toml"), "not toml")?;
     let failed = run_commands(dir, &[&["export", "-o", "json"]])?;
     assert!(failed.contains("exit: 1"), "{failed}");
     assert!(
         failed.contains("WI-2026-01-01-999.toml") && failed.contains("ADR-0099.toml"),
         "{failed}"
+    );
+    assert!(
+        failed.contains("GUARD-BROKEN.toml"),
+        "guards are reported too: {failed}"
     );
     assert!(!failed.contains("format_version"), "{failed}");
     Ok(())
