@@ -3,7 +3,7 @@
 [govctl]
 id = "ADR-0080"
 title = "Adapters write tracker-owned values through one apply command"
-status = "proposed"
+status = "accepted"
 date = "2026-12-03"
 refs = [
     "RFC-0011:C-EXTERNAL-APPLY",

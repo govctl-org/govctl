@@ -3,7 +3,7 @@
 [govctl]
 id = "ADR-0079"
 title = "Work Items are governance records, not a task tracker"
-status = "proposed"
+status = "accepted"
 date = "2026-12-03"
 refs = [
     "ADR-0078",

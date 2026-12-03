@@ -3,7 +3,7 @@
 [govctl]
 id = "ADR-0078"
 title = "Model only governance meaning in core; classify with facet tags"
-status = "proposed"
+status = "accepted"
 date = "2026-12-03"
 refs = [
     "RFC-0002:C-FACET-TAGS",

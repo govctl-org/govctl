@@ -5,6 +5,7 @@ id = "C-FACET-TAGS"
 title = "Facet tags"
 kind = "normative"
 status = "active"
+since = "4.6.0"
 
 [content]
 text = """

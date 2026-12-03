@@ -5,6 +5,7 @@ id = "C-LIST-GROUPING"
 title = "Grouping and sorting by facet"
 kind = "normative"
 status = "active"
+since = "4.6.0"
 
 [content]
 text = """

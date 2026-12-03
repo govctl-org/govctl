@@ -3,7 +3,7 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.5.0"
+version = "4.6.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "4ee17ff67ebae36c98b8d22f51a604a85d7f77be1d0dc7212e59203ad3efee7e"
+signature = "b64d992f5f05d8469a8c8bc0abe7771e970c6f724976af571fb765887149480e"
 
 [[sections]]
 title = "Summary"
@@ -58,6 +58,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.6.0"
+date = "2026-12-03"
+notes = "Facet tags, grouping and sorting, and optional schema version 7"
+added = ["Facet tags, --sort-by and --group-by, new --tag, and optional schema version 7"]
 
 [[changelog]]
 version = "4.5.0"

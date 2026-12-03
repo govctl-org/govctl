@@ -5,6 +5,7 @@ id = "C-EXTERNAL-APPLY"
 title = "Adapter write path"
 kind = "normative"
 status = "active"
+since = "0.1.0"
 
 [content]
 text = """

@@ -4,10 +4,12 @@
 id = "RFC-0011"
 title = "Tracker integration boundary"
 version = "0.1.0"
-status = "draft"
-phase = "spec"
+status = "normative"
+phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-12-03"
+updated = "2026-12-03"
+signature = "2a68c2c23fff2d6fe70a26d14c9f55e71183455e9875308a9445b7156e66847f"
 
 [[sections]]
 title = "Summary"
