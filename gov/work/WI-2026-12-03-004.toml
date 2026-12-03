@@ -3,52 +3,53 @@
 [govctl]
 id = "WI-2026-12-03-004"
 title = "Facet tags, grouping and sorting, and optional schema version 7"
-status = "active"
+status = "done"
 created = "2026-12-03"
 started = "2026-12-03"
 refs = ["RFC-0002:C-FACET-TAGS", "RFC-0002:C-LIST-GROUPING", "RFC-0002:C-COMPATIBILITY-BOUNDARY", "ADR-0078"]
+completed = "2026-12-03"
 
 [content]
 description = "Implement facet tags (RFC-0002:C-FACET-TAGS), grouping and sorting of listings and status (RFC-0002:C-LIST-GROUPING), new --tag on every taggable resource, the priority facet written by init, and schema version 7 as an optional upgrade (RFC-0002:C-COMPATIBILITY-BOUNDARY), per ADR-0078."
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "facet tags are declared under [tags.facets], validated by check, and rejected with a migrate hint in schema version 6 projects"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "tag new and tag delete manage facet values, and tag list shows them with usage counts"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "adding a value of a single-value facet replaces the old value, and tags --remove <facet> removes every value"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "values of one facet are alternatives in tag filters"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "new accepts --tag on every taggable resource"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "init writes a priority facet into new projects"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "list --sort-by and --group-by, and status --group-by, by facet and by owner"
 
 [[content.acceptance_criteria]]
 category = "changed"
-status = "pending"
+status = "done"
 text = "schema version 7 is current, and schema version 6 projects keep working without migrating"
 
 [verification]

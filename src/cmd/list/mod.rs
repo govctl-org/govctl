@@ -57,7 +57,7 @@ pub fn list(
         ArtifactKind::Work => list_work_items(&index, filter, tags, owners, ctx)?,
         ArtifactKind::Guard => unreachable!("handled above"),
         ArtifactKind::Conformance => {
-            return crate::cmd::conformance::list(config, filter, limit, Some(output), tags);
+            return crate::cmd::conformance::list(config, filter, limit, Some(output), tags, order);
         }
     }
 

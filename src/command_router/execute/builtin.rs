@@ -88,7 +88,8 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
             limit,
             output,
             tags,
-        } => cmd::conformance::list(config, filter.as_deref(), *limit, *output, tags),
+            order,
+        } => cmd::conformance::list(config, filter.as_deref(), *limit, *output, tags, order),
         BuiltinOp::ConformanceGet { id, field, output } => {
             cmd::conformance::get(config, id, field.as_deref(), *output)
         }

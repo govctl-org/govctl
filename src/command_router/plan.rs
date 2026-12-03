@@ -134,6 +134,7 @@ pub enum BuiltinOp {
         limit: Option<usize>,
         output: Option<ListOutputFormat>,
         tags: Vec<String>,
+        order: crate::cmd::list::ListOrder,
     },
     ConformanceGet {
         id: String,

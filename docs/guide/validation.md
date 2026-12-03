@@ -83,6 +83,27 @@ govctl tag new caching
 govctl tag delete caching
 ```
 
+### Facet Tags
+
+A facet is a named dimension with an ordered list of values, such as `priority:p0` … `priority:p3`. New projects get a `priority` facet with one value per artifact; change or delete it in `gov/config.toml`. Facets need schema version 7 (`govctl migrate` on older projects).
+
+```bash
+# Declare a facet by adding its first value (--single: one value per artifact)
+govctl tag new area:storage
+govctl tag new area:network
+
+# Tag at creation; adding a value of a single-value facet replaces the old one
+govctl work new "Fix login" --tag priority:p1 --tag area:storage
+govctl work edit WI-2026-01-01-001 tags --add priority:p0
+govctl work edit WI-2026-01-01-001 tags --remove priority   # every value
+
+# Values of one facet are alternatives in filters; sort and group by a facet
+govctl work list --tag priority:p0,priority:p1,area:storage
+govctl work list --sort-by priority
+govctl work list --group-by owner
+govctl status --group-by priority
+```
+
 ### Tagging Artifacts
 
 Once a tag is registered, apply it to any artifact via the standard `edit` command with `--add`:

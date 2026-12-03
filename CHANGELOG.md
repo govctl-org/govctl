@@ -13,6 +13,13 @@ Release entries are curated summaries for readers. Work item traceability remain
 ### Added
 
 - CI runs the full test suite on windows-latest (WI-2026-12-03-003)
+- facet tags are declared under [tags.facets], validated by check, and rejected with a migrate hint in schema version 6 projects (WI-2026-12-03-004)
+- tag new and tag delete manage facet values, and tag list shows them with usage counts (WI-2026-12-03-004)
+- adding a value of a single-value facet replaces the old value, and tags --remove <facet> removes every value (WI-2026-12-03-004)
+- values of one facet are alternatives in tag filters (WI-2026-12-03-004)
+- new accepts --tag on every taggable resource (WI-2026-12-03-004)
+- init writes a priority facet into new projects (WI-2026-12-03-004)
+- list --sort-by and --group-by, and status --group-by, by facet and by owner (WI-2026-12-03-004)
 
 ### Changed
 
@@ -20,6 +27,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - work move accepts an exact Work Item ID or a path to a Work Item file, and no longer matches part of a file name (WI-2026-12-02-008)
 - one helper decides whether a directory entry is an artifact file (WI-2026-12-03-002)
 - displayed governance paths use / as the separator on every platform (WI-2026-12-03-003)
+- schema version 7 is current, and schema version 6 projects keep working without migrating (WI-2026-12-03-004)
 
 ### Removed
 
