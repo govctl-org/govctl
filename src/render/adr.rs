@@ -53,6 +53,9 @@ pub fn render_adr_with_projection(
         let _ = writeln!(out, "> **Tags:** `{}`", meta.tags.join("`, `"));
         let _ = writeln!(out);
     }
+    if let Some(line) = super::links_line(&meta.links) {
+        let _ = writeln!(out, "{line}");
+    }
 
     // References (expanded to markdown links)
     if !meta.refs.is_empty() {

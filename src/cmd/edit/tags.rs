@@ -125,3 +125,57 @@ pub(super) fn facet_values_removed_by_name(
     }
     facet_tags_on(config, id, pattern).map(Some)
 }
+
+/// The current links of artifact `id`. [[RFC-0011:C-LINKS]]
+pub(super) fn links_on(config: &Config, id: &str) -> DiagnosticResult<Vec<crate::model::Link>> {
+    use crate::diagnostic::{Diagnostic, DiagnosticCode};
+    use crate::model::ArtifactKind;
+    let missing = || {
+        Diagnostic::new(
+            DiagnosticCode::E0819UnknownArtifactType,
+            format!("Artifact not found: {id}"),
+            id,
+        )
+    };
+    Ok(match ArtifactKind::from_id(id) {
+        Some(ArtifactKind::Rfc) => {
+            let path = crate::load::find_rfc_toml(config, id).ok_or_else(missing)?;
+            crate::load::load_rfc(config, &path)
+                .map_err(Diagnostic::from)?
+                .rfc
+                .links
+        }
+        Some(ArtifactKind::Clause) => {
+            let path = crate::load::find_clause_toml(config, id).ok_or_else(missing)?;
+            crate::load::load_clause(config, &path)
+                .map_err(Diagnostic::from)?
+                .spec
+                .links
+        }
+        Some(ArtifactKind::Adr) => {
+            crate::artifact_catalog::load_adr_by_id(config, id)?
+                .spec
+                .govctl
+                .links
+        }
+        Some(ArtifactKind::Work) => {
+            crate::artifact_catalog::load_work_item_by_id(config, id)?
+                .spec
+                .govctl
+                .links
+        }
+        Some(ArtifactKind::Guard) => {
+            crate::artifact_catalog::load_guard_by_id(config, id)?
+                .spec
+                .govctl
+                .links
+        }
+        Some(ArtifactKind::Conformance) => {
+            crate::artifact_catalog::load_conformance_by_id(config, id)?
+                .meta()
+                .links
+                .clone()
+        }
+        None => Vec::new(),
+    })
+}

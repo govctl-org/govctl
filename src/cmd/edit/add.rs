@@ -115,6 +115,18 @@ pub fn add_to_field(request: AddFieldRequest<'_>) -> DiagnosticResult<Vec<Diagno
 
     // [[RFC-0002:C-EDIT-FIELD-CONTRACT]] requires equivalent add/set validation.
     validate_tag_edit(config, target, value, id)?;
+    // [[RFC-0011:C-LINKS]]: an artifact never links the same URL twice.
+    if field == "links"
+        && super::tags::links_on(config, id)?
+            .iter()
+            .any(|link| link.url == value)
+    {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0806InvalidPattern,
+            format!("{id} already links to {value}"),
+            id,
+        ));
+    }
     // [[RFC-0002:C-FACET-TAGS]]: adding a single-value facet replaces its value.
     for replaced in super::tags::values_replaced_by_add(config, field, value, id)? {
         let opts = super::matching::MatchOptions {

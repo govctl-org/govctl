@@ -345,6 +345,7 @@ fn render_nested_node_defs(
                     Some("requirement_binding") => {
                         "Some(NestedListValueCodec::RequirementBinding)".to_string()
                     }
+                    Some("link") => "Some(NestedListValueCodec::Link)".to_string(),
                     Some(other) => {
                         return Err(format!("unknown nested list value codec: {other}").into());
                     }

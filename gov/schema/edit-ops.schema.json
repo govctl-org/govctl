@@ -43,7 +43,7 @@
       "properties": {
         "artifact": {
           "type": "string",
-          "enum": ["rfc", "adr", "work", "guard", "conformance"]
+          "enum": ["rfc", "clause", "adr", "work", "guard", "conformance"]
         },
         "root": {
           "type": "string",
@@ -144,7 +144,7 @@
             },
             "value_codec": {
               "oneOf": [
-                { "type": "string", "enum": ["requirement_binding"] },
+                { "type": "string", "enum": ["requirement_binding", "link"] },
                 { "type": "null" }
               ]
             },

@@ -611,6 +611,17 @@ fn print_case_table(entry: &ConformanceEntry) {
     table.add_row(["ID", entry.meta().id.as_str()]);
     table.add_row(["Title", entry.meta().title.as_str()]);
     table.add_row(["Tags", &entry.meta().tags.join("\n")]);
+    // [[RFC-0011:C-LINKS]]
+    table.add_row([
+        "Links",
+        &entry
+            .meta()
+            .links
+            .iter()
+            .map(|link| link.url.as_str())
+            .collect::<Vec<_>>()
+            .join("\n"),
+    ]);
     table.add_row(["Path", entry.spec.case.path.as_str()]);
     table.add_row(["Selector", entry.spec.case.selector.as_str()]);
     table.add_row([
@@ -632,6 +643,16 @@ fn print_case_plain(entry: &ConformanceEntry) {
     println!("ID: {}", entry.meta().id);
     println!("Title: {}", entry.meta().title);
     println!("Tags: {}", entry.meta().tags.join(", "));
+    println!(
+        "Links: {}",
+        entry
+            .meta()
+            .links
+            .iter()
+            .map(|link| link.url.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     println!("Path: {}", entry.spec.case.path);
     println!("Selector: {}", entry.spec.case.selector);
     println!(

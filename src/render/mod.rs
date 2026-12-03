@@ -43,3 +43,18 @@ pub fn expand_inline_refs_from_root(text: &str, pattern: &str, docs_output: &str
         ref_link_from_root(ref_id, docs_output)
     })
 }
+
+/// `> **Links:** …` for an artifact's links. [[RFC-0011:C-LINKS]]
+pub(crate) fn links_line(links: &[crate::model::Link]) -> Option<String> {
+    if links.is_empty() {
+        return None;
+    }
+    let rendered: Vec<String> = links
+        .iter()
+        .map(|link| {
+            let text = link.label.as_deref().unwrap_or(&link.url);
+            format!("[{text}]({}) ({})", link.url, link.kind)
+        })
+        .collect();
+    Some(format!("> **Links:** {}", rendered.join(", ")))
+}

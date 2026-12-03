@@ -105,7 +105,11 @@ where
             &doc,
             target,
             id,
-            NestedGetMode::Reject(nested_error),
+            if is_links_target(target) {
+                NestedGetMode::Allow
+            } else {
+                NestedGetMode::Reject(nested_error)
+            },
         )
     } else {
         serialize_edit_doc(&loaded.data, id)
@@ -125,6 +129,14 @@ where
     A: DocAdapter,
     A::Data: serde::Serialize + serde::de::DeserializeOwned,
 {
+    if is_links_target(target) {
+        let mut loaded = A::load(config, id)?;
+        let mut doc = serialize_edit_doc(&loaded.data, id)?;
+        super::target_doc::add_to_target_doc(artifact, &mut doc, target, value, id)?;
+        loaded.data = deserialize_edit_doc(doc, id)?;
+        A::write(config, &loaded, op)?;
+        return Ok(());
+    }
     let edit_engine::ResolvedTarget::Node {
         path,
         kind: edit_engine::TargetKind::List,
@@ -165,16 +177,18 @@ where
     let mut loaded = A::load(config, id)?;
     let mut doc = serialize_edit_doc(&loaded.data, id)?;
     let (display_field, removed) = remove_target_from_doc(artifact, &mut doc, id, target, opts)?;
-    if !matches!(
-        target,
-        edit_engine::ResolvedTarget::Node {
-            origin: edit_engine::TargetOrigin::Simple,
-            ..
-        } | edit_engine::ResolvedTarget::IndexedItem {
-            origin: edit_engine::TargetOrigin::Simple,
-            ..
-        }
-    ) {
+    if !is_links_target(target)
+        && !matches!(
+            target,
+            edit_engine::ResolvedTarget::Node {
+                origin: edit_engine::TargetOrigin::Simple,
+                ..
+            } | edit_engine::ResolvedTarget::IndexedItem {
+                origin: edit_engine::TargetOrigin::Simple,
+                ..
+            }
+        )
+    {
         return Err(Diagnostic::new(
             DiagnosticCode::E0817PathTypeMismatch,
             nested_error,
@@ -185,4 +199,13 @@ where
     A::write(config, &loaded, op)?;
     notify_removed(id, &display_field, &removed, op);
     Ok(())
+}
+
+/// `links` paths on RFC and Clause documents. [[RFC-0011:C-LINKS]]
+pub(in crate::cmd::edit) fn is_links_target(target: &edit_engine::ResolvedTarget) -> bool {
+    target
+        .path()
+        .segments
+        .first()
+        .is_some_and(|segment| segment.name == "links")
 }
