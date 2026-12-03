@@ -155,3 +155,20 @@ pub(super) fn validate_remaining(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod link_codec_tests {
+    use super::*;
+
+    #[test]
+    fn a_url_becomes_a_link_of_kind_other_and_back() -> DiagnosticResult<()> {
+        let value = decode(NestedListValueCodec::Link, "https://t.example/1")?;
+        assert_eq!(value["kind"], "other");
+        assert_eq!(
+            encode(NestedListValueCodec::Link, &value, "X")?,
+            "https://t.example/1"
+        );
+        assert!(encode(NestedListValueCodec::Link, &serde_json::json!({}), "X").is_err());
+        Ok(())
+    }
+}

@@ -174,3 +174,65 @@ fn export_writes_a_versioned_document_and_fails_on_unloadable_files() -> TestRes
     assert!(!failed.contains("format_version"), "{failed}");
     Ok(())
 }
+
+#[test]
+fn export_covers_clauses_guards_and_links() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    run_commands(
+        dir,
+        &[
+            &["rfc", "new", "Exported RFC"],
+            &["clause", "new", "RFC-0001:C-A", "A"],
+            &["guard", "new", "Exported guard"],
+        ],
+    )?;
+    let guard = fs::read_dir(dir.join("gov/guard"))?
+        .filter_map(Result::ok)
+        .map(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .trim_end_matches(".toml")
+                .to_string()
+        })
+        .next()
+        .ok_or("no guard")?;
+    let shown = run_commands(
+        dir,
+        &[
+            &[
+                "guard",
+                "edit",
+                &guard,
+                "links",
+                "--add",
+                "https://t.example/g",
+            ],
+            &["guard", "show", &guard, "-o", "plain"],
+            &[
+                "clause",
+                "edit",
+                "RFC-0001:C-A",
+                "links",
+                "--add",
+                "https://t.example/c",
+            ],
+            &["clause", "get", "RFC-0001:C-A", "links"],
+        ],
+    )?;
+    assert!(shown.contains("Links: https://t.example/g"), "{shown}");
+    assert!(shown.contains("https://t.example/c"), "{shown}");
+    let output = run_commands(dir, &[&["export", "-o", "json"]])?;
+    let document = json_after(&output)?;
+    let artifacts = document["artifacts"].as_array().ok_or("artifacts")?;
+    let kinds: Vec<&str> = artifacts
+        .iter()
+        .filter_map(|a| a["kind"].as_str())
+        .collect();
+    assert_eq!(kinds, vec!["rfc", "clause", "guard"], "{output}");
+    assert_eq!(artifacts[1]["links"][0]["url"], "https://t.example/c");
+    assert_eq!(artifacts[2]["links"][0]["url"], "https://t.example/g");
+    assert_eq!(artifacts[1]["status"], "active");
+    Ok(())
+}

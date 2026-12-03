@@ -58,3 +58,31 @@ pub(crate) fn links_line(links: &[crate::model::Link]) -> Option<String> {
         .collect();
     Some(format!("> **Links:** {}", rendered.join(", ")))
 }
+
+#[cfg(test)]
+mod links_line_tests {
+    use crate::model::Link;
+
+    #[test]
+    fn links_render_with_label_or_url() {
+        assert_eq!(super::links_line(&[]), None);
+        let links = [
+            Link {
+                url: "https://t.example/1".into(),
+                kind: "issue".into(),
+                label: Some("Bug".into()),
+            },
+            Link {
+                url: "https://t.example/2".into(),
+                kind: "other".into(),
+                label: None,
+            },
+        ];
+        assert_eq!(
+            super::links_line(&links).as_deref(),
+            Some(
+                "> **Links:** [Bug](https://t.example/1) (issue), [https://t.example/2](https://t.example/2) (other)"
+            )
+        );
+    }
+}

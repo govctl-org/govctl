@@ -179,3 +179,21 @@ fn insert_some(entry: &mut Map<String, Value>, key: &str, value: Option<&str>) {
         entry.insert(key.into(), json!(value));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn base_groups_facet_values_and_keeps_plain_tags() {
+        let tags = vec![
+            "cli".to_string(),
+            "area:a".to_string(),
+            "area:b".to_string(),
+        ];
+        let entry = super::base("X", "work", "T", &tags, &[], &[]);
+        assert_eq!(entry["facets"], serde_json::json!({ "area": ["a", "b"] }));
+        assert_eq!(entry["tags"], serde_json::json!(tags));
+        let mut entry = entry;
+        super::insert_some(&mut entry, "since", None);
+        assert!(!entry.contains_key("since"));
+    }
+}
