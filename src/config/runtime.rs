@@ -265,10 +265,13 @@ impl Config {
     }
 
     /// Path for user-facing display: relative to project root when under it.
+    /// Uses `/` as the separator on every platform.
     pub fn display_path(&self, path: &Path) -> PathBuf {
-        path.strip_prefix(self.project_root())
+        let shown = path
+            .strip_prefix(self.project_root())
             .map(PathBuf::from)
-            .unwrap_or_else(|_| path.to_path_buf())
+            .unwrap_or_else(|_| path.to_path_buf());
+        crate::fs_path::portable(&shown)
     }
 }
 

@@ -14,6 +14,12 @@ use process_group::{
     terminate_guard_process_group,
 };
 
+/// The interpreter for guard commands. [[RFC-0000:C-GUARD-DEF]]
+#[cfg(not(windows))]
+const GUARD_SHELL: &str = "/bin/bash";
+#[cfg(windows)]
+const GUARD_SHELL: &str = "bash";
+
 pub const DEFAULT_GUARD_TIMEOUT_SECS: u64 = 300;
 
 #[derive(Debug, Clone)]
@@ -42,7 +48,8 @@ pub fn run_guard(config: &Config, guard: &GuardEntry) -> Result<GuardRunResult, 
 
     // Non-login shell: inherit the caller's environment unchanged instead of
     // re-sourcing profile files [[RFC-0000:C-GUARD-DEF]], [[ADR-0064]].
-    let mut command = Command::new("/bin/bash");
+    // [[RFC-0000:C-GUARD-DEF]]: bash on every platform; on Windows the one on PATH.
+    let mut command = Command::new(GUARD_SHELL);
     command
         .args(["-c", &guard.spec.check.command])
         .current_dir(project_root)
@@ -51,10 +58,15 @@ pub fn run_guard(config: &Config, guard: &GuardEntry) -> Result<GuardRunResult, 
     configure_guard_process_group(&mut command);
 
     let mut child = command.spawn().map_err(|err| {
+        let needs_bash = if err.kind() == std::io::ErrorKind::NotFound {
+            format!(" Guard commands run with `{GUARD_SHELL} -c`; install bash or put it on PATH.")
+        } else {
+            String::new()
+        };
         Diagnostic::new(
             DiagnosticCode::E1004GuardCheckFailed,
             format!(
-                "Failed to start verification guard '{}': {}",
+                "Failed to start verification guard '{}': {}.{needs_bash}",
                 guard.meta().id,
                 err
             ),

@@ -172,7 +172,7 @@ fn resolve_clause_reference(
     }
 
     let path = rfc_dir.join(path);
-    let resolved = std::fs::canonicalize(&path).map_err(|err| {
+    let resolved = crate::fs_path::canonicalize(&path).map_err(|err| {
         if err.kind() == std::io::ErrorKind::NotFound {
             invalid_clause_path(rfc_path, reference)
         } else {
@@ -197,7 +197,7 @@ fn invalid_clause_path(rfc_path: &Path, reference: &str) -> LoadError {
 }
 
 fn canonicalize_path(path: &Path, action: &'static str) -> Result<PathBuf, LoadError> {
-    std::fs::canonicalize(path).map_err(|err| LoadError::Io {
+    crate::fs_path::canonicalize(path).map_err(|err| LoadError::Io {
         file: path.display().to_string(),
         action,
         message: err.to_string(),
@@ -230,7 +230,7 @@ pub(crate) fn validate_clause_storage_path(config: &Config, path: &Path) -> Resu
         .ok_or_else(|| invalid_clause_path(path, &path.display().to_string()))?;
     let rfc_dir = config.rfc_dir().join(rfc_component.as_os_str());
     let resolved_rfc_dir = canonicalize_path(&rfc_dir, "resolve RFC directory")?;
-    let resolved_target = match std::fs::canonicalize(path) {
+    let resolved_target = match crate::fs_path::canonicalize(path) {
         Ok(resolved) => resolved,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             match std::fs::symlink_metadata(path) {

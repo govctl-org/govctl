@@ -10,6 +10,7 @@ mod cmd;
 mod command_router;
 mod config;
 mod diagnostic;
+mod fs_path;
 mod load;
 mod local_index;
 mod lock;
