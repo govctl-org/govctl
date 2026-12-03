@@ -265,9 +265,9 @@ fn facet_value_new(
     }
     // The config passed in was loaded before the write lock; check against
     // the file as it is now. [[RFC-0004]]
-    let current = crate::config::Config::load(Some(&config.config_path()))
-        .map(|fresh| fresh.tags.facets)
-        .unwrap_or_else(|_| config.tags.facets.clone());
+    let current = crate::config::Config::load(Some(&config.config_path()))?
+        .tags
+        .facets;
     let existing = current.get(facet);
     if existing.is_some() && (single || !kinds.is_empty()) {
         return Err(Diagnostic::new(
