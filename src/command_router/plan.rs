@@ -45,6 +45,9 @@ pub enum BuiltinOp {
         event: crate::AgentHookEvent,
     },
     Check,
+    ExternalApply {
+        file: std::path::PathBuf,
+    },
     Export,
     Status {
         group_by: Option<String>,
