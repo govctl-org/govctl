@@ -1,0 +1,170 @@
+//! [[RFC-0011:C-EXTERNAL-FACETS]] and [[RFC-0011:C-EXTERNAL-APPLY]].
+
+mod common;
+
+use common::{TestResult, init_project, run_commands};
+use std::fs;
+use std::path::Path;
+
+fn project_with_external_sprint() -> Result<(tempfile::TempDir, String), Box<dyn std::error::Error>>
+{
+    let temp_dir = init_project()?;
+    let config = temp_dir.path().join("gov/config.toml");
+    let mut text = fs::read_to_string(&config)?;
+    text.push_str("\n[tags.facets.sprint]\nvalues = [\"s1\", \"s2\"]\nsingle = true\nmanaged_by = \"external\"\n");
+    fs::write(&config, text)?;
+    let output = run_commands(temp_dir.path(), &[&["work", "new", "Synced work"]])?;
+    let id = output
+        .lines()
+        .find(|line| line.starts_with("WI-"))
+        .ok_or_else(|| format!("no ID in: {output}"))?
+        .trim()
+        .to_string();
+    Ok((temp_dir, id))
+}
+
+fn write_changes(dir: &Path, name: &str, json: &str) -> Result<String, Box<dyn std::error::Error>> {
+    fs::write(dir.join(name), json)?;
+    Ok(name.to_string())
+}
+
+#[test]
+fn ordinary_edits_refuse_external_facets() -> TestResult {
+    let (temp_dir, id) = project_with_external_sprint()?;
+    let output = run_commands(
+        temp_dir.path(),
+        &[
+            &["work", "edit", &id, "tags", "--add", "sprint:s1"],
+            &["work", "edit", &id, "tags", "--remove", "sprint"],
+            &["work", "new", "Other", "--tag", "sprint:s1"],
+        ],
+    )?;
+    assert_eq!(output.matches("exit: 1").count(), 3, "{output}");
+    assert_eq!(
+        output.matches("managed by the tracker").count(),
+        3,
+        "{output}"
+    );
+    Ok(())
+}
+
+#[test]
+fn apply_sets_external_facets_and_links_and_dry_run_writes_nothing() -> TestResult {
+    let (temp_dir, id) = project_with_external_sprint()?;
+    let dir = temp_dir.path();
+    let file = write_changes(
+        dir,
+        "changes.json",
+        &format!(
+            r#"{{"format_version": 1, "changes": [{{"id": "{id}", "facets": {{"sprint": "s2"}}, "add_links": [{{"url": "https://t.example/1", "kind": "issue", "label": "Ticket"}}]}}]}}"#
+        ),
+    )?;
+    let work_file = dir.join(format!("gov/work/{id}.toml"));
+    let before = fs::read_to_string(&work_file)?;
+    let preview = run_commands(dir, &[&["external", "apply", &file, "--dry-run"]])?;
+    assert!(preview.contains(&format!("Would update {id}")), "{preview}");
+    assert_eq!(fs::read_to_string(&work_file)?, before);
+
+    let applied = run_commands(
+        dir,
+        &[
+            &["external", "apply", &file],
+            &["work", "get", &id, "tags"],
+            &["work", "get", &id, "links[0].label"],
+            &["check"],
+        ],
+    )?;
+    assert!(
+        applied.contains("sprint:s2") && applied.contains("Ticket"),
+        "{applied}"
+    );
+    assert!(!applied.contains("error["), "{applied}");
+
+    let cleared = write_changes(
+        dir,
+        "clear.json",
+        &format!(
+            r#"{{"format_version": 1, "changes": [{{"id": "{id}", "facets": {{"sprint": null}}, "remove_links": ["https://t.example/1"]}}]}}"#
+        ),
+    )?;
+    let output = run_commands(
+        dir,
+        &[
+            &["external", "apply", &cleared],
+            &["work", "get", &id, "tags"],
+        ],
+    )?;
+    assert!(!output.contains("sprint:"), "{output}");
+    Ok(())
+}
+
+#[test]
+fn invalid_change_files_are_rejected_whole() -> TestResult {
+    let (temp_dir, id) = project_with_external_sprint()?;
+    let dir = temp_dir.path();
+    let work_file = dir.join(format!("gov/work/{id}.toml"));
+    let before = fs::read_to_string(&work_file)?;
+    let cases = [
+        (
+            r#"{"format_version": 2, "changes": []}"#.to_string(),
+            "format_version",
+        ),
+        (
+            format!(
+                r#"{{"format_version": 1, "changes": [{{"id": "{id}", "facets": {{"sprint": "s1"}}}}, {{"id": "WI-1999-01-01-001"}}]}}"#
+            ),
+            "Unknown artifact",
+        ),
+        (
+            format!(
+                r#"{{"format_version": 1, "changes": [{{"id": "{id}", "facets": {{"priority": "p0"}}}}]}}"#
+            ),
+            "not managed_by",
+        ),
+        (
+            format!(
+                r#"{{"format_version": 1, "changes": [{{"id": "{id}", "facets": {{"sprint": "s9"}}}}]}}"#
+            ),
+            "not a value",
+        ),
+        (
+            format!(
+                r#"{{"format_version": 1, "changes": [{{"id": "{id}", "facets": {{"sprint": ["s1", "s2"]}}}}]}}"#
+            ),
+            "single-value",
+        ),
+        (
+            format!(
+                r#"{{"format_version": 1, "changes": [{{"id": "{id}", "add_links": [{{"url": "not-a-url", "kind": "bogus", "label": ""}}]}}]}}"#
+            ),
+            "not absolute",
+        ),
+        ("{ not json".to_string(), "Invalid change file"),
+    ];
+    for (index, (json, expected)) in cases.iter().enumerate() {
+        let file = write_changes(dir, &format!("case-{index}.json"), json)?;
+        let output = run_commands(dir, &[&["external", "apply", &file]])?;
+        assert!(
+            output.contains("exit: 1") && output.contains(expected),
+            "{expected}: {output}"
+        );
+        assert_eq!(
+            fs::read_to_string(&work_file)?,
+            before,
+            "{expected}: nothing may be written"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn managed_by_must_be_local_or_external() -> TestResult {
+    let temp_dir = init_project()?;
+    let config = temp_dir.path().join("gov/config.toml");
+    let mut text = fs::read_to_string(&config)?;
+    text.push_str("\n[tags.facets.area]\nvalues = [\"a\"]\nmanaged_by = \"tracker\"\n");
+    fs::write(&config, text)?;
+    let output = run_commands(temp_dir.path(), &[&["check"]])?;
+    assert!(output.contains("managed_by must be"), "{output}");
+    Ok(())
+}

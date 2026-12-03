@@ -3,32 +3,33 @@
 [govctl]
 id = "WI-2026-12-03-006"
 title = "External facets and govctl external apply"
-status = "active"
+status = "done"
 created = "2026-12-03"
 started = "2026-12-03"
 refs = ["RFC-0011:C-EXTERNAL-FACETS", "RFC-0011:C-EXTERNAL-APPLY", "ADR-0080"]
+completed = "2026-12-04"
 
 [content]
 description = "Implement facets owned by a tracker ([[RFC-0011:C-EXTERNAL-FACETS]]) and the adapter write path govctl external apply ([[RFC-0011:C-EXTERNAL-APPLY]]), completing the tracker integration boundary in [[ADR-0079]] and [[ADR-0080]]."
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "a facet declaration may set managed_by to local or external, and check rejects any other value"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "ordinary tag edits and new --tag fail for external facets with a message that the tracker manages them"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "govctl external apply applies an adapter change file of external facet values and links all or nothing, with --dry-run"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "external apply rejects an unsupported format_version, unknown artifacts, non-external facets, invalid values, and results that would not validate, without writing"
 
 [verification]
