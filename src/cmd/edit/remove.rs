@@ -18,6 +18,12 @@ pub fn remove_from_field(
     opts: &MatchOptions,
     op: WriteOp,
 ) -> DiagnosticResult<Vec<Diagnostic>> {
+    // [[RFC-0011:C-EXTERNAL-FACETS]]: tracker-owned facets are not edited here.
+    if field == "tags"
+        && let Some(pattern) = opts.pattern
+    {
+        crate::cmd::tag::facets::ensure_locally_managed(config, pattern, id)?;
+    }
     // [[RFC-0002:C-FACET-TAGS]]: `tags --remove <facet>` removes every value.
     if let Some(pattern) = opts
         .pattern

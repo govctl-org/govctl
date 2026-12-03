@@ -13,6 +13,7 @@ pub(super) fn validate_tag_edit(
         edit_engine::ResolvedTarget::IndexedItem { container_path, .. } => container_path,
     };
     if path.as_simple() == Some("tags") {
+        crate::cmd::tag::facets::ensure_locally_managed(config, value, id)?;
         crate::cmd::tag::validate_registered_tag(config, value, id)?;
     }
     Ok(())

@@ -122,6 +122,8 @@ pub enum DiagnosticCode {
     E1107TagFacetKind,
     /// Facet declaration in `gov/config.toml` is invalid — [[RFC-0002:C-FACET-TAGS]]
     E1108TagFacetDeclarationInvalid,
+    /// An ordinary edit tried to change a tracker-owned facet — [[RFC-0011:C-EXTERNAL-FACETS]]
+    E1109TagFacetExternal,
 
     // Loop state errors (E12xx)
     E1201LoopStateInvalid,
