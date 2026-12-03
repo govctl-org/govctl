@@ -303,18 +303,32 @@ fn links_in_change_files_need_schema_seven() -> TestResult {
         &config_path,
         config[..start].replace("version = 7", "version = 6"),
     )?;
-    let file = write_changes(
-        dir,
-        "links.json",
-        &format!(
-            r#"{{"format_version": 1, "changes": [{{"id": "{id}", "add_links": [{{"url": "https://t.example/1", "kind": "issue"}}]}}]}}"#
+    let work_file = dir.join(format!("gov/work/{id}.toml"));
+    let before = fs::read_to_string(&work_file)?;
+    for (name, change) in [
+        (
+            "add.json",
+            r#""add_links": [{"url": "https://t.example/1", "kind": "issue"}]"#,
         ),
-    )?;
-    let output = run_commands(dir, &[&["external", "apply", &file]])?;
-    assert!(
-        output.contains("exit: 1") && output.contains("need schema version 7"),
-        "{output}"
-    );
+        ("remove.json", r#""remove_links": ["https://t.example/1"]"#),
+    ] {
+        let file = write_changes(
+            dir,
+            name,
+            &format!(r#"{{"format_version": 1, "changes": [{{"id": "{id}", {change}}}]}}"#),
+        )?;
+        let output = run_commands(dir, &[&["external", "apply", &file]])?;
+        assert!(
+            output.contains("exit: 1") && output.contains("error[E0505]"),
+            "{name}: {output}"
+        );
+        assert!(output.contains("need schema version 7"), "{name}: {output}");
+        assert_eq!(
+            fs::read_to_string(&work_file)?,
+            before,
+            "{name}: nothing may be written"
+        );
+    }
     Ok(())
 }
 

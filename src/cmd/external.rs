@@ -95,11 +95,15 @@ pub fn apply(config: &Config, file: &Path, op: WriteOp) -> DiagnosticResult<Diag
         if (!change.add_links.is_empty() || !change.remove_links.is_empty())
             && config.schema.version < crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION
         {
-            errors.push(invalid(format!(
-                "{}: links need schema version {}. Run `govctl migrate` to enable them.",
-                change.id,
-                crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION
-            )));
+            errors.push(Diagnostic::new(
+                DiagnosticCode::E0505MigrationRequired,
+                format!(
+                    "{}: links need schema version {}. Run `govctl migrate` to enable them.",
+                    change.id,
+                    crate::cmd::migrate::FACET_TAG_SCHEMA_VERSION
+                ),
+                &location,
+            ));
             continue;
         }
         let before = (entry.tags.clone(), entry.links.clone());
