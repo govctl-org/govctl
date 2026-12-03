@@ -55,8 +55,11 @@ jobs:
       - name: govctl check
         run: ./target/release/govctl check
 
+  # Windows tests take about ten minutes, so they run after merge rather
+  # than on every pull request; the release workflow requires them.
   test-windows:
     name: Test (windows-latest)
+    if: github.event_name == 'push'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7

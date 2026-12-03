@@ -345,9 +345,36 @@ jobs:
           "${ARM_BINARY}" self-update --check
           arch -x86_64 "${X86_BINARY}" self-update --check
 
+  test-windows:
+    name: Test (windows-latest)
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        # Same pinned toolchain as the release builds.
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.99.0"
+
+      - name: Install jj
+        uses: taiki-e/install-action@v2
+        with:
+          tool: jj-cli
+
+      # jj workspace tests skip when jj is missing; fail here instead.
+      - run: jj --version
+
+      - name: Test
+        run: cargo test --all-features --locked --no-fail-fast
+
   release:
     name: Create Release
-    needs: [verify, build, smoke-cross, smoke-macos]
+    needs: [verify, build, smoke-cross, smoke-macos, test-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
