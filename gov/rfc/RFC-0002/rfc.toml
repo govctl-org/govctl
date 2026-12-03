@@ -3,12 +3,12 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.4.0"
+version = "4.5.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-01-19"
-updated = "2026-12-02"
+updated = "2026-12-03"
 tags = [
     "cli",
     "editing",
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "ddbddbc89082b65e34a8c661541a7719d357feab14cf2f4746d0b56e8538ceb5"
+signature = "4ee17ff67ebae36c98b8d22f51a604a85d7f77be1d0dc7212e59203ad3efee7e"
 
 [[sections]]
 title = "Summary"
@@ -56,6 +56,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.5.0"
+date = "2026-12-03"
+notes = "Ignore hidden files in artifact directories"
+fixed = ["Files whose name begins with a dot in artifact directories are not artifact files"]
 
 [[changelog]]
 version = "4.4.0"

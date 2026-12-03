@@ -161,8 +161,11 @@ fn resolve_clause_reference(
     reference: &str,
 ) -> Result<PathBuf, LoadError> {
     let path = Path::new(reference);
+    // [[RFC-0002:C-ARTIFACT-LOADING]]: a hidden file is never a Clause, even
+    // when an RFC section names it.
     if path.as_os_str().is_empty()
         || path.is_absolute()
+        || crate::model::artifact_kind::is_hidden(path)
         || path.extension().and_then(|extension| extension.to_str()) != Some("toml")
     {
         return Err(invalid_clause_path(rfc_path, reference));
@@ -291,7 +294,7 @@ fn clause_directory_paths(
             message: err.to_string(),
         })?;
         let path = entry.path();
-        if path.extension().and_then(|ext| ext.to_str()) == Some("toml") {
+        if crate::model::artifact_kind::is_artifact_file(&path) {
             canonicalize_contained(
                 &path,
                 resolved_rfc_dir,
@@ -403,7 +406,9 @@ fn reject_legacy_json_in_rfc_dir(config: &Config, rfc_dir: &Path) -> DiagnosticR
             )
         })?;
         let path = entry.path();
-        if path.extension().and_then(|ext| ext.to_str()) == Some("json") {
+        if !crate::model::artifact_kind::is_hidden(&path)
+            && path.extension().and_then(|ext| ext.to_str()) == Some("json")
+        {
             clauses.push(path);
         }
     }

@@ -127,3 +127,26 @@ fn bundled_schema_id_patterns_match_the_shared_grammar() -> Result<(), Box<dyn s
     );
     Ok(())
 }
+
+#[test]
+fn hidden_files_are_not_artifact_files() {
+    use std::path::Path;
+    assert!(is_artifact_file(Path::new("gov/adr/ADR-0001.toml")));
+    assert!(!is_artifact_file(Path::new("gov/adr/._ADR-0001.toml")));
+    assert!(!is_artifact_file(Path::new("gov/adr/.ADR-0001.toml")));
+    assert!(!is_artifact_file(Path::new("gov/adr/ADR-0001.toml.bak")));
+}
+
+/// A visible name that is not valid UTF-8 is still an artifact file, so its
+/// load failure is reported instead of the file being skipped.
+#[cfg(unix)]
+#[test]
+fn non_utf8_visible_names_are_artifact_files() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    use std::path::Path;
+    let visible = Path::new("gov/adr").join(OsStr::from_bytes(b"ADR-\xff.toml"));
+    let hidden = Path::new("gov/adr").join(OsStr::from_bytes(b"._ADR-\xff.toml"));
+    assert!(is_artifact_file(&visible));
+    assert!(!is_artifact_file(&hidden));
+}

@@ -450,7 +450,7 @@ fn scan_kind(config: &Config, kind: ArtifactKind) -> DiagnosticResult<Vec<Catalo
             )
         })?;
         let path = entry.path();
-        if path.extension().and_then(|ext| ext.to_str()) != Some("toml") {
+        if !crate::model::artifact_kind::is_artifact_file(&path) {
             continue;
         }
         if let Some(catalog_entry) = read_catalog_entry(config, &path)? {
@@ -530,7 +530,7 @@ fn scan_clause_kind(config: &Config) -> DiagnosticResult<Vec<CatalogEntry>> {
                 )
             })?;
             let path = clause.path();
-            if path.extension().and_then(|ext| ext.to_str()) != Some("toml") {
+            if !crate::model::artifact_kind::is_artifact_file(&path) {
                 continue;
             }
             if let Some(mut catalog_entry) = read_catalog_entry(config, &path)? {

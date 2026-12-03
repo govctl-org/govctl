@@ -26,7 +26,7 @@ pub(super) fn load_toml_dir<T>(
 
     for entry in entries.flatten() {
         let path = entry.path();
-        if path.extension().is_some_and(|ext| ext == "toml") {
+        if crate::model::artifact_kind::is_artifact_file(&path) {
             match load_one(&path) {
                 Ok(item) => items.push(item),
                 Err(e) => warnings.push(e),
