@@ -16,9 +16,37 @@ use process_group::{
 
 /// The interpreter for guard commands. [[RFC-0000:C-GUARD-DEF]]
 #[cfg(not(windows))]
-const GUARD_SHELL: &str = "/bin/bash";
+fn guard_shell() -> Option<std::path::PathBuf> {
+    Some(std::path::PathBuf::from("/bin/bash"))
+}
+
+/// The first `bash.exe` on `PATH` outside the Windows system directory.
+/// Windows resolves a bare `bash` to `System32\bash.exe`, the WSL launcher,
+/// before searching `PATH`, so the search is done here.
+/// [[RFC-0000:C-GUARD-DEF]]
 #[cfg(windows)]
-const GUARD_SHELL: &str = "bash";
+fn guard_shell() -> Option<std::path::PathBuf> {
+    let system_root = std::env::var_os("SystemRoot").map(|root| {
+        crate::fs_path::simplify(std::path::PathBuf::from(root))
+            .to_string_lossy()
+            .to_lowercase()
+    });
+    let path = std::env::var_os("PATH")?;
+    std::env::split_paths(&path)
+        .map(|dir| dir.join("bash.exe"))
+        .filter(|candidate| candidate.is_file())
+        .find(|candidate| {
+            let resolved = crate::fs_path::canonicalize(candidate)
+                .unwrap_or_else(|_| candidate.clone())
+                .to_string_lossy()
+                .to_lowercase();
+            system_root
+                .as_deref()
+                .is_none_or(|root| !resolved.starts_with(root))
+        })
+}
+
+const NEEDS_BASH: &str = "Guard commands run with `bash -c`; on Windows install Git for Windows (Git Bash) or put another bash.exe on PATH.";
 
 pub const DEFAULT_GUARD_TIMEOUT_SECS: u64 = 300;
 
@@ -49,7 +77,17 @@ pub fn run_guard(config: &Config, guard: &GuardEntry) -> Result<GuardRunResult, 
     // Non-login shell: inherit the caller's environment unchanged instead of
     // re-sourcing profile files [[RFC-0000:C-GUARD-DEF]], [[ADR-0064]].
     // [[RFC-0000:C-GUARD-DEF]]: bash on every platform; on Windows the one on PATH.
-    let mut command = Command::new(GUARD_SHELL);
+    let Some(shell) = guard_shell() else {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1004GuardCheckFailed,
+            format!(
+                "Failed to start verification guard '{}': no bash found. {NEEDS_BASH}",
+                guard.meta().id
+            ),
+            config.display_string(&guard.path),
+        ));
+    };
+    let mut command = Command::new(&shell);
     command
         .args(["-c", &guard.spec.check.command])
         .current_dir(project_root)
@@ -59,7 +97,7 @@ pub fn run_guard(config: &Config, guard: &GuardEntry) -> Result<GuardRunResult, 
 
     let mut child = command.spawn().map_err(|err| {
         let needs_bash = if err.kind() == std::io::ErrorKind::NotFound {
-            format!(" Guard commands run with `{GUARD_SHELL} -c`; install bash or put it on PATH.")
+            format!(" {NEEDS_BASH}")
         } else {
             String::new()
         };

@@ -22,6 +22,14 @@ const POLL_INTERVAL_MS: u64 = 100;
 
 /// Path of the gov-root write lock: one lock per governed project, kept in
 /// workspace-local state rather than under `gov/` — [[ADR-0065]].
+/// Whether a failed `try_lock_*` means another process holds the lock.
+/// Unix reports `WouldBlock`; Windows reports `ERROR_LOCK_VIOLATION`, which
+/// `fs2::lock_contended_error` names portably.
+pub(crate) fn is_lock_contended(err: &io::Error) -> bool {
+    err.kind() == io::ErrorKind::WouldBlock
+        || err.raw_os_error() == fs2::lock_contended_error().raw_os_error()
+}
+
 pub(crate) fn gov_lock_path(config: &Config) -> PathBuf {
     crate::local_index::project_root(config)
         .join(".govctl")
@@ -80,7 +88,7 @@ pub fn acquire_gov_lock(config: &Config) -> DiagnosticResult<GovLockGuard> {
             Ok(()) => {
                 return Ok(GovLockGuard { _file: file });
             }
-            Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+            Err(e) if is_lock_contended(&e) => {
                 if Instant::now() >= deadline {
                     return Err(Diagnostic::new(
                         DiagnosticCode::E0503LockTimeout,

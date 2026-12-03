@@ -54,7 +54,7 @@ impl fmt::Display for Diagnostic {
             level_str,
             self.code.code(),
             self.message,
-            self.file
+            crate::fs_path::portable(std::path::Path::new(&self.file)).display()
         )
     }
 }

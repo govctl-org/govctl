@@ -81,7 +81,7 @@ fn trunk_commands_refused_in_secondary_git_worktree() -> TestResult {
         ],
     )?;
 
-    let primary = std::fs::canonicalize(main.path())?;
+    let primary = common::canonical(main.path())?;
     for args in [&["release", "0.1.0"][..], &["migrate"][..]] {
         let output = govctl(&secondary, args)?;
         assert!(
@@ -292,7 +292,7 @@ fn jj_unconfigured_added_workspace_is_refused() -> TestResult {
     let holder = TempDir::new()?;
     let secondary = add_jj_workspace(main.path(), &holder, "secondary")?;
 
-    let primary = std::fs::canonicalize(main.path())?;
+    let primary = common::canonical(main.path())?;
     let output = govctl(&secondary, &["migrate"])?;
     assert!(
         !output.status.success(),
@@ -401,7 +401,7 @@ fn jj_configured_primary_runs_in_named_workspace_and_refuses_elsewhere() -> Test
         "no trunk-scope warning expected in the configured primary: {named_stderr}"
     );
 
-    let primary = std::fs::canonicalize(&other)?;
+    let primary = common::canonical(&other)?;
     let output = govctl(main.path(), &["migrate"])?;
     assert!(
         !output.status.success(),

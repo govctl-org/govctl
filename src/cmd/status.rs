@@ -200,10 +200,16 @@ impl StatusPrinter {
     /// [[RFC-0010:C-REGISTRY]].
     fn local_state(&self, workspace_dir: &Path, lock: &Path, registry: &RegistryLocation) {
         self.section_header("Local State");
-        self.location_line("workspace", &format!("{}/", workspace_dir.display()));
-        self.location_line("lock", &lock.display().to_string());
+        self.location_line(
+            "workspace",
+            &format!("{}/", crate::fs_path::portable(workspace_dir).display()),
+        );
+        self.location_line(
+            "lock",
+            &crate::fs_path::portable(lock).display().to_string(),
+        );
         let registry = match registry {
-            RegistryLocation::At(path) => format!("{}/", path.display()),
+            RegistryLocation::At(path) => format!("{}/", crate::fs_path::portable(path).display()),
             RegistryLocation::NotApplicable => "not applicable (no version control)".to_string(),
             RegistryLocation::Unavailable(reason) => format!("unavailable ({reason})"),
         };

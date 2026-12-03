@@ -58,3 +58,15 @@ macro_rules! assert_normalized_command_snapshot {
         $crate::assert_current_test_snapshot!($prefix, value);
     }};
 }
+
+/// `std::fs::canonicalize` as govctl reports it: without the Windows
+/// extended-length `\\?\` prefix on ordinary drive paths.
+pub fn canonical(path: impl AsRef<std::path::Path>) -> std::io::Result<std::path::PathBuf> {
+    let path = std::fs::canonicalize(path)?;
+    Ok(
+        match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+            Some(rest) if rest.as_bytes().get(1) == Some(&b':') && rest.len() < 260 => rest.into(),
+            _ => path,
+        },
+    )
+}
