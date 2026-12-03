@@ -198,6 +198,10 @@ fn add_jj_workspace(
         &[
             "workspace",
             "add",
+            // jj 0.48 bases new workspaces on the closest immutable
+            // ancestor; keep them on the committed gov tree.
+            "-r",
+            "@-",
             "--name",
             name,
             workspace.to_str().ok_or("non-utf8 workspace path")?,
