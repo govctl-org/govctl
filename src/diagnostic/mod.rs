@@ -24,7 +24,8 @@ impl Diagnostic {
             level: code.level(),
             code,
             message: message.into(),
-            file: file.into(),
+            // Locations use `/` on every platform.
+            file: crate::fs_path::portable_text(file.into()),
         }
     }
 

@@ -58,3 +58,29 @@ macro_rules! assert_normalized_command_snapshot {
         $crate::assert_current_test_snapshot!($prefix, value);
     }};
 }
+
+/// `path` as it appears inside a TOML basic string, where `\\` is escaped.
+pub fn toml_escaped(path: &std::path::Path) -> String {
+    path.display().to_string().replace('\\', "\\\\")
+}
+
+/// `path` as govctl displays it: on Windows without the extended-length
+/// `\\?\` prefix and with `/` separators; unchanged elsewhere.
+pub fn portable(path: &std::path::Path) -> String {
+    let text = path.display().to_string();
+    if !cfg!(windows) {
+        return text;
+    }
+    let plain = if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else {
+        text.strip_prefix(r"\\?\").unwrap_or(&text).to_string()
+    };
+    plain.replace('\\', "/")
+}
+
+/// Whether TOML `text` records `path`, written either as a literal string
+/// (backslashes kept) or as a basic string (backslashes escaped).
+pub fn toml_mentions(text: &str, path: &std::path::Path) -> bool {
+    text.contains(&path.display().to_string()) || text.contains(&toml_escaped(path))
+}

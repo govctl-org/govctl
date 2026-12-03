@@ -29,6 +29,8 @@ Verification Guard IDs MUST be unique within a repository.
 
 A guard check MUST execute its command non-interactively from the project root.
 
+A guard check MUST run its command with `bash -c`, so one guard command works on every platform. On Unix-like systems the interpreter MUST be `/bin/bash`. On Windows it MUST be the first `bash.exe` found on `PATH` outside the Windows system directory, so that the Windows Subsystem for Linux launcher is not used. When no such `bash` is available or it cannot be started, the diagnostic MUST say that the guard needs `bash`.
+
 A guard check MUST pass the environment of the process invoking the check to its command unchanged, apart from variables the command interpreter maintains itself. Implementations MUST NOT load login-shell or user profile startup files before running the command.
 
 If `timeout_secs` is absent, implementations MUST use a default timeout of 300 seconds.

@@ -23,8 +23,20 @@ pub fn normalize_output(output: &str, dir: &Path, date: &str) -> Result<String, 
     let canonical = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
     let canonical_str = canonical.display().to_string();
     let dir_str = dir.display().to_string();
-    let mut normalized = output.replace(&canonical_str, "<TEMPDIR>");
-    normalized = normalized.replace(&dir_str, "<TEMPDIR>");
+    let mut normalized = output.to_string();
+    // On Windows the temp dir can appear with or without the `\\?\` prefix
+    // and with either separator; replace every form.
+    for base in [&canonical_str, &dir_str] {
+        let plain = base.strip_prefix(r"\\?\").unwrap_or(base);
+        for form in [
+            base.to_string(),
+            plain.to_string(),
+            plain.replace('\\', "/"),
+        ] {
+            normalized = normalized.replace(&form, "<TEMPDIR>");
+        }
+    }
+    normalized = normalized.replace("govctl.exe", "govctl");
     normalized = normalized.replace(date, "<DATE>");
 
     // Replace work item IDs

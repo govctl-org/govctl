@@ -357,7 +357,13 @@ fn move_reports_where_content_is_kept_when_the_source_cannot_be_restored()
         "{}",
         diagnostic.message
     );
-    assert!(diagnostic.message.contains(&kept.display().to_string()));
+    // The location uses `/`; the message shows the native path.
+    assert!(
+        diagnostic
+            .message
+            .replace('\\', "/")
+            .contains(&diagnostic.file)
+    );
     assert_eq!(fs::read_to_string(&kept)?, "original");
     assert_eq!(fs::read_to_string(&source)?, "intruder");
     assert_eq!(fs::read_to_string(&target)?, "occupant");

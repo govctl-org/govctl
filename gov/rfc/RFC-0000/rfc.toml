@@ -3,19 +3,19 @@
 [govctl]
 id = "RFC-0000"
 title = "govctl Governance Framework"
-version = "1.11.0"
+version = "1.12.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-01-17"
-updated = "2026-11-10"
+updated = "2026-12-03"
 tags = [
     "core",
     "schema",
     "validation",
     "lifecycle",
 ]
-signature = "c809d68286cabbd5c9215681cd3313c2f8562bc0b2489ff0e7bc51b2871fe42c"
+signature = "04bf40cf0bbf6082abc5f5149e9e6db2d818e03685295f8dcea3cad409f6ab29"
 
 [[sections]]
 title = "Summary"
@@ -52,6 +52,12 @@ clauses = ["clauses/C-RELEASE-DEF.toml"]
 [[sections]]
 title = "Verification Guard Specification"
 clauses = ["clauses/C-GUARD-DEF.toml"]
+
+[[changelog]]
+version = "1.12.0"
+date = "2026-12-03"
+notes = "Specify the guard command interpreter on every platform"
+added = ["Guard commands run with bash -c, using the first bash.exe on PATH outside the Windows system directory on Windows"]
 
 [[changelog]]
 version = "1.11.0"

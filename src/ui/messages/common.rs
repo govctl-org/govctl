@@ -34,9 +34,17 @@ pub fn rendered(path: &Path) {
 
 pub fn not_found(kind: &str, location: &Path) {
     if use_colors() {
-        eprintln!("No {}s found in {}", kind, location.display().cyan());
+        eprintln!(
+            "No {}s found in {}",
+            kind,
+            crate::fs_path::portable(location).display().cyan()
+        );
     } else {
-        eprintln!("No {}s found in {}", kind, location.display());
+        eprintln!(
+            "No {}s found in {}",
+            kind,
+            crate::fs_path::portable(location).display()
+        );
     }
 }
 
