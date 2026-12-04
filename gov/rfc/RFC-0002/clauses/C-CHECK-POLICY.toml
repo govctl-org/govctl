@@ -1,0 +1,16 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-CHECK-POLICY"
+title = "Check severity and fixes"
+kind = "normative"
+status = "active"
+
+[content]
+text = """
+**Severity overrides.** `gov/config.toml` MAY contain a `[check.severity]` table mapping warning codes to `"error"`. `govctl check` MUST report a diagnostic whose code is mapped to `"error"` as an error, keeping its code, and MUST then exit non-zero as for any error. A key that is not the code of a warning, or a value other than `"error"`, MUST be rejected as invalid configuration. Errors MUST NOT be lowered.
+
+**Fixing bare references.** `govctl check --fix [--dry-run]` MUST rewrite every bare artifact ID that `check` reports as W0112 into `[[ID]]` inline reference syntax, and change nothing else. It MUST rewrite only IDs that name an existing artifact and that the reference rules of [[RFC-0000:C-REFERENCE-HIERARCHY]] allow at that place. The rewrite MUST be applied to every affected file or to none, MUST report each rewritten artifact and field, and with `--dry-run` MUST report the same rewrites without writing. After rewriting, the command MUST report the remaining diagnostics as `govctl check` does.
+
+**Rationale:**
+Projects that refuse bare references in their own merge gate saw agents pass `govctl check` and fail the gate later. Raising chosen warnings to errors lets the gate and `check` agree, while never lowering errors keeps the invariants `check` protects. The mechanical case, an ID that already resolves, can be repaired by govctl itself."""

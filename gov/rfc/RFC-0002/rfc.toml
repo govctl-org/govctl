@@ -51,6 +51,7 @@ clauses = [
     "clauses/C-FACET-TAGS.toml",
     "clauses/C-LIST-GROUPING.toml",
     "clauses/C-APPLY-COMMAND.toml",
+    "clauses/C-CHECK-POLICY.toml",
 ]
 
 [[sections]]
