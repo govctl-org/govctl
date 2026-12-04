@@ -509,3 +509,97 @@ fn commit(staging: &Path, root: &Path, files: &[PathBuf]) -> DiagnosticResult<()
         Ok(())
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn artifact_ids_follow_id_based_paths() {
+        let cases = [
+            ("gov/rfc/RFC-0001/rfc.toml", Some("RFC-0001")),
+            (
+                "gov/rfc/RFC-0001/clauses/C-LOGIN.toml",
+                Some("RFC-0001:C-LOGIN"),
+            ),
+            ("gov/adr/ADR-0002.toml", Some("ADR-0002")),
+            ("gov/work/WI-2026-01-01-001.toml", Some("WI-2026-01-01-001")),
+            ("gov/guard/GUARD-X.toml", Some("GUARD-X")),
+            ("gov/conformance/CASE-A.toml", Some("CASE-A")),
+            ("gov/rfc/notes/rfc.toml", None),
+            ("gov/work/README.md", None),
+            ("gov/config.toml", None),
+        ];
+        for (path, expected) in cases {
+            assert_eq!(artifact_id(Path::new(path)).as_deref(), expected, "{path}");
+        }
+    }
+
+    #[test]
+    fn created_ids_are_the_new_files_of_the_operations_kind()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let staging = tempfile::tempdir()?;
+        let write = |relative: &str| -> std::io::Result<()> {
+            let path = staging.path().join(relative);
+            std::fs::create_dir_all(path.parent().unwrap_or(staging.path()))?;
+            std::fs::write(path, "x")
+        };
+        write("gov/rfc/RFC-0001/rfc.toml")?;
+        let before = staged_files(staging.path());
+        write("gov/rfc/RFC-0001/clauses/C-A.toml")?;
+        write("gov/adr/ADR-0001.toml")?;
+        let argv = |words: &[&str]| words.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+        assert_eq!(
+            created_id(staging.path(), &before, &argv(&["clause", "new"])).as_deref(),
+            Some("RFC-0001:C-A")
+        );
+        assert_eq!(
+            created_id(staging.path(), &before, &argv(&["adr", "new"])).as_deref(),
+            Some("ADR-0001")
+        );
+        assert_eq!(
+            created_id(staging.path(), &before, &argv(&["rfc", "new"])),
+            None
+        );
+        assert_eq!(
+            created_id(staging.path(), &before, &argv(&["work", "new"])),
+            None
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn batch_syntax_comes_from_the_flag_or_the_extension() -> Result<(), Box<dyn std::error::Error>>
+    {
+        let dir = tempfile::tempdir()?;
+        let toml_file = dir.path().join("b.toml");
+        std::fs::write(&toml_file, "format_version = 1\nops = []\n")?;
+        assert_eq!(read_batch(&toml_file, None, "b")?["format_version"], 1);
+        let plain = dir.path().join("batch");
+        std::fs::write(&plain, r#"{"format_version": 1, "ops": []}"#)?;
+        assert!(read_batch(&plain, None, "b").is_err());
+        assert_eq!(
+            read_batch(&plain, Some(BatchFormat::Json), "b")?["format_version"],
+            1
+        );
+        assert!(read_batch(Path::new("-"), None, "-").is_err());
+        assert!(read_batch(&dir.path().join("missing.toml"), None, "m").is_err());
+        let bad = dir.path().join("bad.toml");
+        std::fs::write(&bad, "not = = toml")?;
+        assert!(read_batch(&bad, None, "bad").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn batches_with_invalid_structure_are_rejected() {
+        let batches = [
+            serde_json::json!({"format_version": 1}),
+            serde_json::json!({"format_version": 1, "ops": [{"title": "no command"}]}),
+            serde_json::json!({"format_version": 1, "ops": [{"command": "work new", "nested": {"a": 1}}]}),
+            serde_json::json!({"format_version": 1, "ops": [], "extra": true}),
+        ];
+        for batch in &batches {
+            assert!(validate_batch(batch, "b").is_err(), "{batch}");
+        }
+    }
+}
