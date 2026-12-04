@@ -149,6 +149,7 @@ pub(crate) fn collect_diagnostics(
     summary.files_scanned = scan_result.files_scanned;
     summary.refs_found = scan_result.refs_found;
     extend_with_pattern_dedup(&mut all_diagnostics, scan_result.diagnostics);
+    apply_severity_policy(config, &mut all_diagnostics);
 
     Ok((all_diagnostics, summary))
 }
@@ -169,6 +170,35 @@ fn extend_with_pattern_dedup(
             });
         if !duplicate_pattern_error {
             diagnostics.push(diagnostic);
+        }
+    }
+}
+
+/// [[RFC-0002:C-CHECK-POLICY]]: raise configured warnings to errors and reject
+/// keys that are not warning codes or values other than `"error"`.
+fn apply_severity_policy(config: &Config, diagnostics: &mut Vec<Diagnostic>) {
+    use strum::IntoEnumIterator;
+    let policy = &config.check.severity;
+    if policy.is_empty() {
+        return;
+    }
+    for (code, level) in policy {
+        let is_warning = DiagnosticCode::iter().any(|known| {
+            known.code() == code && known.level() == crate::diagnostic::DiagnosticLevel::Warning
+        });
+        if !is_warning || level != "error" {
+            diagnostics.push(Diagnostic::new(
+                DiagnosticCode::E0501ConfigInvalid,
+                format!(
+                    "[check.severity] {code} = \"{level}\" is invalid: keys must be warning codes and the only value is \"error\""
+                ),
+                config.config_location(),
+            ));
+        }
+    }
+    for diagnostic in diagnostics.iter_mut() {
+        if policy.get(diagnostic.code.code()).map(String::as_str) == Some("error") {
+            diagnostic.level = crate::diagnostic::DiagnosticLevel::Error;
         }
     }
 }
