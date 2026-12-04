@@ -176,3 +176,63 @@ fn references_in_release_records_refuse_the_rename() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn invalid_source_ids_are_rejected_before_any_path_is_used() -> TestResult {
+    let (temp_dir, _) = sealed_project()?;
+    let dir = temp_dir.path();
+    for args in [
+        &["rfc", "rename", "", "RFC-0002"][..],
+        &["adr", "rename", "../ADR-0001", "ADR-0002"][..],
+    ] {
+        let output = run_commands(dir, &[args])?;
+        assert!(output.contains("error[E1601]"), "{args:?}: {output}");
+    }
+    Ok(())
+}
+
+#[test]
+fn source_references_are_reported_even_when_check_does_not_scan_sources() -> TestResult {
+    let (temp_dir, _) = sealed_project()?;
+    let dir = temp_dir.path();
+    let config = dir.join("gov/config.toml");
+    let text = fs::read_to_string(&config)?;
+    let text = if text.contains("[source_scan]") {
+        text.replace(
+            "[source_scan]\nenabled = true",
+            "[source_scan]\nenabled = false",
+        )
+    } else {
+        format!("{text}\n[source_scan]\nenabled = false\n")
+    };
+    fs::write(&config, text)?;
+    fs::create_dir_all(dir.join("src"))?;
+    let reference = format!("// Implements [{}ADR-0001{}]\n", "[", "]");
+    fs::write(dir.join("src/lib.rs"), reference)?;
+    let output = run_commands(dir, &[&["adr", "rename", "ADR-0001", "ADR-0005"]])?;
+    assert!(
+        output.contains("source reference not rewritten: src/lib.rs:1"),
+        "{output}"
+    );
+    Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn symlinked_directories_are_not_walked_twice() -> TestResult {
+    let (temp_dir, work) = sealed_project()?;
+    let dir = temp_dir.path();
+    std::os::unix::fs::symlink(".", dir.join("gov/adr/loop"))?;
+    let output = run_commands(
+        dir,
+        &[
+            &["adr", "rename", "ADR-0001", "ADR-0006"],
+            &["work", "get", &work, "refs"],
+        ],
+    )?;
+    assert!(
+        output.contains("Renamed ADR-0001 to ADR-0006") && output.contains("ADR-0006"),
+        "{output}"
+    );
+    Ok(())
+}

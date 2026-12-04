@@ -73,8 +73,8 @@ EXAMPLES:
     /// Give the artifact a new ID and rewrite every reference to it
     #[command(after_help = "\
 EXAMPLES:
-    govctl guard rename <ID> --dry-run
-    govctl guard rename <ID> [<NEW-ID>]
+    govctl guard rename <ID> <NEW-ID> --dry-run
+    govctl guard rename <ID> <NEW-ID>
 ")]
     Rename(crate::CommonRenameArgs),
 }

@@ -389,9 +389,35 @@ impl ReservationSession {
 
     /// Whether `id` has a live reservation, so a rename must not take it.
     /// [[RFC-0002:C-CRUD-VERBS]]
-    pub fn is_reserved(&mut self, id: &str) -> bool {
-        self.live_reservations()
-            .is_ok_and(|reservations| reservations.iter().any(|reservation| reservation.id == id))
+    pub fn is_reserved(&mut self, id: &str) -> Result<bool, String> {
+        Ok(self
+            .live_reservations()?
+            .iter()
+            .any(|reservation| reservation.id == id))
+    }
+
+    /// Open a lock-free read-only session: it sees live reservations and
+    /// history but never records. For previews that must check reservations.
+    pub fn begin_readonly(config: &Config) -> Self {
+        let mut session = Self {
+            inner: None,
+            warnings: vec![],
+        };
+        match open_registry_readonly(config, false) {
+            OpenOutcome::Inactive => {}
+            OpenOutcome::Degraded(reason) => session.degrade(reason, &config.gov_root),
+            OpenOutcome::Ready(opened) => {
+                session.inner = Some(Active {
+                    root: opened.root,
+                    gov_rel: opened.gov_rel,
+                    repo_root: opened.repo_root,
+                    kind: opened.kind,
+                    history: None,
+                    _lock: opened.lock,
+                });
+            }
+        }
+        session
     }
 
     /// Warnings collected by this session.

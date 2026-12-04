@@ -53,6 +53,13 @@ pub fn rename(
     };
     let pattern = regex::Regex::new(pattern)
         .map_err(|err| error(DiagnosticCode::E0903UnexpectedError, err.to_string(), id))?;
+    if !pattern.is_match(id) {
+        return Err(error(
+            DiagnosticCode::E1601RenameSourceNotFound,
+            format!("{id} is not a valid {} ID", kind.as_str()),
+            id,
+        ));
+    }
     let old_storage = storage(config, kind, id);
     if !old_storage.exists() {
         return Err(error(
@@ -62,7 +69,12 @@ pub fn rename(
         ));
     }
 
-    let mut reservation = crate::registry::ReservationSession::begin(config, op.is_preview());
+    // A preview still sees live reservations, without recording any.
+    let mut reservation = if op.is_preview() {
+        crate::registry::ReservationSession::begin_readonly(config)
+    } else {
+        crate::registry::ReservationSession::begin(config, false)
+    };
     let new_id = match new_id {
         Some(new_id) => {
             if !pattern.is_match(new_id) {
@@ -107,7 +119,14 @@ pub fn rename(
         ));
     }
     let new_storage = storage(config, kind, &new_id);
-    if new_storage.exists() || reservation.is_reserved(&new_id) {
+    let reserved = reservation.is_reserved(&new_id).map_err(|reason| {
+        error(
+            DiagnosticCode::E1603RenameIdTaken,
+            format!("Cannot tell whether {new_id} is reserved ({reason}); not renaming"),
+            &new_id,
+        )
+    })?;
+    if new_storage.exists() || reserved {
         return Err(error(
             DiagnosticCode::E1603RenameIdTaken,
             format!("{new_id} is already taken"),
@@ -226,8 +245,10 @@ fn governed_files(config: &Config) -> DiagnosticResult<Vec<PathBuf>> {
             return Ok(());
         }
         for entry in std::fs::read_dir(dir)? {
-            let path = entry?.path();
-            if path.is_dir() {
+            let entry = entry?;
+            let path = entry.path();
+            // A symlinked directory is not followed, so nothing is visited twice.
+            if entry.file_type()?.is_dir() {
                 walk(&path, out)?;
             } else if crate::model::artifact_kind::is_artifact_file(&path) {
                 out.push(path);
@@ -368,20 +389,37 @@ fn reseal(config: &Config, sealed: &[String], old: &str, new: &str) -> Diagnosti
         let path = config.rfc_artifact_dir(rfc_id).join("rfc.toml");
         let text = std::fs::read_to_string(&path)
             .map_err(|err| Diagnostic::io_error("read RFC", err, path.display().to_string()))?;
-        let updated = text.replacen(stored, &fresh, 1);
+        let updated = text.replacen(
+            &format!("signature = \"{stored}\""),
+            &format!("signature = \"{fresh}\""),
+            1,
+        );
         crate::write::write_file(&path, &updated, WriteOp::Execute, None)?;
     }
     Ok(())
 }
 
-/// Source references are not rewritten; list each one.
+/// Source references are not rewritten; list each one, whether or not
+/// `check` scans sources, and say when the scan itself was incomplete.
 fn report_source_references(config: &Config, index: &crate::model::ProjectIndex, id: &str) {
-    let scan = crate::scan::scan_source_refs(config, index);
+    let mut scan_config = config.clone();
+    scan_config.source_scan.enabled = true;
+    let scan = crate::scan::scan_source_refs(&scan_config, index);
     let prefix = format!("{id}:");
     for (path, line, target) in scan.locations {
         if target == id || target.starts_with(&prefix) {
             eprintln!("source reference not rewritten: {path}:{line} [[{target}]]");
         }
+    }
+    for diagnostic in scan
+        .diagnostics
+        .iter()
+        .filter(|d| d.code.code().starts_with("E05") || d.code.code().starts_with("E09"))
+    {
+        eprintln!(
+            "source reference report may be incomplete: {}",
+            diagnostic.message
+        );
     }
 }
 
