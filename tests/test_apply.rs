@@ -680,13 +680,20 @@ fn spaced_commands_and_dot_dot_paths_get_the_same_checks() -> TestResult {
 fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestResult {
     let temp_dir = init_project()?;
     let dir = temp_dir.path();
-    let git = std::process::Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(dir)
-        .status();
-    if !git.is_ok_and(|status| status.success()) {
+    // Skip only when git is not installed; once it is, every setup step
+    // must succeed so the test cannot pass vacuously.
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
         return Ok(());
     }
+    let init = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(dir)
+        .status()?;
+    assert!(init.success(), "git init failed");
     run_commands(dir, &[&["work", "new", "Seed the registry"]])?;
     // A witnessed reservation: its ID is in git history and its artifact is
     // gone, which a real allocation would prune.
@@ -706,9 +713,8 @@ fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestR
             .status()
             .is_ok_and(|status| status.success())
     };
-    if !(git_ok(&["add", "-A"]) && git_ok(&["commit", "-q", "-m", "seed"])) {
-        return Ok(());
-    }
+    assert!(git_ok(&["add", "-A"]), "git add failed");
+    assert!(git_ok(&["commit", "-q", "-m", "seed"]), "git commit failed");
     fs::remove_file(&seeded)?;
     let status = run_commands(dir, &[&["status"]])?;
     let registry = status
