@@ -83,6 +83,17 @@ govctl tag new caching
 govctl tag delete caching
 ```
 
+### Stricter Checks and Automatic Fixes
+
+A project can raise chosen warnings to errors, so `govctl check` fails where the project's own gate would:
+
+```toml
+[check.severity]
+W0112 = "error"   # bare artifact IDs must use [[ID]] references
+```
+
+Only warnings can be raised, and only to `"error"`; errors are never lowered. `govctl check --fix` rewrites bare artifact IDs (W0112) into `[[ID]]` references, all or nothing; add `--dry-run` to see the rewrites first. Text that cannot be edited, such as released changelog entries, is reported but not rewritten.
+
 ### Facet Tags
 
 A facet is a named dimension with an ordered list of values, such as `priority:p0` … `priority:p3`. New projects get a `priority` facet with one value per artifact; change or delete it in `gov/config.toml`. Facets need schema version 7 (`govctl migrate` on older projects).

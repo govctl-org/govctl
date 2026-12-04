@@ -16,7 +16,12 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
             selector,
         } => cmd::agent::manage(*operation, *selector, op),
         BuiltinOp::AgentHook { event } => cmd::agent_hooks::handle_hook(*event),
-        BuiltinOp::Check => cmd::check::check_all(config),
+        BuiltinOp::Check { fix } => {
+            if *fix {
+                cmd::check_fix::fix(config, op)?;
+            }
+            cmd::check::check_all(config)
+        }
         BuiltinOp::Export => cmd::export::export(config),
         BuiltinOp::Apply { file, format, json } => {
             cmd::apply::apply(config, file, *format, *json, op)

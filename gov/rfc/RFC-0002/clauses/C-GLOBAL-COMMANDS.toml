@@ -32,7 +32,7 @@ Behavior:
 
 Validates all governance artifacts across the project.
 
-Syntax: `govctl check [--deny-warnings]`
+Syntax: `govctl check [--deny-warnings] [--fix]`
 
 Behavior:
 - Validates RFCs, ADRs, clauses, work items, releases, verification guards, and Conformance Cases
@@ -48,6 +48,7 @@ Behavior:
 - If `.govctl.lock` or `.govctl/` is not effectively ignored, MUST report a project-support-outdated diagnostic that names each unsatisfied path and instructs the user to run `govctl migrate`. A path is effectively ignored when a new untracked file there would be excluded by version control, including rules from ancestor directories, repository-local exclude configuration, and user-global exclude configuration. An already tracked path is not an unsatisfied ignore entry. Outside a version-control repository, the project `.gitignore` contents determine whether the path is ignored
 - Returns exit code 0 if valid, non-zero if errors
 - With `--deny-warnings`: treats warnings as errors
+- Applies the severity overrides and `--fix` behavior of [[RFC-0002:C-CHECK-POLICY]]
 
 **3. `govctl status`**
 

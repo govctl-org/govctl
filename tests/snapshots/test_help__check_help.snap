@@ -1,5 +1,6 @@
 ---
 source: tests/test_help.rs
+assertion_line: 94
 expression: normalized
 ---
 $ govctl check --help
@@ -11,6 +12,7 @@ Options:
   -C, --config <CONFIG>  Path to govctl config (TOML)
   -W, --deny-warnings    Treat warnings as errors
       --dry-run          Dry run: preview changes without writing files
+      --fix              Rewrite bare artifact IDs (W0112) as [[ID]] references
   -h, --help             Print help
 
 EXAMPLES:

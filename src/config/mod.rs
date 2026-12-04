@@ -45,6 +45,9 @@ pub struct Config {
     pub concurrency: ConcurrencyConfig,
     #[serde(default)]
     pub tags: TagsConfig,
+    /// [[RFC-0002:C-CHECK-POLICY]]
+    #[serde(default)]
+    pub check: CheckPolicyConfig,
     #[serde(default)]
     pub workspace: WorkspaceConfig,
 }
@@ -63,6 +66,7 @@ impl Default for Config {
             verification: VerificationConfig::default(),
             concurrency: ConcurrencyConfig::default(),
             tags: TagsConfig::default(),
+            check: CheckPolicyConfig::default(),
             workspace: WorkspaceConfig::default(),
         }
     }
@@ -331,4 +335,12 @@ impl Default for WorkItemConfig {
             id_strategy: IdStrategy::Sequential,
         }
     }
+}
+
+/// `[check]` policy: warnings a project raises to errors.
+/// [[RFC-0002:C-CHECK-POLICY]]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct CheckPolicyConfig {
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub severity: std::collections::BTreeMap<String, String>,
 }

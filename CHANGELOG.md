@@ -34,6 +34,8 @@ Release entries are curated summaries for readers. Work item traceability remain
 - a failing operation or a validation error leaves governed files unchanged and is reported (WI-2026-12-04-001)
 - operations that would run verification guards are rejected (WI-2026-12-04-001)
 - --dry-run writes nothing, and -o json reports created labels and changed artifacts (WI-2026-12-04-001)
+- [check.severity] in gov/config.toml raises chosen warning codes to errors, and invalid keys or values are rejected (WI-2026-12-04-002)
+- govctl check --fix rewrites bare artifact IDs reported as W0112 into [[ID]] references, all or nothing, with --dry-run (WI-2026-12-04-002)
 
 ### Changed
 

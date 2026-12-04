@@ -1,0 +1,26 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-04-002"
+title = "Check severity overrides and --fix for bare references"
+status = "done"
+created = "2026-12-04"
+started = "2026-12-04"
+refs = ["RFC-0002:C-CHECK-POLICY"]
+completed = "2026-12-04"
+
+[content]
+description = "Implement [[RFC-0002:C-CHECK-POLICY]] (#59): [check.severity] raises chosen warnings to errors, and govctl check --fix rewrites bare artifact IDs reported as W0112 into inline references, all or nothing."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "[check.severity] in gov/config.toml raises chosen warning codes to errors, and invalid keys or values are rejected"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "govctl check --fix rewrites bare artifact IDs reported as W0112 into [[ID]] references, all or nothing, with --dry-run"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

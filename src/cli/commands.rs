@@ -122,6 +122,9 @@ pub(crate) enum Commands {
         /// Treat warnings as errors
         #[arg(short = 'W', long)]
         deny_warnings: bool,
+        /// Rewrite bare artifact IDs (W0112) as [[ID]] references
+        #[arg(long)]
+        fix: bool,
     },
 
     /// Show summary counts

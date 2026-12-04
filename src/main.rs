@@ -74,6 +74,7 @@ fn main() -> ExitCode {
                     cli.command,
                     Commands::Check {
                         deny_warnings: true,
+                        ..
                     }
                 ) {
                     ExitCode::FAILURE
