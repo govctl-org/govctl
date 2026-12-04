@@ -236,3 +236,24 @@ fn symlinked_directories_are_not_walked_twice() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn references_in_released_changelog_entries_refuse_the_rename() -> TestResult {
+    let (temp_dir, _) = sealed_project()?;
+    let dir = temp_dir.path();
+    // An older, released changelog entry that mentions the ADR.
+    let rfc = dir.join("gov/rfc/RFC-0001/rfc.toml");
+    let mut text = fs::read_to_string(&rfc)?;
+    text.push_str(&format!(
+        "\n[[changelog]]\nversion = \"0.0.1\"\ndate = \"2026-01-01\"\nadded = [\"per [{}ADR-0001{}]\"]\n",
+        "[", "]"
+    ));
+    fs::write(&rfc, text)?;
+    let refused = run_commands(dir, &[&["adr", "rename", "ADR-0001", "ADR-0004"]])?;
+    assert!(
+        refused.contains("error[E1605]") && refused.contains("released changelog"),
+        "{refused}"
+    );
+    assert!(dir.join("gov/adr/ADR-0001.toml").exists());
+    Ok(())
+}

@@ -433,6 +433,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn storage_moves_files_and_rfc_directories() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let old = dir.path().join("RFC-0001");
+        std::fs::create_dir_all(old.join("clauses"))?;
+        let new = dir.path().join("RFC-0002");
+        assert_eq!(
+            relocate(&old.join("clauses/C-A.toml"), &old, &new),
+            new.join("clauses/C-A.toml")
+        );
+        assert_eq!(relocate(&old, &old, &new), new);
+        let other = dir.path().join("RFC-0003/rfc.toml");
+        assert_eq!(relocate(&other, &old, &new), other);
+        let file = dir.path().join("ADR-0001.toml");
+        assert_eq!(
+            relocate(&file, &file, &dir.path().join("ADR-0002.toml")),
+            dir.path().join("ADR-0002.toml")
+        );
+        assert!(mentions("see ADR-0001.", "ADR-0001"));
+        assert!(!mentions("see ADR-00011.", "ADR-0001"));
+        assert_eq!(id_pattern(ArtifactKind::Clause), None);
+        Ok(())
+    }
+
+    #[test]
     fn ids_are_replaced_only_as_whole_tokens() {
         let old = format!("ADR-{}", "0007");
         let text = format!(
