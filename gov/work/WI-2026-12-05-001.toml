@@ -3,22 +3,23 @@
 [govctl]
 id = "WI-2026-12-05-001"
 title = "Per-guard pass records combined at close"
-status = "active"
+status = "done"
 created = "2026-12-05"
 started = "2026-12-05"
 refs = ["RFC-0001:C-PASS-RECORD", "RFC-0002:C-PASS-RECORD-COMMAND"]
+completed = "2026-12-05"
 
 [content]
 description = "Implement the amended [[RFC-0001:C-PASS-RECORD]] and [[RFC-0002:C-PASS-RECORD-COMMAND]] (#58): verify records selected guards, and work move done accepts several records for one commit that together cover the effective guard set."
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "govctl verify GUARD... --work WI --record records only the selected guards, rejecting guards outside the effective set"
 
 [[content.acceptance_criteria]]
 category = "added"
-status = "pending"
+status = "done"
 text = "govctl work move WI done accepts repeated --evidence, satisfied when the records share work_id and revision, do not overlap, and together cover the effective guard set"
 
 [verification]

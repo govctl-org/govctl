@@ -36,6 +36,8 @@ Release entries are curated summaries for readers. Work item traceability remain
 - --dry-run writes nothing, and -o json reports created labels and changed artifacts (WI-2026-12-04-001)
 - [check.severity] in gov/config.toml raises chosen warning codes to errors, and invalid keys or values are rejected (WI-2026-12-04-002)
 - govctl check --fix rewrites bare artifact IDs reported as W0112 into [[ID]] references, all or nothing, with --dry-run (WI-2026-12-04-002)
+- govctl verify GUARD... --work WI --record records only the selected guards, rejecting guards outside the effective set (WI-2026-12-05-001)
+- govctl work move WI done accepts repeated --evidence, satisfied when the records share work_id and revision, do not overlap, and together cover the effective guard set (WI-2026-12-05-001)
 
 ### Changed
 

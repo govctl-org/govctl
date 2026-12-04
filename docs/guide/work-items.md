@@ -254,6 +254,25 @@ reason = "Temporarily flaky on macOS runners; tracked in issue #123"
 
 `work edit` can correct the Guard or reason, or remove the waiver, after it exists. Waivers are per-work-item only. They do not disable the guard globally, and they should remain rare and justified.
 
+### Pass Records
+
+A pass record lets a Work Item close without running its guards again. Record the guards on a clean checkout, then close with the record:
+
+```bash
+govctl verify --work WI-2026-04-06-001 --record pass.toml
+govctl work move WI-2026-04-06-001 done --evidence pass.toml
+```
+
+Guards that run apart (for example, a long hardware suite on another machine) can be recorded separately for the same commit and combined at close:
+
+```bash
+govctl verify GUARD-UNIT --work WI-2026-04-06-001 --record /tmp/unit.toml
+govctl verify GUARD-HW --work WI-2026-04-06-001 --record /tmp/hw.toml
+govctl work move WI-2026-04-06-001 done --evidence /tmp/unit.toml --evidence /tmp/hw.toml
+```
+
+The records must name the same Work Item and commit, no guard may appear in two records, and together they must cover exactly the Work Item's effective guards. The closing checkout must match that commit; record files inside the checkout are the only allowed difference, so keep records outside it or in an ignored path when you record more than one.
+
 ## Notes
 
 Add closure-worthy durable notes for constraints or retry rules that should remain useful after the work item is done:
