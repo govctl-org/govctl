@@ -122,6 +122,10 @@ pub const ARTIFACT_SCHEMA_TEMPLATES: &[SchemaTemplate] = &[
         content: include_str!("assets/conformance.schema.json"),
     },
     SchemaTemplate {
+        filename: "apply.schema.json",
+        content: include_str!("../gov/schema/apply.schema.json"),
+    },
+    SchemaTemplate {
         filename: "loop-state.schema.json",
         content: include_str!("../gov/schema/loop-state.schema.json"),
     },

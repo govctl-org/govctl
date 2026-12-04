@@ -96,6 +96,18 @@ pub fn write_file_create_new(
 }
 
 fn atomic_write_create_new(path: &Path, content: &str, output_path: &Path) -> DiagnosticResult<()> {
+    if crate::staging::is_active() && crate::staging::exists(path) {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0901IoError,
+            format!("File already exists: {}", output_path.display()),
+            output_path.display().to_string(),
+        ));
+    }
+    let staged = crate::staging::write_target(path).map_err(|err| {
+        Diagnostic::io_error("create file", err, output_path.display().to_string())
+    })?;
+    let path = staged.as_path();
+    ensure_staging_parent(path, output_path)?;
     // `persist_noclobber` fails on any existing entry, including a dangling
     // symlink, so the link is never written through.
     let temporary = stage_temporary_file(path, content, None, output_path)?;
@@ -176,6 +188,12 @@ fn stage_temporary_file(
 // returned lifecycle errors can restore prior content per
 // [[RFC-0002:C-LIFECYCLE-VERBS]].
 fn atomic_write_file(path: &Path, content: &str, output_path: &Path) -> DiagnosticResult<()> {
+    // [[RFC-0002:C-APPLY-COMMAND]]: inside a batch, writes go to staging.
+    let staged = crate::staging::write_target(path).map_err(|err| {
+        Diagnostic::io_error("write file", err, output_path.display().to_string())
+    })?;
+    let path = staged.as_path();
+    ensure_staging_parent(path, output_path)?;
     let (target_path, existing_permissions) = inspect_write_target(path, output_path)?;
     let temporary = stage_temporary_file(&target_path, content, existing_permissions, output_path)?;
     temporary.persist(&target_path).map_err(|err| {
@@ -260,6 +278,22 @@ fn resolve_write_target(path: &Path, output_path: &Path) -> DiagnosticResult<Pat
     ))
 }
 
+/// Inside a batch, a staged file's directory may not exist yet.
+fn ensure_staging_parent(path: &Path, output_path: &Path) -> DiagnosticResult<()> {
+    if crate::staging::is_active()
+        && let Some(parent) = path.parent()
+    {
+        std::fs::create_dir_all(parent).map_err(|err| {
+            Diagnostic::io_error(
+                "create staging directory",
+                err,
+                output_path.display().to_string(),
+            )
+        })?;
+    }
+    Ok(())
+}
+
 struct FileSnapshot {
     path: PathBuf,
     content: Option<Vec<u8>>,
@@ -278,7 +312,9 @@ pub fn with_file_transaction<T>(
     let mut targets = HashSet::new();
     let mut snapshots = Vec::new();
     for path in paths {
-        let (target, _) = inspect_write_target(path, path)?;
+        let staged = crate::staging::write_target(path)
+            .map_err(|err| Diagnostic::io_error("write file", err, path.display().to_string()))?;
+        let (target, _) = inspect_write_target(&staged, path)?;
         if !targets.insert(target.clone()) {
             continue;
         }
@@ -360,7 +396,10 @@ pub fn create_dir_all(
     let output_path = display_path.unwrap_or(path);
     match op {
         WriteOp::Execute => {
-            std::fs::create_dir_all(path).map_err(|err| {
+            let target = crate::staging::write_target(path).map_err(|err| {
+                Diagnostic::io_error("create directory", err, output_path.display().to_string())
+            })?;
+            std::fs::create_dir_all(target).map_err(|err| {
                 Diagnostic::io_error("create directory", err, output_path.display().to_string())
             })?;
         }

@@ -23,9 +23,11 @@ pub(super) fn create(
     let mut reservation = crate::registry::ReservationSession::begin(config, op.is_preview());
 
     let mut max_num = 0u32;
-    if let Ok(entries) = std::fs::read_dir(&adr_dir) {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
+    {
+        for path in crate::staging::read_dir_paths_lossy(&adr_dir) {
+            let Some(name) = path.file_name() else {
+                continue;
+            };
             let name_str = name.to_string_lossy();
             if let Some(num) = adr_number_in_file_name(&name_str) {
                 max_num = max_num.max(num);

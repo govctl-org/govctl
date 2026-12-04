@@ -283,7 +283,16 @@ impl ReservationSession {
             inner: None,
             warnings: vec![],
         };
-        match open_registry(config, preview) {
+        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation reserves the IDs it
+        // allocates at once, so no other workspace can take them before the
+        // batch commits; a rejected batch may leave them unused. A dry run
+        // reserves nothing.
+        let open = if crate::staging::is_preview() {
+            open_registry_readonly
+        } else {
+            open_registry
+        };
+        match open(config, preview) {
             OpenOutcome::Inactive => {}
             OpenOutcome::Degraded(reason) => session.degrade(reason, &config.gov_root),
             OpenOutcome::Ready(opened) => {
@@ -357,6 +366,9 @@ impl ReservationSession {
         let Some(active) = &self.inner else {
             return;
         };
+        if crate::staging::is_preview() {
+            return;
+        }
         let reservation = Reservation {
             id: id.to_string(),
             workspace: active.repo_root.clone(),
@@ -397,8 +409,18 @@ impl ReservationSession {
             };
             active.root.join(RESERVATIONS_DIR)
         };
-        let entries = std::fs::read_dir(&dir)
-            .map_err(|err| format!("cannot read the registry at {}: {err}", dir.display()))?;
+        // A registry no command has reserved in yet has no reservations
+        // directory; history still counts.
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries.collect::<Vec<_>>(),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(err) => {
+                return Err(format!(
+                    "cannot read the registry at {}: {err}",
+                    dir.display()
+                ));
+            }
+        };
         let mut records = Vec::new();
         for entry in entries {
             let entry = entry.map_err(|err| format!("cannot read a registry entry: {err}"))?;
@@ -408,6 +430,8 @@ impl ReservationSession {
             }
             match read_reservation(&path) {
                 Ok(record) => records.push((path, record)),
+                // A dry run of `govctl apply` changes no shared state.
+                Err(_) if crate::staging::is_preview() => {}
                 Err(reason) => self.quarantine_corrupt_reservation(&path, reason)?,
             }
         }
@@ -416,7 +440,7 @@ impl ReservationSession {
         for (path, record) in records {
             if record.artifact.exists() || !witnessed.contains(&record.id) {
                 live.push(record);
-            } else {
+            } else if !crate::staging::is_preview() {
                 // Witnessed in shared history: the reservation is dead
                 // weight. Failure to prune is conservative — the record
                 // merely stays reserved until a later cleanup.
@@ -538,6 +562,11 @@ impl ClaimSession {
     /// Open a claim session for `config`. The inactivity period comes from
     /// `[workspace] claim_ttl_days` (default 7).
     pub fn begin(config: &Config, preview: bool) -> Self {
+        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation checks claims but
+        // acquires none; `govctl apply` acquires them after the batch commits.
+        if crate::staging::is_active() {
+            return Self::open(config, false, open_registry_readonly);
+        }
         Self::open(config, preview, open_registry)
     }
 
@@ -613,6 +642,9 @@ impl ClaimSession {
             {
                 self.release_acquired();
                 return Err(claim_conflict(id, claim, self.ttl));
+            }
+            if crate::staging::is_active() {
+                continue;
             }
             // Free, expired, or already ours: (re)acquire and refresh.
             let claim = Claim {
@@ -945,6 +977,11 @@ impl PresenceSession {
     /// Open a presence session for `config`. The inactivity period is the
     /// same `[workspace] claim_ttl_days` (default 7) that governs claims.
     pub fn begin(config: &Config, preview: bool) -> Self {
+        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation publishes no
+        // presence; `govctl apply` publishes it after the batch commits.
+        if crate::staging::is_active() {
+            return Self::open(config, false, open_registry_readonly);
+        }
         Self::open(config, preview, open_registry)
     }
 
@@ -998,6 +1035,9 @@ impl PresenceSession {
     /// [[RFC-0010:C-PRESENCE]]. Advisory: an existing record (from any
     /// workspace) is overwritten, never a conflict.
     pub fn register(&mut self, id: &str, title: &str) {
+        if crate::staging::is_active() {
+            return;
+        }
         let Some((root, repo_root)) = self.handle() else {
             return;
         };
@@ -1017,6 +1057,9 @@ impl PresenceSession {
     /// anywhere, so a record owned by another workspace must not stay live
     /// until expiry — [[RFC-0010:C-PRESENCE]].
     pub fn remove(&mut self, id: &str) {
+        if crate::staging::is_active() {
+            return;
+        }
         let Some((root, _)) = self.handle() else {
             return;
         };

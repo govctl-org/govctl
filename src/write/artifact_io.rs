@@ -20,7 +20,7 @@ pub(super) fn read_artifact<Wire, Spec>(
 where
     Wire: DeserializeOwned + Into<Spec>,
 {
-    let content = std::fs::read_to_string(path).map_err(|err| {
+    let content = crate::staging::read_to_string(path).map_err(|err| {
         Diagnostic::io_error(
             format!("read {}", io.read_label),
             err,

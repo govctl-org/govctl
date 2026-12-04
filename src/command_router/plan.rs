@@ -45,6 +45,11 @@ pub enum BuiltinOp {
         event: crate::AgentHookEvent,
     },
     Check,
+    Apply {
+        file: std::path::PathBuf,
+        format: Option<crate::cmd::apply::BatchFormat>,
+        json: bool,
+    },
     ExternalApply {
         file: std::path::PathBuf,
     },

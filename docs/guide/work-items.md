@@ -318,3 +318,47 @@ govctl work list active     # In progress
 govctl work list done       # Completed
 govctl work show WI-2026-01-17-001  # Styled markdown to stdout
 ```
+
+## Batch Changes with `govctl apply`
+
+Recording one change often takes many commands. `govctl apply` runs them from one file as a single unit: every operation takes effect, or nothing is written.
+
+```toml
+format_version = 1
+
+[[ops]]
+command = "work new"
+label = "login"
+title = "Add login page"
+tag = ["priority:p1"]
+
+[[ops]]
+command = "work edit"
+id = "@login"
+path = "description"
+set = '''Users need a login page before the beta.
+Text here never passes through a shell, so `backticks` stay literal.'''
+
+[[ops]]
+command = "work edit"
+id = "@login"
+path = "acceptance_criteria"
+add = "added: a login page at /login"
+
+[[ops]]
+command = "work move"
+file_or_id = "@login"
+status = "active"
+```
+
+```bash
+govctl apply batch.toml --dry-run
+govctl apply batch.toml
+generate-batch | govctl apply - --format json -o json
+```
+
+- Each operation names a command (`<resource> new`, `<resource> edit`, or a lifecycle verb such as `adr accept` or `work move`) and gives its arguments by name: positional arguments by the name `--help` shows, options by their long name.
+- `label` on a `new` operation names the created artifact; later operations write `@label` for its ID.
+- Later operations see the changes of earlier ones. The resulting project is validated like `govctl check` before anything is written.
+- No operation runs verification guards; closing a Work Item in a batch needs `evidence` (a pass record).
+- Batch files are TOML or JSON, with the same structure; `gov/schema/apply.schema.json` describes it.

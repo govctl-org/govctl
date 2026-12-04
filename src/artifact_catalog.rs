@@ -170,7 +170,7 @@ fn try_cached_path(
 ) -> DiagnosticResult<Option<PathBuf>> {
     let connection = open_catalog(config)?;
     if let Some(path) = lookup_path(config, &connection, kind, id)?
-        && path.exists()
+        && crate::staging::exists(&path)
     {
         return Ok(Some(path));
     }
@@ -260,6 +260,19 @@ fn list_records_on(
 }
 
 fn open_catalog(config: &Config) -> DiagnosticResult<Connection> {
+    // [[RFC-0002:C-APPLY-COMMAND]]: inside a batch, a private in-memory catalog
+    // sees staged files and never writes them into the project's cache.
+    if crate::staging::is_active() {
+        let connection = Connection::open_in_memory().map_err(|err| {
+            sqlite_diagnostic(
+                "open in-memory artifact catalog",
+                err,
+                Path::new(":memory:"),
+            )
+        })?;
+        initialize_schema(&connection, Path::new(":memory:"))?;
+        return Ok(connection);
+    }
     let (connection, path) =
         crate::local_index::open_database(config, "open local artifact catalog")?;
     initialize_schema(&connection, &path)?;
@@ -432,24 +445,17 @@ fn scan_kind(config: &Config, kind: ArtifactKind) -> DiagnosticResult<Vec<Catalo
     }
 
     let dir = config.artifact_dir(kind);
-    if !dir.exists() {
+    if !crate::staging::exists(&dir) {
         return Ok(vec![]);
     }
 
-    let entries = fs::read_dir(&dir).map_err(|err| {
+    let entries = crate::staging::read_dir_paths(&dir).map_err(|err| {
         Diagnostic::io_error("read artifact directory", err, dir.display().to_string())
     })?;
     let mut catalog_entries = Vec::new();
 
     for entry in entries {
-        let entry = entry.map_err(|err| {
-            Diagnostic::io_error(
-                "read artifact directory entry",
-                err,
-                dir.display().to_string(),
-            )
-        })?;
-        let path = entry.path();
+        let path = entry.clone();
         if !crate::model::artifact_kind::is_artifact_file(&path) {
             continue;
         }
@@ -464,20 +470,17 @@ fn scan_kind(config: &Config, kind: ArtifactKind) -> DiagnosticResult<Vec<Catalo
 
 fn scan_rfc_kind(config: &Config) -> DiagnosticResult<Vec<CatalogEntry>> {
     let dir = config.rfc_dir();
-    if !dir.exists() {
+    if !crate::staging::exists(&dir) {
         return Ok(vec![]);
     }
 
     let mut catalog_entries = Vec::new();
-    let entries = fs::read_dir(&dir).map_err(|err| {
+    let entries = crate::staging::read_dir_paths(&dir).map_err(|err| {
         Diagnostic::io_error("read RFC directory", err, dir.display().to_string())
     })?;
     for entry in entries {
-        let entry = entry.map_err(|err| {
-            Diagnostic::io_error("read RFC directory entry", err, dir.display().to_string())
-        })?;
-        let path = entry.path().join("rfc.toml");
-        if path.exists()
+        let path = entry.clone().join("rfc.toml");
+        if crate::staging::exists(&path)
             && let Some(catalog_entry) = read_catalog_entry(config, &path)?
         {
             catalog_entries.push(catalog_entry);
@@ -490,31 +493,28 @@ fn scan_rfc_kind(config: &Config) -> DiagnosticResult<Vec<CatalogEntry>> {
 
 fn scan_clause_kind(config: &Config) -> DiagnosticResult<Vec<CatalogEntry>> {
     let dir = config.rfc_dir();
-    if !dir.exists() {
+    if !crate::staging::exists(&dir) {
         return Ok(vec![]);
     }
 
     let mut catalog_entries = Vec::new();
-    let rfc_dirs = fs::read_dir(&dir).map_err(|err| {
+    let rfc_dirs = crate::staging::read_dir_paths(&dir).map_err(|err| {
         Diagnostic::io_error("read RFC directory", err, dir.display().to_string())
     })?;
     for rfc_dir in rfc_dirs {
-        let rfc_dir = rfc_dir.map_err(|err| {
-            Diagnostic::io_error("read RFC directory entry", err, dir.display().to_string())
-        })?;
-        let rfc_path = rfc_dir.path();
-        if !rfc_path.is_dir() {
+        let rfc_path = rfc_dir.clone();
+        if !crate::staging::is_dir(&rfc_path) {
             continue;
         }
         let Some(rfc_id) = rfc_path.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
         let clauses_dir = rfc_path.join("clauses");
-        if !clauses_dir.exists() {
+        if !crate::staging::exists(&clauses_dir) {
             continue;
         }
 
-        let clauses = fs::read_dir(&clauses_dir).map_err(|err| {
+        let clauses = crate::staging::read_dir_paths(&clauses_dir).map_err(|err| {
             Diagnostic::io_error(
                 "read clause directory",
                 err,
@@ -522,14 +522,7 @@ fn scan_clause_kind(config: &Config) -> DiagnosticResult<Vec<CatalogEntry>> {
             )
         })?;
         for clause in clauses {
-            let clause = clause.map_err(|err| {
-                Diagnostic::io_error(
-                    "read clause directory entry",
-                    err,
-                    clauses_dir.display().to_string(),
-                )
-            })?;
-            let path = clause.path();
+            let path = clause.clone();
             if !crate::model::artifact_kind::is_artifact_file(&path) {
                 continue;
             }
@@ -545,7 +538,7 @@ fn scan_clause_kind(config: &Config) -> DiagnosticResult<Vec<CatalogEntry>> {
 }
 
 fn read_catalog_entry(config: &Config, path: &Path) -> DiagnosticResult<Option<CatalogEntry>> {
-    let content = fs::read_to_string(path).map_err(|err| {
+    let content = crate::staging::read_to_string(path).map_err(|err| {
         Diagnostic::io_error("read artifact for catalog", err, path.display().to_string())
     })?;
     let raw: toml::Value = match toml::from_str(&content) {

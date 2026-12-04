@@ -1,0 +1,63 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0081"
+title = "First-party batch apply as a transaction over existing commands"
+status = "accepted"
+date = "2026-12-04"
+refs = [
+    "RFC-0002:C-APPLY-COMMAND",
+    "ADR-0037",
+    "ADR-0080",
+]
+tags = [
+    "cli",
+    "editing",
+]
+
+[content]
+context = """
+Recording one change often takes many govctl commands: creating a Work Item with its description, criteria, guards, references, and activation takes six to ten, and a decision that amends an RFC and an ADR takes more. Downstream projects wrap these in their own batch scripts (#56). [[ADR-0037]] left multi-step edits non-atomic and deferred transactional batches until the need was clearer.
+
+A script cannot make the sequence safe from outside. When a later command fails, earlier ones have already written files and allocated IDs, and undoing them requires knowing govctl's storage. Each command validates alone, so an error that depends on an artifact created earlier in the batch surfaces only midway. Text passed as shell arguments can be interpreted by the shell. Each command also loads the project and takes the lock again.
+
+Text merging of governed files, followed by `govctl check`, is sufficient for concurrent work, so merging is outside this decision."""
+decision = """
+govctl provides `govctl apply`, defined by [[RFC-0002:C-APPLY-COMMAND]]. A batch file lists operations that each name an existing command and give its arguments by name, so an operation means exactly what its command means; the batch adds only labels for artifacts created earlier in the same file. The whole run holds the write lock, validates the resulting project as `govctl check` does, and writes all of its changes or none. Operations that execute verification guards are excluded, because guard runs are slow, have effects outside govctl, and cannot be undone.
+
+Later operations must see the changes of earlier ones without anything reaching disk first. The batch therefore works over the governed files it touches, held as pending changes on top of the project; it never copies `gov/`, whose size can include files projects keep there for other purposes. `govctl external apply` stays a separate, restricted command ([[ADR-0080]]), though both may share the code that writes a set of files all or nothing.
+
+A batch file is TOML or JSON with one structure and one JSON Schema. TOML is the default for files that people and agents write, because multi-line strings carry prose without escaping and match the governed files; JSON serves programs and matches `govctl export` and the `external apply` change file. YAML is not accepted, because its implicit typing can silently change values in a format that must be exact.
+
+Batch operations reserve the identifiers they allocate at the moment of allocation, so no other workspace can take them before the batch commits; a rejected batch may leave them unused, as [[RFC-0002:C-APPLY-COMMAND]] allows, and a dry run reserves nothing. Claims are taken after validation and before any file is written, and Work Item presence is published only after the commit, so a rejected batch leaves neither behind. Whether a journal is added so a killed process can be recovered, beyond restoring files when a write fails, is left to implementation."""
+consequences = """
+Agents and scripts can record a change in one file and one command, with the same validation as running each command by hand and no partial results on failure. Every command added later is available in batches without extra work.
+
+Artifact reads, listings, and writes must go through a layer that can hold pending changes; commands that bypass it cannot run inside a batch until they use it. Positional paths depend on the order of operations, so batch authors must account for items that earlier operations add or remove. A batch cannot close a Work Item that still needs its guards run; that step stays a separate command or uses a pass record."""
+
+[[content.alternatives]]
+text = "Leave batching to downstream scripts and recommend --stdin for text"
+status = "rejected"
+pros = ["No new govctl surface"]
+cons = ["Partial failures, late cross-operation errors, and shell interpretation remain, and every project maintains its own script"]
+rejection_reason = "Atomicity and whole-batch validation can only be provided inside govctl"
+
+[[content.alternatives]]
+text = "Define a batch language with its own operation semantics"
+status = "rejected"
+pros = ["Operations could be shaped for batching, such as higher-level create-with-fields steps"]
+cons = ["A second set of semantics beside the commands, which must be specified, kept consistent, and extended for every new command"]
+rejection_reason = "Two definitions of the same mutations would drift"
+
+[[content.alternatives]]
+text = "Add declarative creation only, such as work new --from file.toml"
+status = "rejected"
+pros = ["Covers the most common case, creating one fully specified artifact, with a small change"]
+cons = ["Does not cover changes that span artifacts or combine creation with lifecycle steps, which still need scripts"]
+rejection_reason = "It solves one case of the need and would overlap with a general batch later"
+
+[[content.alternatives]]
+text = "Add govctl apply: a file of operations that mirror existing commands, applied as one validated unit"
+status = "accepted"
+pros = ["One set of semantics, every operation available to batches, failures leave nothing behind, and text never passes through a shell"]
+cons = ["Artifact reads and writes must be able to run against pending changes, and operations that execute guards are excluded"]

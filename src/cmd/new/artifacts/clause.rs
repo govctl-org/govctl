@@ -28,7 +28,7 @@ pub(super) fn create(
     })?;
 
     let rfc_path = config.rfc_source_path(rfc_id, "toml");
-    if !rfc_path.exists() {
+    if !crate::staging::exists(&rfc_path) {
         return Err(Diagnostic::new(
             DiagnosticCode::E0102RfcNotFound,
             format!("RFC not found: {rfc_id}"),
@@ -65,7 +65,10 @@ pub(super) fn create(
     };
 
     let clause_path = config.clause_source_path(rfc_id, clause_name, "toml");
-    match std::fs::symlink_metadata(&clause_path) {
+    match crate::staging::write_target(&clause_path)
+        .and_then(std::fs::symlink_metadata)
+        .or_else(|_| std::fs::symlink_metadata(&clause_path))
+    {
         Ok(_) => {
             return Err(Diagnostic::new(
                 DiagnosticCode::E0214ClauseAlreadyExists,
