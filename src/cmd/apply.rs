@@ -106,6 +106,7 @@ pub fn apply(
     };
 
     let mut messages: Vec<u8> = Vec::new();
+    let mut notes: Vec<String> = Vec::new();
     let mut labels: BTreeMap<String, String> = BTreeMap::new();
     let mut claimed: BTreeSet<String> = BTreeSet::new();
     for (index, operation) in ops.iter().enumerate() {
@@ -120,10 +121,12 @@ pub fn apply(
         let before = staged_files(&staging_dir, &location)?;
         // A pass record describes a clean checkout; it cannot vouch for a Work
         // Item the batch has already changed.
-        if command == "work move" && operation.contains_key("evidence") && !before.is_empty() {
+        // A pass record describes a clean checkout, so the close must be the
+        // batch's first operation. [[RFC-0002:C-APPLY-COMMAND]]
+        if command == "work move" && operation.contains_key("evidence") && position != 1 {
             return Err(invalid(
                 format!(
-                    "Operation {position}: work move with evidence must come before any other change in the batch"
+                    "Operation {position}: work move with evidence must be the first operation of the batch"
                 ),
                 &location,
             ));
@@ -142,7 +145,13 @@ pub fn apply(
         }
         // Child messages describe staged changes; show them only once they
         // are real. Warnings go to stderr at once.
-        let _ = std::io::stderr().write_all(&result.stderr);
+        for line in String::from_utf8_lossy(&result.stderr).lines() {
+            if line.starts_with("warning[") {
+                eprintln!("{line}");
+            } else {
+                notes.push(line.to_string());
+            }
+        }
         messages.extend_from_slice(&result.stdout);
         if let Some(label) = operation.get("label").and_then(Value::as_str) {
             let created =
@@ -182,15 +191,34 @@ pub fn apply(
         .collect();
     if !op.is_preview() {
         let statuses = work_statuses(&project_root, &files);
-        commit(
+        // Take the batch's claims before writing, so a claim another
+        // workspace took meanwhile stops the batch. [[RFC-0010:C-ARTIFACT-CLAIM]]
+        let mut claims = crate::registry::ClaimSession::begin(config, false);
+        let claim_ids: Vec<&str> = claimed.iter().map(String::as_str).collect();
+        claims.acquire(&claim_ids).map_err(|diagnostic| {
+            invalid(
+                format!("{}; nothing was written", diagnostic.message),
+                &location,
+            )
+        })?;
+        if let Err(err) = commit(
             &staging_dir,
             &project_root,
             &files,
             &staged_dirs(&staging_dir, &location)?,
-        )?;
-        record_shared_state(config, &project_root, &claimed, &statuses);
+        ) {
+            claims.release_acquired();
+            return Err(err);
+        }
+        for warning in claims.into_warnings() {
+            eprintln!("{warning}");
+        }
+        record_presence(config, &project_root, &statuses);
         if !output_json {
             let _ = std::io::stdout().write_all(&messages);
+        }
+        for note in &notes {
+            eprintln!("{note}");
         }
     }
 
@@ -443,6 +471,7 @@ fn operation_argv(
 
     let mut options = Vec::new();
     let mut positionals: BTreeMap<usize, Vec<String>> = BTreeMap::new();
+    let mut bound: BTreeSet<String> = BTreeSet::new();
     for (key, value) in operation {
         if key == "command" || key == "label" {
             continue;
@@ -453,6 +482,11 @@ fn operation_argv(
             .ok_or_else(|| reject(&format!("'{name}' does not accept '{key}'")))?;
         if arg.is_global_set() {
             return Err(reject(&format!("'{key}' cannot appear in a batch")));
+        }
+        if !bound.insert(arg.get_id().to_string()) {
+            return Err(reject(&format!(
+                "'{key}' names an argument another key already gives"
+            )));
         }
         let is_flag = matches!(arg.get_action(), ArgAction::SetTrue | ArgAction::SetFalse);
         let takes_many = matches!(arg.get_action(), ArgAction::Append)
@@ -486,6 +520,9 @@ fn operation_argv(
             }
             (Value::Array(_), false) => {
                 return Err(reject(&format!("'{key}' takes one value, not a list")));
+            }
+            (_, false) if matches!(arg.get_action(), ArgAction::Append) => {
+                return Err(reject(&format!("'{key}' is repeatable and takes a list")));
             }
             (other, false) => vec![scalar(other)?],
         };
@@ -701,26 +738,15 @@ fn work_statuses(
         .collect()
 }
 
-/// Record the batch's shared coordination state once its files are written:
-/// claims for RFCs whose lifecycle it changed, and presence for Work Items
-/// that entered or left `active`. ID reservations are written by the
-/// operations themselves. [[RFC-0010:C-ARTIFACT-CLAIM]] [[RFC-0010:C-PRESENCE]]
-fn record_shared_state(
+/// Publish presence for Work Items that entered or left `active`, once the
+/// batch's files are written. Reservations are written by the operations and
+/// claims are taken before the commit. [[RFC-0010:C-PRESENCE]]
+fn record_presence(
     config: &Config,
     root: &Path,
-    claimed: &BTreeSet<String>,
     statuses: &[(String, Option<String>, Option<String>, String)],
 ) {
     let mut warnings = Vec::new();
-    if !claimed.is_empty() {
-        let mut claims = crate::registry::ClaimSession::begin(config, false);
-        let ids: Vec<&str> = claimed.iter().map(String::as_str).collect();
-        if let Err(diagnostic) = claims.acquire(&ids) {
-            warnings.push(diagnostic);
-        }
-        warnings.extend(claims.into_warnings());
-    }
-
     let mut presence = crate::registry::PresenceSession::begin(config, false);
     for (id, before, _, relative) in statuses {
         let Ok(text) = std::fs::read_to_string(root.join(relative)) else {

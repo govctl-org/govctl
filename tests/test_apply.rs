@@ -503,6 +503,18 @@ fn arguments_are_checked_by_kind_and_labels_only_fill_ids() -> TestResult {
             "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = true\n",
             "takes a value",
         ),
+        (
+            "scalar.toml",
+            "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = \"T\"\ntag = \"priority:p1\"\n",
+            "takes a list",
+        ),
+        (
+            "twice.toml",
+            &format!(
+                "format_version = 1\n[[ops]]\ncommand = \"work move\"\nfile-or-id = \"{work}\"\nfile_or_id = \"done\"\n"
+            ),
+            "another key already gives",
+        ),
     ];
     for (name, content, expected) in cases {
         fs::write(dir.join(name), content)?;
@@ -543,7 +555,7 @@ fn confirmation_needs_force_and_evidence_must_come_first() -> TestResult {
     )?;
     let late = run_commands(dir, &[&["apply", "evidence.toml"]])?;
     assert!(
-        late.contains("exit: 1") && late.contains("must come before any other change"),
+        late.contains("exit: 1") && late.contains("must be the first operation"),
         "{late}"
     );
     Ok(())
@@ -628,7 +640,7 @@ fn spaced_commands_and_dot_dot_paths_get_the_same_checks() -> TestResult {
     )?;
     let spaced = run_commands(dir, &[&["apply", "spaced.toml"]])?;
     assert!(
-        spaced.contains("exit: 1") && spaced.contains("must come before any other change"),
+        spaced.contains("exit: 1") && spaced.contains("must be the first operation"),
         "{spaced}"
     );
 

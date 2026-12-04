@@ -430,6 +430,8 @@ impl ReservationSession {
             }
             match read_reservation(&path) {
                 Ok(record) => records.push((path, record)),
+                // A dry run of `govctl apply` changes no shared state.
+                Err(_) if crate::staging::is_preview() => {}
                 Err(reason) => self.quarantine_corrupt_reservation(&path, reason)?,
             }
         }
@@ -438,7 +440,7 @@ impl ReservationSession {
         for (path, record) in records {
             if record.artifact.exists() || !witnessed.contains(&record.id) {
                 live.push(record);
-            } else {
+            } else if !crate::staging::is_preview() {
                 // Witnessed in shared history: the reservation is dead
                 // weight. Failure to prune is conservative — the record
                 // merely stays reserved until a later cleanup.

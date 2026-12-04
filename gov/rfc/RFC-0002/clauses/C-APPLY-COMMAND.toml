@@ -19,13 +19,13 @@ The file MUST contain `format_version`, an integer, and `ops`, a list of tables.
 - `<resource> new` and `<resource> edit`, for `rfc`, `clause`, `adr`, `work`, `guard`, and `conformance`;
 - the lifecycle verbs of [[RFC-0002:C-LIFECYCLE-VERBS]] for RFCs, Clauses, ADRs, and Work Items, except release commands.
 
-An operation MUST have exactly the behavior and validation of its command, evaluated against the state the preceding operations produced; an indexed path selects by position in that state. No operation may execute a verification guard: `work move <id> done` MUST give `evidence`, and an operation that would execute a guard MUST be rejected.
+An operation MUST have exactly the behavior and validation of its command, evaluated against the state the preceding operations produced; an indexed path selects by position in that state. No operation may execute a verification guard: `work move <id> done` MUST give `evidence` and MUST be the batch's first operation, so the pass record is compared with an unchanged checkout; an operation that would execute a guard MUST be rejected.
 
 **Labels.** A `label` on a `new` operation names the artifact it creates. Wherever a later operation accepts an artifact ID, `@<label>` MUST stand for that artifact's ID. Labels MUST be unique within the file, and a reference to a label that no earlier operation defines MUST be rejected.
 
 **All or nothing.** The command MUST hold the gov-root write lock for the whole run. Before writing, it MUST validate the resulting project as `govctl check` does. If any operation fails, or that validation reports an error, the command MUST exit non-zero, MUST report the failing operation by its position or every validation error, and MUST leave governed artifact files and generated documentation unchanged. Identifiers allocated during a rejected run MAY remain unused. The command MUST NOT render documentation.
 
-**Output.** With `--dry-run`, the command MUST perform the same operations and validation, report the result, and write nothing. With `-o json`, it MUST print an object with `created`, mapping each label to the ID it stands for, and `changed`, the IDs of every artifact the run created or changed.
+**Output.** With `--dry-run`, the command MUST perform the same operations and validation and report the result, and MUST NOT change governed artifact files, generated documentation, or shared coordination state. It MAY create govctl's local lock file in order to hold the gov-root write lock. With `-o json`, it MUST print an object with `created`, mapping each label to the ID it stands for, and `changed`, the IDs of every artifact the run created or changed.
 
 **Rationale:**
 Downstream projects chain many govctl commands to record one change and write scripts to do it. A script cannot undo a partial failure without knowing govctl's storage, cannot validate an operation against artifacts created earlier in the same batch, and passes text through a shell. Mirroring existing commands keeps one set of semantics; checking the resulting project before writing makes the batch as safe as each of its commands."""
