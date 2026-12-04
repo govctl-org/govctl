@@ -126,6 +126,8 @@ pub enum DiagnosticCode {
     E1109TagFacetExternal,
     /// An adapter change file is invalid — [[RFC-0011:C-EXTERNAL-APPLY]]
     E1110ExternalChangeInvalid,
+    /// A `govctl apply` batch is invalid or failed — [[RFC-0002:C-APPLY-COMMAND]]
+    E1111ApplyBatchInvalid,
 
     // Loop state errors (E12xx)
     E1201LoopStateInvalid,

@@ -279,6 +279,7 @@ impl ReservationSession {
     /// the session is silently inactive. With version control present, any
     /// failure degrades the session and records a warning.
     pub fn begin(config: &Config, preview: bool) -> Self {
+        let preview = preview || crate::staging::is_preview();
         let mut session = Self {
             inner: None,
             warnings: vec![],
@@ -538,6 +539,7 @@ impl ClaimSession {
     /// Open a claim session for `config`. The inactivity period comes from
     /// `[workspace] claim_ttl_days` (default 7).
     pub fn begin(config: &Config, preview: bool) -> Self {
+        let preview = preview || crate::staging::is_preview();
         Self::open(config, preview, open_registry)
     }
 

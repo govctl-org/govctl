@@ -131,6 +131,17 @@ pub struct GuardRunResult {
 }
 
 pub fn run_guard(config: &Config, guard: &GuardEntry) -> Result<GuardRunResult, Diagnostic> {
+    // [[RFC-0002:C-APPLY-COMMAND]]: no operation in a batch runs a guard.
+    if crate::staging::is_active() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E1004GuardCheckFailed,
+            format!(
+                "Verification guard '{}' cannot run inside govctl apply; close the Work Item with a pass record (evidence) or outside the batch",
+                guard.meta().id
+            ),
+            guard.path.display().to_string(),
+        ));
+    }
     let project_root = config
         .gov_root
         .parent()

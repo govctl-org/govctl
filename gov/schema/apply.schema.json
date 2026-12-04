@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://govctl.org/schema/apply.schema.json",
+  "title": "govctl apply batch file",
+  "description": "A batch of governance operations applied as one unit by `govctl apply` (RFC-0002 C-APPLY-COMMAND).",
+  "type": "object",
+  "required": ["format_version", "ops"],
+  "additionalProperties": false,
+  "properties": {
+    "format_version": { "const": 1 },
+    "ops": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["command"],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "The command this operation performs, such as \"work new\" or \"adr accept\"."
+          },
+          "label": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+            "description": "On a new operation: names the created artifact; later operations write @label for its ID."
+          }
+        },
+        "additionalProperties": {
+          "description": "An argument of the command: a positional argument by its documented name or an option by its long name. Flags take booleans, repeatable options take lists, and other arguments take strings.",
+          "anyOf": [
+            { "type": "string" },
+            { "type": "boolean" },
+            { "type": "number" },
+            { "type": "array", "items": { "type": ["string", "number"] } }
+          ]
+        }
+      }
+    }
+  }
+}

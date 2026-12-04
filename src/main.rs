@@ -148,7 +148,9 @@ fn run(cli: &Cli) -> DiagnosticResult<Diagnostics> {
                 })?;
             }
         }
-        if op.is_preview() {
+        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation runs while the
+        // parent `govctl apply` holds the lock and writes only to staging.
+        if op.is_preview() || staging::is_active() {
             None
         } else {
             Some(lock::acquire_gov_lock(&config)?)

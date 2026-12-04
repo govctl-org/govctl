@@ -2,6 +2,7 @@
 
 pub mod agent;
 pub(crate) mod agent_hooks;
+pub mod apply;
 pub mod check;
 pub mod claim;
 pub(crate) mod confirmation;

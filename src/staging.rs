@@ -14,6 +14,8 @@ use std::sync::OnceLock;
 
 pub const STAGING_ENV: &str = "GOVCTL_APPLY_STAGING";
 pub const ROOT_ENV: &str = "GOVCTL_APPLY_ROOT";
+/// Set for the operations of `govctl apply --dry-run`.
+pub const PREVIEW_ENV: &str = "GOVCTL_APPLY_PREVIEW";
 
 struct Staging {
     dir: PathBuf,
@@ -42,6 +44,12 @@ pub fn is_active() -> bool {
     active().is_some()
 }
 
+/// Whether this batch is a dry run: shared coordination state such as ID
+/// reservations must not change.
+pub fn is_preview() -> bool {
+    is_active() && std::env::var_os(PREVIEW_ENV).is_some()
+}
+
 /// The staging location shadowing `path`, when a batch is running and `path`
 /// lies inside the project.
 fn staged(path: &Path) -> Option<PathBuf> {
@@ -68,10 +76,6 @@ fn readable(path: &Path) -> PathBuf {
 
 pub fn read_to_string(path: &Path) -> io::Result<String> {
     std::fs::read_to_string(readable(path))
-}
-
-pub fn read(path: &Path) -> io::Result<Vec<u8>> {
-    std::fs::read(readable(path))
 }
 
 pub fn exists(path: &Path) -> bool {

@@ -284,6 +284,24 @@ pub(crate) enum Commands {
     #[command(after_help = help::RELEASE)]
     Release(ReleaseArgs),
 
+    /// Apply a batch of operations from a TOML or JSON file as one unit
+    #[command(after_help = "\
+EXAMPLES:
+    govctl apply changes.toml --dry-run
+    govctl apply changes.toml
+    generate-batch | govctl apply - --format json -o json
+")]
+    Apply {
+        /// Batch file (.toml or .json), or - for standard input
+        file: std::path::PathBuf,
+        /// Batch syntax; required with -
+        #[arg(long, value_enum)]
+        format: Option<crate::cmd::apply::BatchFormat>,
+        /// Output format
+        #[arg(short = 'o', long, value_enum, default_value = "plain")]
+        output: ApplyOutput,
+    },
+
     /// Apply tracker-owned values from an adapter change file
     #[command(after_help = "\
 EXAMPLES:
@@ -358,4 +376,11 @@ pub(crate) enum ExternalCommand {
         /// Path to the change file
         file: std::path::PathBuf,
     },
+}
+
+/// Output formats for `govctl apply`. [[RFC-0002:C-APPLY-COMMAND]]
+#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ApplyOutput {
+    Plain,
+    Json,
 }
