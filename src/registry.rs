@@ -387,6 +387,13 @@ impl ReservationSession {
         }
     }
 
+    /// Whether `id` has a live reservation, so a rename must not take it.
+    /// [[RFC-0002:C-CRUD-VERBS]]
+    pub fn is_reserved(&mut self, id: &str) -> bool {
+        self.live_reservations()
+            .is_ok_and(|reservations| reservations.iter().any(|reservation| reservation.id == id))
+    }
+
     /// Warnings collected by this session.
     pub fn into_warnings(self) -> Vec<Diagnostic> {
         self.warnings

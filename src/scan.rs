@@ -23,6 +23,9 @@ pub struct ScanResult {
     pub diagnostics: Vec<Diagnostic>,
     pub files_scanned: usize,
     pub refs_found: usize,
+    /// Every reference found: `(path, line, target)`, for commands that
+    /// report source references, such as `rename`.
+    pub locations: Vec<(String, usize, String)>,
 }
 
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -245,6 +248,16 @@ fn append_reference_diagnostics(
     result.refs_found = references.len();
 
     let mut diagnostics = Vec::new();
+    result.locations = references
+        .iter()
+        .map(|reference| {
+            (
+                reference.path.clone(),
+                reference.line,
+                reference.target.clone(),
+            )
+        })
+        .collect();
     for reference in references {
         let location = source_location(&reference.path, reference.line, reference.byte_column);
         match known_ids.get(&reference.target).copied() {

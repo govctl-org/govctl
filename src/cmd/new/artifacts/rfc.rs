@@ -40,28 +40,7 @@ pub(super) fn create(
             }
             id.to_string()
         }
-        None => {
-            let local_max = crate::staging::read_dir_paths_lossy(&rfcs_dir)
-                .into_iter()
-                .filter_map(|path| {
-                    let name_str = path.file_name()?.to_string_lossy().into_owned();
-                    crate::load::valid_rfc_id(&name_str)
-                        .then(|| name_str.strip_prefix("RFC-")?.parse::<u32>().ok())
-                        .flatten()
-                })
-                .max()
-                .unwrap_or(0);
-            let max_num = reservation.max_witnessed("RFC-", local_max);
-
-            if max_num == 9999 {
-                return Err(Diagnostic::new(
-                    DiagnosticCode::E0110RfcInvalidId,
-                    "RFC ID namespace exhausted at RFC-9999",
-                    rfcs_dir.display().to_string(),
-                ));
-            }
-            format!("RFC-{:04}", max_num + 1)
-        }
+        None => allocate_id(config, &mut reservation)?,
     };
 
     let rfc_dir = config.rfc_artifact_dir(&rfc_id);
@@ -137,4 +116,32 @@ pub(super) fn create(
     }
 
     Ok(reservation.into_warnings())
+}
+
+/// The next RFC ID, as `new` allocates it. [[RFC-0010:C-ID-RESERVATION]]
+pub(crate) fn allocate_id(
+    config: &Config,
+    reservation: &mut crate::registry::ReservationSession,
+) -> DiagnosticResult<String> {
+    let rfcs_dir = config.rfc_dir();
+    let local_max = crate::staging::read_dir_paths_lossy(&rfcs_dir)
+        .into_iter()
+        .filter_map(|path| {
+            let name_str = path.file_name()?.to_string_lossy().into_owned();
+            crate::load::valid_rfc_id(&name_str)
+                .then(|| name_str.strip_prefix("RFC-")?.parse::<u32>().ok())
+                .flatten()
+        })
+        .max()
+        .unwrap_or(0);
+    let max_num = reservation.max_witnessed("RFC-", local_max);
+
+    if max_num == 9999 {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0110RfcInvalidId,
+            "RFC ID namespace exhausted at RFC-9999",
+            rfcs_dir.display().to_string(),
+        ));
+    }
+    Ok(format!("RFC-{:04}", max_num + 1))
 }

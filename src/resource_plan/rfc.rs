@@ -22,6 +22,9 @@ impl ToPlan for RfcCommand {
                     tags: tags.clone(),
                 },
             )),
+            RfcCommand::Rename(args) => {
+                super::compile_rename(crate::model::ArtifactKind::Rfc, args)
+            }
             RfcCommand::Edit(args) => compile_common_edit(args),
             RfcCommand::Bump {
                 id,

@@ -6,7 +6,7 @@ use crate::schema::ARTIFACT_SCHEMA_TEMPLATES;
 use crate::ui;
 use crate::write::{WriteOp, create_dir_all, write_file};
 
-mod artifacts;
+pub(crate) mod artifacts;
 pub(crate) use artifacts::write_new_artifact_toml_exclusive;
 mod skills;
 pub use artifacts::create;

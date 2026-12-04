@@ -49,4 +49,11 @@ pub(crate) enum ConformanceCommand {
         #[arg(short = 'o', long, value_enum)]
         output: Option<TraceOutputFormat>,
     },
+    /// Give the artifact a new ID and rewrite every reference to it
+    #[command(after_help = "\
+EXAMPLES:
+    govctl conformance rename <ID> --dry-run
+    govctl conformance rename <ID> [<NEW-ID>]
+")]
+    Rename(crate::CommonRenameArgs),
 }

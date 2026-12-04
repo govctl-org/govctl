@@ -29,28 +29,7 @@ pub(super) fn create(
     // warning when the registry is unavailable.
     let mut reservation = crate::registry::ReservationSession::begin(config, op.is_preview());
 
-    let work_id = match config.work_item.id_strategy {
-        IdStrategy::Sequential => {
-            let id_prefix = format!("WI-{date}-");
-            let max_seq =
-                reservation.max_witnessed(&id_prefix, find_max_sequence(config, &id_prefix)?);
-            reject_exhausted_sequence(max_seq, &id_prefix, &work_dir)?;
-            format!("WI-{date}-{:03}", max_seq + 1)
-        }
-        IdStrategy::AuthorHash => {
-            let author_hash =
-                IdStrategy::get_author_hash().unwrap_or_else(IdStrategy::generate_random_suffix);
-            let id_prefix = format!("WI-{date}-{author_hash}-");
-            let max_seq =
-                reservation.max_witnessed(&id_prefix, find_max_sequence(config, &id_prefix)?);
-            reject_exhausted_sequence(max_seq, &id_prefix, &work_dir)?;
-            format!("WI-{date}-{author_hash}-{:03}", max_seq + 1)
-        }
-        IdStrategy::Random => {
-            let random_suffix = IdStrategy::generate_random_suffix();
-            format!("WI-{date}-{random_suffix}")
-        }
-    };
+    let work_id = allocate_id(config, &mut reservation, &work_dir, &date)?;
 
     // The file name is the ID. A title slug is not part of the name, and a
     // second counter is not used when two titles match.
@@ -141,4 +120,37 @@ fn find_max_sequence(config: &Config, id_prefix: &str) -> DiagnosticResult<u32> 
         })
         .max()
         .unwrap_or(0))
+}
+
+/// The next Work Item ID for `date` under the configured strategy, as `new`
+/// allocates it. [[RFC-0010:C-ID-RESERVATION]]
+pub(crate) fn allocate_id(
+    config: &Config,
+    reservation: &mut crate::registry::ReservationSession,
+    work_dir: &std::path::Path,
+    date: &str,
+) -> DiagnosticResult<String> {
+    let id = match config.work_item.id_strategy {
+        IdStrategy::Sequential => {
+            let id_prefix = format!("WI-{date}-");
+            let max_seq =
+                reservation.max_witnessed(&id_prefix, find_max_sequence(config, &id_prefix)?);
+            reject_exhausted_sequence(max_seq, &id_prefix, work_dir)?;
+            format!("WI-{date}-{:03}", max_seq + 1)
+        }
+        IdStrategy::AuthorHash => {
+            let author_hash =
+                IdStrategy::get_author_hash().unwrap_or_else(IdStrategy::generate_random_suffix);
+            let id_prefix = format!("WI-{date}-{author_hash}-");
+            let max_seq =
+                reservation.max_witnessed(&id_prefix, find_max_sequence(config, &id_prefix)?);
+            reject_exhausted_sequence(max_seq, &id_prefix, work_dir)?;
+            format!("WI-{date}-{author_hash}-{:03}", max_seq + 1)
+        }
+        IdStrategy::Random => {
+            let random_suffix = IdStrategy::generate_random_suffix();
+            format!("WI-{date}-{random_suffix}")
+        }
+    };
+    Ok(id)
 }

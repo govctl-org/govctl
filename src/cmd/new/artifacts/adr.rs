@@ -22,29 +22,7 @@ pub(super) fn create(
     // warning when the registry is unavailable.
     let mut reservation = crate::registry::ReservationSession::begin(config, op.is_preview());
 
-    let mut max_num = 0u32;
-    {
-        for path in crate::staging::read_dir_paths_lossy(&adr_dir) {
-            let Some(name) = path.file_name() else {
-                continue;
-            };
-            let name_str = name.to_string_lossy();
-            if let Some(num) = adr_number_in_file_name(&name_str) {
-                max_num = max_num.max(num);
-            }
-        }
-    }
-    let max_num = reservation.max_witnessed("ADR-", max_num);
-
-    if max_num >= 9999 {
-        return Err(Diagnostic::new(
-            DiagnosticCode::E0301AdrSchemaInvalid,
-            "ADR ID namespace exhausted at ADR-9999",
-            adr_dir.display().to_string(),
-        ));
-    }
-    let next_num = max_num + 1;
-    let adr_id = format!("ADR-{next_num:04}");
+    let adr_id = allocate_id(config, &mut reservation)?;
     // [[RFC-0002:C-ARTIFACT-FILE]]: the file name is the ID. The title is not part of it.
     let adr_path = adr_dir.join(format!("{adr_id}.toml"));
 
@@ -85,4 +63,36 @@ fn adr_number_in_file_name(name: &str) -> Option<u32> {
         return None;
     }
     digits.parse().ok()
+}
+
+/// The next ADR ID, as `new` allocates it. [[RFC-0010:C-ID-RESERVATION]]
+pub(crate) fn allocate_id(
+    config: &Config,
+    reservation: &mut crate::registry::ReservationSession,
+) -> DiagnosticResult<String> {
+    let adr_dir = config.adr_dir();
+    let mut max_num = 0u32;
+    {
+        for path in crate::staging::read_dir_paths_lossy(&adr_dir) {
+            let Some(name) = path.file_name() else {
+                continue;
+            };
+            let name_str = name.to_string_lossy();
+            if let Some(num) = adr_number_in_file_name(&name_str) {
+                max_num = max_num.max(num);
+            }
+        }
+    }
+    let max_num = reservation.max_witnessed("ADR-", max_num);
+
+    if max_num >= 9999 {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0301AdrSchemaInvalid,
+            "ADR ID namespace exhausted at ADR-9999",
+            adr_dir.display().to_string(),
+        ));
+    }
+    let next_num = max_num + 1;
+    let adr_id = format!("ADR-{next_num:04}");
+    Ok(adr_id)
 }

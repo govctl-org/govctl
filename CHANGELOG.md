@@ -38,6 +38,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - govctl check --fix rewrites bare artifact IDs reported as W0112 into [[ID]] references, all or nothing, with --dry-run (WI-2026-12-04-002)
 - govctl verify GUARD... --work WI --record records only the selected guards, rejecting guards outside the effective set (WI-2026-12-05-001)
 - govctl work move WI done accepts repeated --evidence, satisfied when the records share work_id and revision, do not overlap, and together cover the effective guard set (WI-2026-12-05-001)
+- <resource> rename <id> [<new-id>] moves the artifact to its new ID and rewrites references in governed artifacts and configuration, all or nothing, with --dry-run (WI-2026-12-05-004)
+- without a new ID, RFCs, ADRs, and Work Items get the next ID as new would; invalid or taken IDs are rejected (WI-2026-12-05-004)
+- a reference in text that cannot be edited refuses the rename; source references are reported, not rewritten (WI-2026-12-05-004)
 
 ### Changed
 

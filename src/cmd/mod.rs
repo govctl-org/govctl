@@ -24,6 +24,7 @@ pub mod new;
 pub(crate) mod output;
 pub(crate) mod pass_record;
 pub(crate) mod project_support;
+pub mod rename;
 pub mod render;
 pub mod search;
 pub mod self_update;

@@ -1,5 +1,6 @@
 ---
 source: tests/test_help.rs
+assertion_line: 59
 expression: normalized
 ---
 $ govctl work --help
@@ -17,6 +18,7 @@ Commands:
   move    Move work item to new status
   delete  Delete work item
   render  Render a single work item to markdown
+  rename  Give the artifact a new ID and rewrite every reference to it
   help    Print this message or the help of the given subcommand(s)
 
 Options:

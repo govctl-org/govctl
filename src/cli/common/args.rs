@@ -66,6 +66,15 @@ pub(crate) struct CommonRenderArgs {
     pub(crate) dry_run: bool,
 }
 
+/// `<resource> rename <id> [<new-id>]`. [[RFC-0002:C-CRUD-VERBS]]
+#[derive(Args, Clone, Debug)]
+pub(crate) struct CommonRenameArgs {
+    /// Artifact ID
+    pub(crate) id: String,
+    /// New ID; omitted for RFCs, ADRs, and Work Items to take the next ID
+    pub(crate) new_id: Option<String>,
+}
+
 #[derive(Args, Clone, Debug)]
 pub(crate) struct CommonDeleteArgs {
     /// Artifact ID
