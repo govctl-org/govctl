@@ -23,7 +23,7 @@ use std::process::{Command, Stdio};
 pub const SUPPORTED_FORMAT_VERSION: u64 = 1;
 
 /// Input syntax of a batch file.
-#[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BatchFormat {
     Toml,
     Json,
@@ -71,24 +71,22 @@ fn invalid(message: impl Into<String>, location: &str) -> Diagnostic {
 pub fn apply(
     config: &Config,
     file: &Path,
-    format: Option<BatchFormat>,
     output_json: bool,
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
-    apply_with_lock(config, file, format, output_json, op, false)
+    apply_with_lock(config, file, output_json, op, false)
 }
 
 /// [`apply`] for a caller that already holds the gov-root lock.
 pub(crate) fn apply_with_lock(
     config: &Config,
     file: &Path,
-    format: Option<BatchFormat>,
     output_json: bool,
     op: WriteOp,
     lock_held: bool,
 ) -> DiagnosticResult<Diagnostics> {
     let location = file.display().to_string();
-    let batch = read_batch(file, format, &location)?;
+    let batch = read_batch(file, &location)?;
     let ops = validate_batch(&batch, &location)?;
     let project_root = absolute(&project_root(config));
     let config_path = absolute(&config.config_path());
@@ -272,31 +270,33 @@ fn staging_parent(root: &Path) -> DiagnosticResult<PathBuf> {
     Ok(dir)
 }
 
-fn read_batch(file: &Path, format: Option<BatchFormat>, location: &str) -> DiagnosticResult<Value> {
+/// [[RFC-0002:C-APPLY-COMMAND]]: the syntax comes from the extension, or on
+/// standard input from the content (a TOML document cannot begin with `{`).
+fn read_batch(file: &Path, location: &str) -> DiagnosticResult<Value> {
     let from_stdin = file.as_os_str() == "-";
-    let format = match (format, from_stdin) {
-        (Some(format), _) => format,
-        (None, true) => {
-            return Err(invalid(
-                "Reading a batch from standard input requires --format",
-                location,
-            ));
-        }
-        (None, false) => match file.extension().and_then(|ext| ext.to_str()) {
-            Some("toml") => BatchFormat::Toml,
-            Some("json") => BatchFormat::Json,
-            _ => {
-                return Err(invalid(
-                    "Cannot tell the batch file's syntax; name it .toml or .json, or give --format",
-                    location,
-                ));
-            }
-        },
-    };
     let text = if from_stdin {
         let mut text = String::new();
         std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)
             .map_err(|err| Diagnostic::io_error("read batch from standard input", err, location))?;
+        text
+    } else {
+        String::new()
+    };
+    let format = if from_stdin {
+        detect_format(&text)
+    } else {
+        match file.extension().and_then(|ext| ext.to_str()) {
+            Some("toml") => BatchFormat::Toml,
+            Some("json") => BatchFormat::Json,
+            _ => {
+                return Err(invalid(
+                    "Cannot tell the batch file's syntax; name it .toml or .json",
+                    location,
+                ));
+            }
+        }
+    };
+    let text = if from_stdin {
         text
     } else {
         std::fs::read_to_string(file)
@@ -307,6 +307,15 @@ fn read_batch(file: &Path, format: Option<BatchFormat>, location: &str) -> Diagn
             .map_err(|err| invalid(format!("Invalid TOML batch: {err}"), location)),
         BatchFormat::Json => serde_json::from_str::<Value>(&text)
             .map_err(|err| invalid(format!("Invalid JSON batch: {err}"), location)),
+    }
+}
+
+/// JSON when the first non-whitespace character is `{`, otherwise TOML.
+fn detect_format(text: &str) -> BatchFormat {
+    if text.trim_start().starts_with('{') {
+        BatchFormat::Json
+    } else {
+        BatchFormat::Toml
     }
 }
 
@@ -842,24 +851,24 @@ mod tests {
     }
 
     #[test]
-    fn batch_syntax_comes_from_the_flag_or_the_extension() -> Result<(), Box<dyn std::error::Error>>
-    {
+    fn batch_syntax_comes_from_the_extension_or_the_content()
+    -> Result<(), Box<dyn std::error::Error>> {
         let dir = tempfile::tempdir()?;
         let toml_file = dir.path().join("b.toml");
         std::fs::write(&toml_file, "format_version = 1\nops = []\n")?;
-        assert_eq!(read_batch(&toml_file, None, "b")?["format_version"], 1);
+        assert_eq!(read_batch(&toml_file, "b")?["format_version"], 1);
         let plain = dir.path().join("batch");
         std::fs::write(&plain, r#"{"format_version": 1, "ops": []}"#)?;
-        assert!(read_batch(&plain, None, "b").is_err());
+        assert!(read_batch(&plain, "b").is_err());
+        assert_eq!(detect_format("  \n{\"a\": 1}"), BatchFormat::Json);
         assert_eq!(
-            read_batch(&plain, Some(BatchFormat::Json), "b")?["format_version"],
-            1
+            detect_format("# comment\nformat_version = 1"),
+            BatchFormat::Toml
         );
-        assert!(read_batch(Path::new("-"), None, "-").is_err());
-        assert!(read_batch(&dir.path().join("missing.toml"), None, "m").is_err());
+        assert!(read_batch(&dir.path().join("missing.toml"), "m").is_err());
         let bad = dir.path().join("bad.toml");
         std::fs::write(&bad, "not = = toml")?;
-        assert!(read_batch(&bad, None, "bad").is_err());
+        assert!(read_batch(&bad, "bad").is_err());
         Ok(())
     }
 

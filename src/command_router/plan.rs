@@ -49,10 +49,9 @@ pub enum BuiltinOp {
     },
     Apply {
         file: std::path::PathBuf,
-        format: Option<crate::cmd::apply::BatchFormat>,
         json: bool,
     },
-    ExternalApply {
+    Import {
         file: std::path::PathBuf,
     },
     Export,

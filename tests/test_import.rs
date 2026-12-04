@@ -61,14 +61,14 @@ fn apply_sets_external_facets_and_links_and_dry_run_writes_nothing() -> TestResu
     )?;
     let work_file = dir.join(format!("gov/work/{id}.toml"));
     let before = fs::read_to_string(&work_file)?;
-    let preview = run_commands(dir, &[&["external", "apply", &file, "--dry-run"]])?;
+    let preview = run_commands(dir, &[&["import", &file, "--dry-run"]])?;
     assert!(preview.contains(&format!("Would update {id}")), "{preview}");
     assert_eq!(fs::read_to_string(&work_file)?, before);
 
     let applied = run_commands(
         dir,
         &[
-            &["external", "apply", &file],
+            &["import", &file],
             &["work", "get", &id, "tags"],
             &["work", "get", &id, "links[0].label"],
             &["check"],
@@ -87,13 +87,7 @@ fn apply_sets_external_facets_and_links_and_dry_run_writes_nothing() -> TestResu
             r#"{{"format_version": 1, "changes": [{{"id": "{id}", "facets": {{"sprint": null}}, "remove_links": ["https://t.example/1"]}}]}}"#
         ),
     )?;
-    let output = run_commands(
-        dir,
-        &[
-            &["external", "apply", &cleared],
-            &["work", "get", &id, "tags"],
-        ],
-    )?;
+    let output = run_commands(dir, &[&["import", &cleared], &["work", "get", &id, "tags"]])?;
     assert!(!output.contains("sprint:"), "{output}");
     Ok(())
 }
@@ -143,7 +137,7 @@ fn invalid_change_files_are_rejected_whole() -> TestResult {
     ];
     for (index, (json, expected)) in cases.iter().enumerate() {
         let file = write_changes(dir, &format!("case-{index}.json"), json)?;
-        let output = run_commands(dir, &[&["external", "apply", &file]])?;
+        let output = run_commands(dir, &[&["import", &file]])?;
         assert!(
             output.contains("exit: 1") && output.contains(expected),
             "{expected}: {output}"
@@ -215,26 +209,23 @@ fn apply_reaches_every_artifact_kind_and_reports_unloadable_files() -> TestResul
             changes.join(", ")
         ),
     )?;
-    let output = run_commands(
-        dir,
-        &[&["external", "apply", &file], &["export", "-o", "json"]],
-    )?;
+    let output = run_commands(dir, &[&["import", &file], &["export", "-o", "json"]])?;
     for id in ids {
         assert!(output.contains(&format!("Updated {id}")), "{id}: {output}");
     }
     assert_eq!(output.matches("https://t.example/").count(), 5, "{output}");
 
-    let unchanged = run_commands(dir, &[&["external", "apply", &file]])?;
+    let unchanged = run_commands(dir, &[&["import", &file]])?;
     assert!(
         unchanged.contains("exit: 1") && unchanged.contains("already links"),
         "{unchanged}"
     );
 
-    let missing = run_commands(dir, &[&["external", "apply", "no-such-file.json"]])?;
+    let missing = run_commands(dir, &[&["import", "no-such-file.json"]])?;
     assert!(missing.contains("exit: 1"), "{missing}");
 
     fs::write(dir.join("gov/adr/ADR-0099.toml"), "not toml")?;
-    let broken = run_commands(dir, &[&["external", "apply", &file]])?;
+    let broken = run_commands(dir, &[&["import", &file]])?;
     assert!(
         broken.contains("exit: 1") && broken.contains("ADR-0099.toml"),
         "{broken}"
@@ -250,7 +241,7 @@ fn an_empty_change_list_reports_no_changes() -> TestResult {
         "empty.json",
         r#"{"format_version": 1, "changes": []}"#,
     )?;
-    let output = run_commands(temp_dir.path(), &[&["external", "apply", &file]])?;
+    let output = run_commands(temp_dir.path(), &[&["import", &file]])?;
     assert!(
         output.contains("exit: 0") && output.contains("No changes"),
         "{output}"
@@ -272,7 +263,7 @@ fn regex_indexed_removal_and_indexed_set_keep_external_values() -> TestResult {
     let output = run_commands(
         dir,
         &[
-            &["external", "apply", &file],
+            &["import", &file],
             &["tag", "new", "cli"],
             &["work", "edit", &id, "tags", "--remove", ".*", "--regex"],
             &["work", "edit", &id, "tags[0]", "--remove"],
@@ -317,7 +308,7 @@ fn links_in_change_files_need_schema_seven() -> TestResult {
             name,
             &format!(r#"{{"format_version": 1, "changes": [{{"id": "{id}", {change}}}]}}"#),
         )?;
-        let output = run_commands(dir, &[&["external", "apply", &file]])?;
+        let output = run_commands(dir, &[&["import", &file]])?;
         assert!(
             output.contains("exit: 1") && output.contains("error[E0505]"),
             "{name}: {output}"
@@ -353,7 +344,7 @@ fn a_failed_write_restores_files_already_written() -> TestResult {
     )?;
     let adr_dir = dir.join("gov/adr");
     fs::set_permissions(&adr_dir, fs::Permissions::from_mode(0o555))?;
-    let output = run_commands(dir, &[&["external", "apply", &file]]);
+    let output = run_commands(dir, &[&["import", &file]]);
     fs::set_permissions(&adr_dir, fs::Permissions::from_mode(0o755))?;
     let output = output?;
     assert!(output.contains("exit: 1"), "{output}");

@@ -11,7 +11,7 @@ since = "0.1.0"
 text = """
 A facet declaration ([[RFC-0002:C-FACET-TAGS]]) MAY set `managed_by` to `local` (the default) or `external`. A facet with `managed_by = "external"` holds values that a tracker owns.
 
-For an external facet, `tags --add` and `tags --remove` on artifacts and `--tag` on `new` MUST fail without changing files and MUST say that the facet is managed by the tracker. Its values MUST change only through `govctl external apply` ([[RFC-0011:C-EXTERNAL-APPLY]]). Filtering, sorting, grouping, `check`, and `export` MUST treat external facets like local ones.
+For an external facet, `tags --add` and `tags --remove` on artifacts and `--tag` on `new` MUST fail without changing files and MUST say that the facet is managed by the tracker. Its values MUST change only through `govctl import` ([[RFC-0011:C-EXTERNAL-APPLY]]). Filtering, sorting, grouping, `check`, and `export` MUST treat external facets like local ones.
 
 **Rationale:**
 One owner per value means a tracker's priority is never also edited by hand in govctl, so the two cannot disagree."""

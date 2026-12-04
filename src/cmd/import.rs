@@ -1,4 +1,4 @@
-//! `govctl external apply`: the adapter write path for tracker-owned values.
+//! `govctl import`: the adapter write path for tracker-owned values.
 //! [[RFC-0011:C-EXTERNAL-APPLY]] [[ADR-0080]]
 
 use crate::cmd::edit::adapter::{
@@ -60,7 +60,7 @@ struct Current {
     links: Vec<Link>,
 }
 
-pub fn apply(config: &Config, file: &Path, op: WriteOp) -> DiagnosticResult<Diagnostics> {
+pub fn import(config: &Config, file: &Path, op: WriteOp) -> DiagnosticResult<Diagnostics> {
     let location = file.display().to_string();
     let invalid = |message: String| {
         Diagnostic::new(

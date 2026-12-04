@@ -3,13 +3,13 @@
 [govctl]
 id = "RFC-0011"
 title = "Tracker integration boundary"
-version = "0.1.0"
+version = "0.2.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-12-03"
-updated = "2026-12-03"
-signature = "7872c47173af211f3a76d9c0c7d945622eda8322a296291f4ef262bd3abed8b5"
+updated = "2026-12-05"
+signature = "7c5235836870262a239695b6d13e9df4c04b840b1e3a9e8f286079e3bc853824"
 
 [[sections]]
 title = "Summary"
@@ -23,6 +23,12 @@ clauses = [
     "clauses/C-EXTERNAL-FACETS.toml",
     "clauses/C-EXTERNAL-APPLY.toml",
 ]
+
+[[changelog]]
+version = "0.2.0"
+date = "2026-12-05"
+notes = "Import command"
+changed = ["the adapter write path is govctl import, the counterpart of govctl export, replacing govctl external apply"]
 
 [[changelog]]
 version = "0.1.0"

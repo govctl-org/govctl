@@ -46,6 +46,8 @@ Release entries are curated summaries for readers. Work item traceability remain
 - one helper decides whether a directory entry is an artifact file (WI-2026-12-03-002)
 - displayed governance paths use / as the separator on every platform (WI-2026-12-03-003)
 - schema version 7 is current, and schema version 6 projects keep working without migrating (WI-2026-12-03-004)
+- govctl import replaces govctl external apply with the same contract and restrictions (WI-2026-12-05-002)
+- C-GLOBAL-COMMANDS lists export, import, claim, and tui (WI-2026-12-05-002)
 
 ### Removed
 

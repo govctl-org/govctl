@@ -117,7 +117,7 @@ pub(crate) fn ensure_locally_managed(
         return Err(Diagnostic::new(
             DiagnosticCode::E1109TagFacetExternal,
             format!(
-                "Facet '{facet}' is managed by the tracker; its values change only through `govctl external apply`"
+                "Facet '{facet}' is managed by the tracker; its values change only through `govctl import`"
             ),
             file,
         ));

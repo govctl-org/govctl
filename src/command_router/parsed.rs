@@ -36,18 +36,11 @@ impl CommandPlan {
                 Ok(global(Op::Builtin(op)))
             }
             Commands::Check { fix, .. } => Ok(global(Op::Builtin(BuiltinOp::Check { fix: *fix }))),
-            Commands::External {
-                command: crate::cli::ExternalCommand::Apply { file },
-            } => Ok(global(Op::Builtin(BuiltinOp::ExternalApply {
+            Commands::Import { file } => Ok(global(Op::Builtin(BuiltinOp::Import {
                 file: file.clone(),
             }))),
-            Commands::Apply {
-                file,
-                format,
-                output,
-            } => Ok(global(Op::Builtin(BuiltinOp::Apply {
+            Commands::Apply { file, output } => Ok(global(Op::Builtin(BuiltinOp::Apply {
                 file: file.clone(),
-                format: *format,
                 json: *output == crate::cli::ApplyOutput::Json,
             }))),
             Commands::Export { output: _ } => Ok(global(Op::Builtin(BuiltinOp::Export))),

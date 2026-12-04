@@ -2,18 +2,18 @@
 
 [govctl]
 id = "C-EXTERNAL-APPLY"
-title = "Adapter write path"
+title = "Import of tracker-owned values"
 kind = "normative"
 status = "active"
 since = "0.1.0"
 
 [content]
 text = """
-`govctl external apply <file> [--dry-run]` MUST apply a JSON change file produced by an adapter. The file MUST contain `format_version`, an integer versioned like the export's ([[RFC-0011:C-EXPORT]]) and starting at `1`, and `changes`, a list of entries, each naming an artifact `id` and any of: `facets`, an object from external facet name to the facet's complete new set of values: a value, a list of values (a single-value facet accepts at most one), or `null` (remove every value); `add_links`, links as defined by [[RFC-0011:C-LINKS]]; and `remove_links`, URLs.
+`govctl import <file> [--dry-run]` MUST apply a JSON change file produced by an adapter. The file MUST contain `format_version`, an integer versioned like the export's ([[RFC-0011:C-EXPORT]]) and starting at `1`, and `changes`, a list of entries, each naming an artifact `id` and any of: `facets`, an object from external facet name to the facet's complete new set of values: a value, a list of values (a single-value facet accepts at most one), or `null` (remove every value); `add_links`, links as defined by [[RFC-0011:C-LINKS]]; and `remove_links`, URLs.
 
 The command MUST reject the whole file without changing any file when `format_version` is not one it supports, when an entry names an unknown artifact, names a facet that is not external, gives a value outside the facet's values, or would leave any artifact invalid. Otherwise it MUST apply every change, MUST change no field other than the named external facets and links, and MUST report each artifact it changed. With `--dry-run` it MUST perform the same validation, report the same changes, and write nothing.
 
-`external apply` MUST NOT create, delete, or transition artifacts; adapters use the ordinary commands for those.
+`import` MUST NOT create, delete, or transition artifacts; adapters use the ordinary commands for those.
 
 **Rationale:**
 A single all-or-nothing write path gives adapters a way to update tracker-owned values that cannot touch governance fields, and keeps those writes visible as one reviewable change."""
