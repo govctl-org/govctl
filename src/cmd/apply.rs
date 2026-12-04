@@ -75,6 +75,18 @@ pub fn apply(
     output_json: bool,
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
+    apply_with_lock(config, file, format, output_json, op, false)
+}
+
+/// [`apply`] for a caller that already holds the gov-root lock.
+pub(crate) fn apply_with_lock(
+    config: &Config,
+    file: &Path,
+    format: Option<BatchFormat>,
+    output_json: bool,
+    op: WriteOp,
+    lock_held: bool,
+) -> DiagnosticResult<Diagnostics> {
     let location = file.display().to_string();
     let batch = read_batch(file, format, &location)?;
     let ops = validate_batch(&batch, &location)?;
@@ -83,7 +95,7 @@ pub fn apply(
 
     // A dry run holds the lock for the whole run like a real one, so the
     // project cannot change between its operations. [[RFC-0002:C-APPLY-COMMAND]]
-    let _preview_lock = if op.is_preview() {
+    let _preview_lock = if op.is_preview() && !lock_held {
         Some(crate::lock::acquire_gov_lock(config)?)
     } else {
         None

@@ -12,9 +12,6 @@ use crate::write::WriteOp;
 use std::collections::BTreeMap;
 use std::process::{Command, Stdio};
 
-/// Set for the commands `check --fix` runs while it holds the gov-root lock.
-pub const LOCK_HELD_ENV: &str = "GOVCTL_LOCK_HELD";
-
 /// One field to rewrite: the artifact ID and edit path, and the IDs to wrap.
 type Fixes = BTreeMap<(String, String), Vec<String>>;
 
@@ -40,6 +37,7 @@ pub fn fix(config: &Config, op: WriteOp) -> DiagnosticResult<()> {
     }
 
     let mut ops = Vec::new();
+    let mut report = Vec::new();
     for ((id, path), targets) in &fixes {
         let kind = crate::model::ArtifactKind::from_id(id)
             .map(|k| k.as_str())
@@ -47,15 +45,7 @@ pub fn fix(config: &Config, op: WriteOp) -> DiagnosticResult<()> {
         let current = get_field(config, kind, id, path)?;
         let rewritten = wrap_bare_ids(&current, targets);
         if rewritten != current {
-            println!(
-                "{} {id} {path}: {}",
-                if op.is_preview() {
-                    "Would fix"
-                } else {
-                    "Fixed"
-                },
-                targets.join(", ")
-            );
+            report.push(format!("{id} {path}: {}", targets.join(", ")));
             ops.push(serde_json::json!({
                 "command": format!("{kind} edit"),
                 "id": id,
@@ -75,20 +65,33 @@ pub fn fix(config: &Config, op: WriteOp) -> DiagnosticResult<()> {
         .map_err(|err| Diagnostic::io_error("create fix batch", err, "check --fix"))?;
     std::fs::write(file.path(), batch.to_string())
         .map_err(|err| Diagnostic::io_error("write fix batch", err, "check --fix"))?;
-    let mut args = vec!["apply".to_string(), file.path().display().to_string()];
-    if op.is_preview() {
-        args.push("--dry-run".to_string());
-    }
-    let output = govctl(config, &args)?;
-    if !output.status.success() {
-        return Err(Diagnostic::new(
+    // Run the batch in this process, which already holds the lock.
+    crate::cmd::apply::apply_with_lock(
+        config,
+        file.path(),
+        Some(crate::cmd::apply::BatchFormat::Json),
+        false,
+        op,
+        true,
+    )
+    .map_err(|diagnostic| {
+        Diagnostic::new(
             DiagnosticCode::E1111ApplyBatchInvalid,
             format!(
-                "check --fix could not apply its rewrites; nothing was written:\n{}",
-                String::from_utf8_lossy(&output.stderr).trim()
+                "check --fix could not apply its rewrites; nothing was written: {}",
+                diagnostic.message
             ),
             "check --fix",
-        ));
+        )
+    })?;
+    // Report only once the rewrites are written (or previewed).
+    let verb = if op.is_preview() {
+        "Would fix"
+    } else {
+        "Fixed"
+    };
+    for line in &report {
+        println!("{verb} {line}");
     }
     Ok(())
 }
@@ -156,7 +159,6 @@ fn govctl(config: &Config, args: &[String]) -> DiagnosticResult<std::process::Ou
         .arg(config_path)
         .args(args)
         .stdin(Stdio::null())
-        .env(LOCK_HELD_ENV, "1")
         .env("NO_COLOR", "1")
         .output()
         .map_err(|err| Diagnostic::io_error("run govctl", err, args.join(" ")))
