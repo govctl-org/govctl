@@ -342,3 +342,75 @@ title = "Login tests"
     );
     Ok(())
 }
+
+#[test]
+fn a_batch_is_refused_when_the_result_does_not_validate() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    run_commands(dir, &[&["work", "new", "Broken by hand"]])?;
+    let work = fs::read_dir(dir.join("gov/work"))?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .next()
+        .ok_or("no work item")?;
+    let text = fs::read_to_string(&work)?;
+    fs::write(
+        &work,
+        text.replacen("[govctl]\n", "[govctl]\nrefs = [\"RFC-9999\"]\n", 1),
+    )?;
+    let before = snapshot(dir)?;
+    fs::write(
+        dir.join("ok.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"adr new\"\ntitle = \"Unrelated\"\n",
+    )?;
+    let output = run_commands(dir, &[&["apply", "ok.toml"]])?;
+    assert!(
+        output.contains("exit: 1") && output.contains("would leave the project invalid"),
+        "{output}"
+    );
+    assert_eq!(snapshot(dir)?, before);
+    Ok(())
+}
+
+#[test]
+fn standard_input_and_non_string_values_work() -> TestResult {
+    use std::io::Write;
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    let batch = r#"{"format_version": 1, "ops": [
+        {"command": "work new", "label": "w", "title": "Piped", "active": false, "tag": ["priority:p0"]},
+        {"command": "guard new", "label": "g", "title": "Timed"},
+        {"command": "guard edit", "id": "@g", "path": "timeout_secs", "set": 30}
+    ]}"#;
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_govctl"))
+        .args(["apply", "-", "--format", "json", "-o", "json"])
+        .current_dir(dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+    child
+        .stdin
+        .take()
+        .ok_or("stdin")?
+        .write_all(batch.as_bytes())?;
+    let output = child.wait_with_output()?;
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{stdout}{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result = json_after(&stdout)?;
+    let guard = result["created"]["g"].as_str().ok_or("guard")?.to_string();
+    let work = result["created"]["w"].as_str().ok_or("work")?.to_string();
+    let shown = run_commands(
+        dir,
+        &[
+            &["guard", "get", &guard, "timeout_secs"],
+            &["work", "get", &work, "status"],
+        ],
+    )?;
+    assert!(shown.contains("30") && shown.contains("queue"), "{shown}");
+    Ok(())
+}
