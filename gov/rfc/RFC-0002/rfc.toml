@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "d5200f9e6b523fabfd73beed82b1c6b2fd9f1a36e650962896851e037fc42233"
+signature = "6d028d8abc1da2d3b24ad88bb59067c6ffc997e01f314d6a43e1db17807b099c"
 
 [[sections]]
 title = "Summary"
@@ -65,7 +65,7 @@ clauses = [
 version = "4.10.0"
 date = "2026-12-05"
 notes = "Complete global command list"
-changed = ["C-GLOBAL-COMMANDS lists every top-level command, adding export, import, claim, and tui, and requires commands defined in other RFCs to be listed there"]
+changed = ["C-GLOBAL-COMMANDS lists every global command, adding export, import, claim, and tui, and requires commands defined in other RFCs to be listed there"]
 
 [[changelog]]
 version = "4.9.0"
