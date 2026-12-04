@@ -92,7 +92,7 @@ A project can raise chosen warnings to errors, so `govctl check` fails where the
 W0112 = "error"   # bare artifact IDs must use [[ID]] references
 ```
 
-Only warnings can be raised, and only to `"error"`; errors are never lowered. `govctl check --fix` rewrites bare artifact IDs (W0112) into `[[ID]]` references, all or nothing; add `--dry-run` to see the rewrites first.
+Only warnings can be raised, and only to `"error"`; errors are never lowered. `govctl check --fix` rewrites bare artifact IDs (W0112) into `[[ID]]` references, all or nothing; add `--dry-run` to see the rewrites first. Text that cannot be edited, such as released changelog entries, is reported but not rewritten.
 
 ### Facet Tags
 
