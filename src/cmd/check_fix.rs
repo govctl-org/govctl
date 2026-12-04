@@ -186,25 +186,25 @@ mod tests {
 
     #[test]
     fn bare_ids_are_wrapped_and_existing_references_kept() {
-        let targets = vec!["ADR-0001".to_string(), "RFC-0002".to_string()];
+        let targets = vec!["ADR-9001".to_string(), "RFC-0002".to_string()];
         assert_eq!(
             wrap_bare_ids(
-                "See ADR-0001 and [[ADR-0001]], RFC-0002:C-X, RFC-00021.",
+                "See ADR-9001 and [[ADR-9001]], RFC-0002:C-X, RFC-00021.",
                 &targets
             ),
-            "See [[ADR-0001]] and [[ADR-0001]], RFC-0002:C-X, RFC-00021."
+            "See [[ADR-9001]] and [[ADR-9001]], RFC-0002:C-X, RFC-00021."
         );
     }
 
     #[test]
     fn findings_map_to_edit_paths() {
-        let work = "Artifact 'WI-2026-01-01-001' content.notes[2] line 1 mentions known artifact ID ADR-0001 without [[...]]";
+        let work = "Artifact 'WI-2026-01-01-001' content.notes[2] line 1 mentions known artifact ID ADR-9001 without [[...]]";
         assert_eq!(
             finding(work),
             Some((
                 "WI-2026-01-01-001".into(),
                 "notes[2]".into(),
-                "ADR-0001".into()
+                "ADR-9001".into()
             ))
         );
         let clause = "Artifact 'RFC-0001' C-X content.text line 3 mentions known artifact ID RFC-0002 without";
