@@ -3,12 +3,12 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.6.0"
+version = "4.7.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-01-19"
-updated = "2026-12-03"
+updated = "2026-12-04"
 tags = [
     "cli",
     "editing",
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "5da1c18fbafd72642166a6deea1f66161651def2e352c0b63ace3f719b2e9842"
+signature = "342275a976e47e38dca6a83078c234dc84608b5502808e5917b18ba11e266dc8"
 
 [[sections]]
 title = "Summary"
@@ -59,6 +59,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.7.0"
+date = "2026-12-04"
+notes = "Batch apply"
+added = ["govctl apply performs a batch of operations from a TOML or JSON file as one validated unit"]
 
 [[changelog]]
 version = "4.6.0"

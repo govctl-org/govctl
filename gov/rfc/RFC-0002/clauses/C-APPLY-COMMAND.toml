@@ -5,6 +5,7 @@ id = "C-APPLY-COMMAND"
 title = "Batch apply"
 kind = "normative"
 status = "active"
+since = "4.7.0"
 
 [content]
 text = """

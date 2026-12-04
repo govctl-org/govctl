@@ -1,0 +1,45 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-04-001"
+title = "Batch apply"
+status = "active"
+created = "2026-12-04"
+started = "2026-12-04"
+refs = ["RFC-0002:C-APPLY-COMMAND", "ADR-0081"]
+
+[content]
+description = "Implement govctl apply ([[RFC-0002:C-APPLY-COMMAND]], [[ADR-0081]]): a batch of existing commands from a TOML or JSON file, applied over pending changes to the files it touches, validated as govctl check does, and written all or nothing."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "govctl apply reads a TOML or JSON batch file, or standard input with --format, validated by a bundled JSON Schema"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "each operation runs an existing new, edit, or lifecycle command with its arguments by name, and later operations see earlier changes"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "labels on new operations stand for the created IDs in later operations"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "a failing operation or a validation error leaves governed files unchanged and is reported"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "operations that would run verification guards are rejected"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "--dry-run writes nothing, and -o json reports created labels and changed artifacts"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

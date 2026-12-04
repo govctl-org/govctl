@@ -3,7 +3,7 @@
 [govctl]
 id = "ADR-0081"
 title = "First-party batch apply as a transaction over existing commands"
-status = "proposed"
+status = "accepted"
 date = "2026-12-04"
 refs = [
     "RFC-0002:C-APPLY-COMMAND",
