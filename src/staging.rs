@@ -14,6 +14,8 @@ use std::sync::OnceLock;
 
 pub const STAGING_ENV: &str = "GOVCTL_APPLY_STAGING";
 pub const ROOT_ENV: &str = "GOVCTL_APPLY_ROOT";
+/// Set for the operations of `govctl apply --dry-run`.
+pub const PREVIEW_ENV: &str = "GOVCTL_APPLY_PREVIEW";
 
 struct Staging {
     dir: PathBuf,
@@ -42,11 +44,32 @@ pub fn is_active() -> bool {
     active().is_some()
 }
 
+/// Whether this batch is a dry run, which must not change shared state.
+pub fn is_preview() -> bool {
+    is_active() && std::env::var_os(PREVIEW_ENV).is_some()
+}
+
+/// `path` with `.` and `..` resolved lexically, so `root/../x` cannot pass
+/// for a path inside `root`.
+fn normalize(path: &Path) -> PathBuf {
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        match component {
+            std::path::Component::CurDir => {}
+            std::path::Component::ParentDir => {
+                normalized.pop();
+            }
+            other => normalized.push(other),
+        }
+    }
+    normalized
+}
+
 /// The staging location shadowing `path`, when a batch is running and `path`
 /// lies inside the project.
 fn staged(path: &Path) -> Option<PathBuf> {
     let staging = active()?;
-    let absolute = std::path::absolute(path).ok()?;
+    let absolute = normalize(&std::path::absolute(path).ok()?);
     staging
         .roots
         .iter()

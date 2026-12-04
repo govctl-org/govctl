@@ -283,10 +283,11 @@ impl ReservationSession {
             inner: None,
             warnings: vec![],
         };
-        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation sees live
-        // reservations but writes none; `govctl apply` records them after
-        // the batch commits.
-        let open = if crate::staging::is_active() {
+        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation reserves the IDs it
+        // allocates at once, so no other workspace can take them before the
+        // batch commits; a rejected batch may leave them unused. A dry run
+        // reserves nothing.
+        let open = if crate::staging::is_preview() {
             open_registry_readonly
         } else {
             open_registry
@@ -365,7 +366,7 @@ impl ReservationSession {
         let Some(active) = &self.inner else {
             return;
         };
-        if crate::staging::is_active() {
+        if crate::staging::is_preview() {
             return;
         }
         let reservation = Reservation {
@@ -408,8 +409,18 @@ impl ReservationSession {
             };
             active.root.join(RESERVATIONS_DIR)
         };
-        let entries = std::fs::read_dir(&dir)
-            .map_err(|err| format!("cannot read the registry at {}: {err}", dir.display()))?;
+        // A registry no command has reserved in yet has no reservations
+        // directory; history still counts.
+        let entries = match std::fs::read_dir(&dir) {
+            Ok(entries) => entries.collect::<Vec<_>>(),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(err) => {
+                return Err(format!(
+                    "cannot read the registry at {}: {err}",
+                    dir.display()
+                ));
+            }
+        };
         let mut records = Vec::new();
         for entry in entries {
             let entry = entry.map_err(|err| format!("cannot read a registry entry: {err}"))?;

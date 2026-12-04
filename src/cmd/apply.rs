@@ -81,9 +81,9 @@ pub fn apply(
     let project_root = absolute(&project_root(config));
     let config_path = absolute(&config.config_path());
 
-    // A dry run keeps the project view stable like a real run, without
-    // creating the lock file. [[RFC-0002:C-APPLY-COMMAND]]
-    let _preview_lock = if op.is_preview() && crate::lock::gov_lock_path(config).exists() {
+    // A dry run holds the lock for the whole run like a real one, so the
+    // project cannot change between its operations. [[RFC-0002:C-APPLY-COMMAND]]
+    let _preview_lock = if op.is_preview() {
         Some(crate::lock::acquire_gov_lock(config)?)
     } else {
         None
@@ -99,16 +99,24 @@ pub fn apply(
     .map_err(|err| Diagnostic::io_error("create staging directory", err, &location))?;
     let staging_dir = absolute(staging.path());
     let child = Child {
+        preview: op.is_preview(),
         config_path: &config_path,
         staging: &staging_dir,
         root: &project_root,
     };
 
+    let mut messages: Vec<u8> = Vec::new();
     let mut labels: BTreeMap<String, String> = BTreeMap::new();
     let mut claimed: BTreeSet<String> = BTreeSet::new();
     for (index, operation) in ops.iter().enumerate() {
         let position = index + 1;
-        let command = operation["command"].as_str().unwrap_or_default();
+        let command = operation["command"]
+            .as_str()
+            .unwrap_or_default()
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let command = command.as_str();
         let before = staged_files(&staging_dir, &location)?;
         // A pass record describes a clean checkout; it cannot vouch for a Work
         // Item the batch has already changed.
@@ -132,7 +140,10 @@ pub fn apply(
                 &location,
             ));
         }
-        forward(&result, output_json);
+        // Child messages describe staged changes; show them only once they
+        // are real. Warnings go to stderr at once.
+        let _ = std::io::stderr().write_all(&result.stderr);
+        messages.extend_from_slice(&result.stdout);
         if let Some(label) = operation.get("label").and_then(Value::as_str) {
             let created =
                 created_id(&staging_dir, &before, &argv, &location)?.ok_or_else(|| {
@@ -171,18 +182,16 @@ pub fn apply(
         .collect();
     if !op.is_preview() {
         let statuses = work_statuses(&project_root, &files);
-        let created = files
-            .iter()
-            .filter(|relative| !project_root.join(relative).exists())
-            .cloned()
-            .collect::<Vec<_>>();
         commit(
             &staging_dir,
             &project_root,
             &files,
             &staged_dirs(&staging_dir, &location)?,
         )?;
-        record_shared_state(config, &project_root, &created, &claimed, &statuses);
+        record_shared_state(config, &project_root, &claimed, &statuses);
+        if !output_json {
+            let _ = std::io::stdout().write_all(&messages);
+        }
     }
 
     if output_json {
@@ -225,15 +234,6 @@ fn staging_parent(root: &Path) -> DiagnosticResult<PathBuf> {
         Diagnostic::io_error("create staging directory", err, dir.display().to_string())
     })?;
     Ok(dir)
-}
-
-/// Pass a successful child's output through: its messages to stdout unless
-/// JSON was requested, and its warnings to stderr always.
-fn forward(result: &std::process::Output, output_json: bool) {
-    if !output_json {
-        let _ = std::io::stdout().write_all(&result.stdout);
-    }
-    let _ = std::io::stderr().write_all(&result.stderr);
 }
 
 fn read_batch(file: &Path, format: Option<BatchFormat>, location: &str) -> DiagnosticResult<Value> {
@@ -512,6 +512,7 @@ fn operation_argv(
 /// How batch operations run: from the caller's working directory, with
 /// absolute paths, no standard input, and the staging environment.
 struct Child<'a> {
+    preview: bool,
     config_path: &'a Path,
     staging: &'a Path,
     root: &'a Path,
@@ -521,7 +522,11 @@ impl Child<'_> {
     fn run(&self, argv: &[String]) -> DiagnosticResult<std::process::Output> {
         let exe = std::env::current_exe()
             .map_err(|err| Diagnostic::io_error("locate govctl", err, "govctl"))?;
-        Command::new(exe)
+        let mut command = Command::new(exe);
+        if self.preview {
+            command.env(crate::staging::PREVIEW_ENV, "1");
+        }
+        command
             .arg("--config")
             .arg(self.config_path)
             .args(argv)
@@ -697,30 +702,16 @@ fn work_statuses(
 }
 
 /// Record the batch's shared coordination state once its files are written:
-/// reservations for the IDs it created, claims for RFCs whose lifecycle it
-/// changed, and presence for Work Items that entered or left `active`.
-/// [[RFC-0010:C-ID-RESERVATION]] [[RFC-0010:C-ARTIFACT-CLAIM]] [[RFC-0010:C-PRESENCE]]
+/// claims for RFCs whose lifecycle it changed, and presence for Work Items
+/// that entered or left `active`. ID reservations are written by the
+/// operations themselves. [[RFC-0010:C-ARTIFACT-CLAIM]] [[RFC-0010:C-PRESENCE]]
 fn record_shared_state(
     config: &Config,
     root: &Path,
-    created: &[PathBuf],
     claimed: &BTreeSet<String>,
     statuses: &[(String, Option<String>, Option<String>, String)],
 ) {
     let mut warnings = Vec::new();
-    let mut reservations = crate::registry::ReservationSession::begin(config, false);
-    for relative in created {
-        if let Some(id) = artifact_id(relative).filter(|id| {
-            ["RFC-", "ADR-", "WI-"]
-                .iter()
-                .any(|prefix| id.starts_with(prefix))
-                && !id.contains(':')
-        }) {
-            reservations.record(&id, &root.join(relative));
-        }
-    }
-    warnings.extend(reservations.into_warnings());
-
     if !claimed.is_empty() {
         let mut claims = crate::registry::ClaimSession::begin(config, false);
         let ids: Vec<&str> = claimed.iter().map(String::as_str).collect();

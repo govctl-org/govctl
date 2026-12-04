@@ -442,7 +442,7 @@ fn claims_are_taken_only_when_the_batch_commits() -> TestResult {
     assert!(failed.contains("exit: 1"), "{failed}");
     let claims = run_commands(dir, &[&["claim", "list"]])?;
     assert!(
-        !claims.contains("RFC-0001"),
+        !claims.contains("RFC-"),
         "no claim after a failed batch: {claims}"
     );
 
@@ -451,10 +451,14 @@ fn claims_are_taken_only_when_the_batch_commits() -> TestResult {
         .map(|(head, _)| head)
         .ok_or("ops")?;
     fs::write(dir.join("ok.toml"), ok)?;
-    run_commands(dir, &[&["apply", "ok.toml"]])?;
+    let applied = run_commands(dir, &[&["apply", "ok.toml", "-o", "json"]])?;
+    let rfc = json_after(&applied)?["created"]["r"]
+        .as_str()
+        .ok_or("r")?
+        .to_string();
     let claims = run_commands(dir, &[&["claim", "list"]])?;
     assert!(
-        claims.contains("RFC-0001"),
+        claims.contains(&rfc),
         "the committed batch holds its claim: {claims}"
     );
     Ok(())
@@ -611,5 +615,51 @@ fn dry_runs_leave_no_staging_and_new_rfcs_keep_their_clause_directory() -> TestR
     )?;
     assert!(!applied.contains("error["), "{applied}");
     assert!(dir.join("gov/rfc/RFC-0001/clauses/C-A.toml").exists());
+    Ok(())
+}
+
+#[test]
+fn spaced_commands_and_dot_dot_paths_get_the_same_checks() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    fs::write(
+        dir.join("spaced.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = \"Other\"\n[[ops]]\ncommand = \" work  move \"\nfile_or_id = \"x\"\nstatus = \"active\"\nevidence = \"pass.toml\"\n",
+    )?;
+    let spaced = run_commands(dir, &[&["apply", "spaced.toml"]])?;
+    assert!(
+        spaced.contains("exit: 1") && spaced.contains("must come before any other change"),
+        "{spaced}"
+    );
+
+    let outside = dir.parent().ok_or("parent")?.join(format!(
+        "{}-outside",
+        dir.file_name().ok_or("name")?.to_string_lossy()
+    ));
+    fs::create_dir_all(&outside)?;
+    run_commands(dir, &[&["work", "new", "W"]])?;
+    let work = fs::read_dir(dir.join("gov/work"))?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .next()
+        .ok_or("work")?;
+    let copy = outside.join(work.file_name().ok_or("name")?);
+    fs::copy(&work, &copy)?;
+    let before = fs::read_to_string(&copy)?;
+    let traversal = format!(
+        "gov/../../{}/{}",
+        outside.file_name().ok_or("name")?.to_string_lossy(),
+        copy.file_name().ok_or("name")?.to_string_lossy()
+    );
+    fs::write(
+        dir.join("dotdot.toml"),
+        format!(
+            "format_version = 1\n[[ops]]\ncommand = \"work move\"\nfile_or_id = '{traversal}'\nstatus = \"active\"\n"
+        ),
+    )?;
+    let refused = run_commands(dir, &[&["apply", "dotdot.toml"]])?;
+    let unchanged = fs::read_to_string(&copy)? == before;
+    let _ = fs::remove_dir_all(&outside);
+    assert!(refused.contains("exit: 1") && unchanged, "{refused}");
     Ok(())
 }
