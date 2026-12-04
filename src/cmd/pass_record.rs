@@ -75,9 +75,10 @@ pub(crate) fn require_evidence(
     let Some(revision) = revision else {
         return Err(reject("No pass record was supplied", work_id));
     };
+    let effective = verification::effective_required_guard_ids(config, work_item);
     let checkout =
         inspect(config.project_root()).map_err(|err| checkout_rejection(err, work_id))?;
-    let matches = content_matches(&checkout, work_id, &revision, record_paths)
+    let matches = content_matches(&checkout, work_id, &effective, &revision, record_paths)
         .map_err(|err| checkout_rejection(err, work_id))?;
     if !matches {
         return Err(reject(
@@ -85,7 +86,6 @@ pub(crate) fn require_evidence(
             work_id,
         ));
     }
-    let effective = verification::effective_required_guard_ids(config, work_item);
     if !guards_satisfy(&effective, &union) {
         return Err(reject(
             "Pass record guards do not match the effective guard set",
@@ -231,10 +231,17 @@ pub(crate) fn sample_checkout(dir: &Path) -> Result<Checkout, InspectError> {
 pub(crate) fn matches_revision(
     checkout: &Checkout,
     work_id: &str,
+    effective: &[String],
     revision: &str,
     record_path: Option<&Path>,
 ) -> Result<bool, InspectError> {
-    content_matches(checkout, work_id, revision, record_path.as_slice())
+    content_matches(
+        checkout,
+        work_id,
+        effective,
+        revision,
+        record_path.as_slice(),
+    )
 }
 
 pub(crate) fn current_revision(checkout: &Checkout) -> &str {
@@ -280,6 +287,7 @@ fn inspect(dir: &Path) -> Result<Checkout, InspectError> {
 fn content_matches(
     checkout: &Checkout,
     work_id: &str,
+    effective: &[String],
     revision: &str,
     record_paths: &[&Path],
 ) -> Result<bool, InspectError> {
@@ -292,8 +300,13 @@ fn content_matches(
         .filter_map(|path| record_relative(&checkout.root, path))
         .collect();
     let is_record_for = |relative: &str| {
-        read_record(&checkout.root.join(relative))
-            .is_ok_and(|record| record.work_id == work_id && record.revision == revision)
+        // A valid record: same Work Item and commit, and only guards from the
+        // effective set. [[RFC-0001:C-PASS-RECORD]]
+        read_record(&checkout.root.join(relative)).is_ok_and(|record| {
+            record.work_id == work_id
+                && record.revision == revision
+                && record.guards.iter().all(|guard| effective.contains(guard))
+        })
     };
     Ok(differences
         .iter()

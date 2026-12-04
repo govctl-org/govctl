@@ -108,7 +108,14 @@ fn verify_pass_record(
         Err(err) => return Ok(checkout_diagnostics(err, work_id)),
     };
     let revision = super::pass_record::current_revision(&checkout).to_string();
-    match super::pass_record::matches_revision(&checkout, work_id, &revision, Some(record_path)) {
+    let full_effective = verification::effective_required_guard_ids(config, &work_item);
+    match super::pass_record::matches_revision(
+        &checkout,
+        work_id,
+        &full_effective,
+        &revision,
+        Some(record_path),
+    ) {
         Ok(true) => {}
         Ok(false) => {
             return Ok(vec![super::pass_record::reject(
@@ -179,7 +186,13 @@ fn verify_pass_record(
         return Ok(diagnostics);
     }
 
-    match super::pass_record::matches_revision(&checkout, work_id, &revision, Some(record_path)) {
+    match super::pass_record::matches_revision(
+        &checkout,
+        work_id,
+        &full_effective,
+        &revision,
+        Some(record_path),
+    ) {
         Ok(true) => {}
         Ok(false) => {
             diagnostics.push(super::pass_record::reject(

@@ -796,6 +796,33 @@ fn records_of_other_guards_inside_the_checkout_do_not_block_recording_or_closing
         let output = govctl(dir, &["verify", guard, "--work", WORK_ID, "--record", path])?;
         assert!(output.status.success(), "{guard}: {}", text(&output.stderr));
     }
+    // A record naming a guard outside the effective set is not exempt.
+    let revision = head(dir)?;
+    fs::write(
+        dir.join("foreign.toml"),
+        format!(
+            "work_id = \"{WORK_ID}\"\nrevision = \"{revision}\"\nguards = [\"GUARD-NOT-REQUIRED\"]\n"
+        ),
+    )?;
+    let foreign = govctl(
+        dir,
+        &[
+            "work",
+            "move",
+            WORK_ID,
+            "done",
+            "--evidence",
+            "first.toml",
+            "--evidence",
+            "second.toml",
+        ],
+    )?;
+    assert!(
+        !foreign.status.success(),
+        "a record with an outside guard must block closing"
+    );
+    fs::remove_file(dir.join("foreign.toml"))?;
+
     // An unrelated change is still a difference.
     fs::write(dir.join("stray.txt"), "not a record")?;
     let blocked = govctl(
