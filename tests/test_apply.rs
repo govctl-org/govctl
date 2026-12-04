@@ -699,6 +699,24 @@ fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestR
     fs::write(&corrupt, "not = = toml")?;
     let _ = fs::remove_file(dir.join(".govctl/gov.lock"));
 
+    let registry_files = |root: &Path| -> Vec<String> {
+        let mut found = Vec::new();
+        let mut stack = vec![root.to_path_buf()];
+        while let Some(next) = stack.pop() {
+            for entry in fs::read_dir(&next).into_iter().flatten().flatten() {
+                let path = entry.path();
+                if path.is_dir() {
+                    stack.push(path);
+                } else {
+                    let content = fs::read_to_string(&path).unwrap_or_default();
+                    found.push(format!("{}={content}", path.display()));
+                }
+            }
+        }
+        found.sort();
+        found
+    };
+    let registry_before = registry_files(Path::new(registry));
     let before = snapshot(dir)?;
     fs::write(
         dir.join("b.toml"),
@@ -710,6 +728,11 @@ fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestR
     assert!(
         corrupt.exists(),
         "a dry run does not quarantine registry records"
+    );
+    assert_eq!(
+        registry_files(Path::new(registry)),
+        registry_before,
+        "a dry run changes no shared coordination state"
     );
     Ok(())
 }
