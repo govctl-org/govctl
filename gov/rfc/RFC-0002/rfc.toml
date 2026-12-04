@@ -3,7 +3,7 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.9.0"
+version = "4.10.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "2885b1f0afa6773442f63828331fb0aa82146b23da4f94e178c093f02870276f"
+signature = "d5200f9e6b523fabfd73beed82b1c6b2fd9f1a36e650962896851e037fc42233"
 
 [[sections]]
 title = "Summary"
@@ -60,6 +60,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.10.0"
+date = "2026-12-05"
+notes = "Complete global command list"
+changed = ["C-GLOBAL-COMMANDS lists every top-level command, adding export, import, claim, and tui, and requires commands defined in other RFCs to be listed there"]
 
 [[changelog]]
 version = "4.9.0"

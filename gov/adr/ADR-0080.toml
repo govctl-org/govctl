@@ -2,7 +2,7 @@
 
 [govctl]
 id = "ADR-0080"
-title = "Adapters write tracker-owned values through one apply command"
+title = "Adapters write tracker-owned values through one import command"
 status = "accepted"
 date = "2026-12-03"
 refs = [
@@ -13,7 +13,7 @@ tags = ["core"]
 
 [content]
 context = "Under [[ADR-0079]] a tracker owns some values in govctl, such as an externally managed priority facet and links to its items. External facet values must be writable by an adapter but not by ordinary edits; links may be edited either way. Adapter writes must never reach governance fields such as status, criteria, or references."
-decision = "Adapters write tracker-owned values only through `govctl external apply`, which takes a change file, validates all of it, and applies it all or not at all. It can set external facet values and add or remove links, and nothing else; artifact creation and lifecycle transitions stay on the ordinary commands. [[RFC-0011:C-EXTERNAL-APPLY]] defines the behavior."
+decision = "Adapters write tracker-owned values only through `govctl import`, which takes a change file, validates all of it, and applies it all or not at all. It can set external facet values and add or remove links, and nothing else; artifact creation and lifecycle transitions stay on the ordinary commands. [[RFC-0011:C-EXTERNAL-APPLY]] defines the behavior."
 consequences = "An adapter's sync is one validated change that a reviewer can read in a single diff, and a bug in an adapter cannot alter governance fields. The change-file format is a second compatibility surface next to the export, versioned the same way."
 
 [[content.alternatives]]

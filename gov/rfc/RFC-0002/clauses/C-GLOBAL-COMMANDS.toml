@@ -230,6 +230,38 @@ Syntax: `govctl apply <file> [--format <toml|json>] [--dry-run] [-o json]`
 
 Behavior is defined by [[RFC-0002:C-APPLY-COMMAND]].
 
+**16. `govctl export`**
+
+Writes governed state as one versioned JSON document, without writing files.
+
+Syntax: `govctl export -o json`
+
+Behavior is defined by [[RFC-0011:C-EXPORT]].
+
+**17. `govctl import`**
+
+Applies tracker-owned values from an adapter change file.
+
+Syntax: `govctl import <file> [--dry-run]`
+
+Behavior is defined by [[RFC-0011:C-EXTERNAL-APPLY]].
+
+**18. `govctl claim`**
+
+Lists, releases, takes over, and prunes artifact claims across the workspaces of one clone.
+
+Syntax: `govctl claim <list|release|steal|prune> [arguments]`
+
+Behavior is defined by [[RFC-0010:C-ARTIFACT-CLAIM]].
+
+**19. `govctl tui`**
+
+Opens the read-only interactive dashboard.
+
+Syntax: `govctl tui`
+
+Behavior is defined by [[RFC-0007]].
+
 **Rationale:**
 
 These commands are global because they:
@@ -255,11 +287,17 @@ These commands are global because they:
 
 `govctl apply` qualifies because it performs operations on multiple resource types as one unit (criterion 1).
 
+`govctl export` and `govctl import` qualify because they read governed state of every resource type and write tracker-owned values across resource types (criterion 1); they are the two directions of the tracker boundary.
+
+`govctl claim` qualifies because it manages local coordination state across workspaces without becoming a governed resource (criterion 4).
+
+`govctl tui` qualifies because it presents every resource type in one read-only view (criterion 1).
+
 `govctl agent` qualifies because it manages CLI-level integration state for external agent runtimes without becoming a governed artifact resource (criterion 3).
 
 **Future Additions:**
 
-New global commands MAY be added via RFC amendment. They MUST meet at least one criterion:
+New global commands MAY be added via RFC amendment, including amendments to other RFCs; every global command MUST also be listed in this clause, which is the complete set of top-level commands. They MUST meet at least one criterion:
 1. Operate on multiple resource types
 2. Perform project-level initialization or cleanup
 3. Provide meta-information about the CLI itself
