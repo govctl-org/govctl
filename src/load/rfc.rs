@@ -24,35 +24,20 @@ pub fn load_rfcs_with_warnings(
     config: &Config,
 ) -> Result<(Vec<RfcIndex>, Vec<Diagnostic>), LoadError> {
     let rfcs_dir = config.rfc_dir();
-    if !rfcs_dir.exists() {
+    if !crate::staging::exists(&rfcs_dir) {
         return Ok((vec![], vec![]));
     }
 
     let mut rfcs = Vec::new();
     let mut failures = Vec::new();
-    let entries = std::fs::read_dir(&rfcs_dir).map_err(|e| LoadError::Io {
+    let entries = crate::staging::read_dir_paths(&rfcs_dir).map_err(|e| LoadError::Io {
         file: rfcs_dir.display().to_string(),
         action: "read RFC directory",
         message: e.to_string(),
     })?;
 
-    for entry in entries {
-        // An unreadable entry is one more failure; it must not discard the
-        // failures already collected.
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(err) => {
-                failures.push(Diagnostic::io_error(
-                    "read RFC directory entry",
-                    err,
-                    rfcs_dir.display().to_string(),
-                ));
-                continue;
-            }
-        };
-
-        let path = entry.path();
-        if !path.is_dir() {
+    for path in entries {
+        if !crate::staging::is_dir(&path) {
             continue;
         }
         if let Err(diagnostic) = reject_legacy_json_in_rfc_dir(config, &path) {
@@ -172,7 +157,7 @@ fn resolve_clause_reference(
     }
 
     let path = rfc_dir.join(path);
-    let resolved = std::fs::canonicalize(&path).map_err(|err| {
+    let resolved = crate::staging::canonicalize(&path).map_err(|err| {
         if err.kind() == std::io::ErrorKind::NotFound {
             invalid_clause_path(rfc_path, reference)
         } else {
@@ -183,7 +168,7 @@ fn resolve_clause_reference(
             }
         }
     })?;
-    if !resolved.is_file() || !resolved.starts_with(resolved_rfc_dir) {
+    if !crate::staging::is_file(&resolved) || !resolved.starts_with(resolved_rfc_dir) {
         return Err(invalid_clause_path(rfc_path, reference));
     }
     Ok(path)
@@ -197,7 +182,7 @@ fn invalid_clause_path(rfc_path: &Path, reference: &str) -> LoadError {
 }
 
 fn canonicalize_path(path: &Path, action: &'static str) -> Result<PathBuf, LoadError> {
-    std::fs::canonicalize(path).map_err(|err| LoadError::Io {
+    crate::staging::canonicalize(path).map_err(|err| LoadError::Io {
         file: path.display().to_string(),
         action,
         message: err.to_string(),
@@ -230,7 +215,7 @@ pub(crate) fn validate_clause_storage_path(config: &Config, path: &Path) -> Resu
         .ok_or_else(|| invalid_clause_path(path, &path.display().to_string()))?;
     let rfc_dir = config.rfc_dir().join(rfc_component.as_os_str());
     let resolved_rfc_dir = canonicalize_path(&rfc_dir, "resolve RFC directory")?;
-    let resolved_target = match std::fs::canonicalize(path) {
+    let resolved_target = match crate::staging::canonicalize(path) {
         Ok(resolved) => resolved,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             match std::fs::symlink_metadata(path) {
@@ -270,7 +255,7 @@ fn clause_directory_paths(
     rfc_path: &Path,
 ) -> Result<Vec<PathBuf>, LoadError> {
     let clauses_dir = rfc_dir.join("clauses");
-    if !clauses_dir.exists() {
+    if !crate::staging::exists(&clauses_dir) {
         return Ok(vec![]);
     }
     canonicalize_contained(
@@ -281,19 +266,13 @@ fn clause_directory_paths(
         "resolve clause directory",
     )?;
 
-    let entries = std::fs::read_dir(&clauses_dir).map_err(|err| LoadError::Io {
+    let entries = crate::staging::read_dir_paths(&clauses_dir).map_err(|err| LoadError::Io {
         file: clauses_dir.display().to_string(),
         action: "read clause directory",
         message: err.to_string(),
     })?;
     let mut paths = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|err| LoadError::Io {
-            file: clauses_dir.display().to_string(),
-            action: "read clause directory entry",
-            message: err.to_string(),
-        })?;
-        let path = entry.path();
+    for path in entries {
         if crate::model::artifact_kind::is_artifact_file(&path) {
             canonicalize_contained(
                 &path,
@@ -335,22 +314,22 @@ pub(super) fn load_clause_file(config: &Config, path: &Path) -> Result<ClauseEnt
 
 pub fn find_rfc_toml(config: &Config, rfc_id: &str) -> Option<PathBuf> {
     let path = config.rfc_source_path(rfc_id, "toml");
-    path.exists().then_some(path)
+    crate::staging::exists(&path).then_some(path)
 }
 
 pub fn find_clause_toml(config: &Config, clause_id: &str) -> Option<PathBuf> {
     let (rfc_id, clause_name) = split_clause_id(clause_id)?;
     let clause_path = config.clause_source_path(rfc_id, clause_name, "toml");
-    clause_path.exists().then_some(clause_path)
+    crate::staging::exists(&clause_path).then_some(clause_path)
 }
 
 pub fn reject_legacy_json_storage(config: &Config) -> DiagnosticResult<()> {
     let rfc_root = config.rfc_dir();
-    if !rfc_root.exists() {
+    if !crate::staging::exists(&rfc_root) {
         return Ok(());
     }
 
-    let entries = std::fs::read_dir(&rfc_root).map_err(|err| {
+    let entries = crate::staging::read_dir_paths(&rfc_root).map_err(|err| {
         Diagnostic::io_error(
             "read RFC directory for legacy JSON scan",
             err,
@@ -358,16 +337,9 @@ pub fn reject_legacy_json_storage(config: &Config) -> DiagnosticResult<()> {
         )
     })?;
     let mut dirs = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|err| {
-            Diagnostic::io_error(
-                "read RFC directory entry for legacy JSON scan",
-                err,
-                config.display_string(&rfc_root),
-            )
-        })?;
-        if entry.path().is_dir() {
-            dirs.push(entry.path());
+    for path in entries {
+        if crate::staging::is_dir(&path) {
+            dirs.push(path);
         }
     }
     dirs.sort();
@@ -380,16 +352,16 @@ pub fn reject_legacy_json_storage(config: &Config) -> DiagnosticResult<()> {
 
 fn reject_legacy_json_in_rfc_dir(config: &Config, rfc_dir: &Path) -> DiagnosticResult<()> {
     let rfc_json = rfc_dir.join("rfc.json");
-    if rfc_json.exists() {
+    if crate::staging::exists(&rfc_json) {
         return Err(legacy_json_diagnostic(config, &rfc_json));
     }
 
     let clauses_dir = rfc_dir.join("clauses");
-    if !clauses_dir.exists() {
+    if !crate::staging::exists(&clauses_dir) {
         return Ok(());
     }
 
-    let entries = std::fs::read_dir(&clauses_dir).map_err(|err| {
+    let entries = crate::staging::read_dir_paths(&clauses_dir).map_err(|err| {
         Diagnostic::io_error(
             "read clause directory for legacy JSON scan",
             err,
@@ -397,15 +369,7 @@ fn reject_legacy_json_in_rfc_dir(config: &Config, rfc_dir: &Path) -> DiagnosticR
         )
     })?;
     let mut clauses = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|err| {
-            Diagnostic::io_error(
-                "read clause directory entry for legacy JSON scan",
-                err,
-                config.display_string(&clauses_dir),
-            )
-        })?;
-        let path = entry.path();
+    for path in entries {
         if !crate::model::artifact_kind::is_hidden(&path)
             && path.extension().and_then(|ext| ext.to_str()) == Some("json")
         {
@@ -429,7 +393,7 @@ fn legacy_json_diagnostic(config: &Config, path: &Path) -> Diagnostic {
 }
 
 fn read_source_file(path: &Path, action: &'static str) -> Result<String, LoadError> {
-    std::fs::read_to_string(path).map_err(|e| LoadError::Io {
+    crate::staging::read_to_string(path).map_err(|e| LoadError::Io {
         file: path.display().to_string(),
         action,
         message: e.to_string(),
@@ -515,5 +479,5 @@ fn valid_clause_name(id: &str) -> bool {
 
 fn find_rfc_in_dir(dir: &Path) -> Option<PathBuf> {
     let toml = dir.join("rfc.toml");
-    toml.exists().then_some(toml)
+    crate::staging::exists(&toml).then_some(toml)
 }

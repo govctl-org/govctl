@@ -119,3 +119,21 @@ pub fn read_dir_paths(dir: &Path) -> io::Result<Vec<PathBuf>> {
     paths.sort();
     Ok(paths)
 }
+
+/// `fs::canonicalize`, also resolving a path that only an earlier operation
+/// created, as the path it will have in the project.
+pub fn canonicalize(path: &Path) -> io::Result<PathBuf> {
+    match std::fs::canonicalize(path) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => {
+            let (Some(staging), Some(shadow)) = (active(), staged(path)) else {
+                return Err(err);
+            };
+            let resolved = std::fs::canonicalize(&shadow)?;
+            let dir = std::fs::canonicalize(&staging.dir)?;
+            let relative = resolved.strip_prefix(&dir).map_err(|_| err)?;
+            let root = std::fs::canonicalize(&staging.roots[0])?;
+            Ok(root.join(relative))
+        }
+        result => result,
+    }
+}
