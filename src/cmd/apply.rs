@@ -3,18 +3,21 @@
 //!
 //! Each operation runs as a child govctl process whose artifact reads and
 //! writes go through a staging directory (see `crate::staging`), so later
-//! operations see earlier changes while the project stays untouched. The
-//! resulting state is validated with `govctl check` in the same staging view,
-//! and only then are the staged files written to the project, all or nothing.
+//! operations see earlier changes while the project stays untouched. Children
+//! only read the shared coordination registry. The resulting state is
+//! validated with `govctl check` in the same staging view; only then are the
+//! staged files written to the project, all or nothing, after which the batch's
+//! ID reservations, claims, and Work Item presence are recorded.
 
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
 use crate::write::WriteOp;
-use clap::CommandFactory;
+use clap::{ArgAction, CommandFactory};
 use serde_json::{Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 /// Batch file versions this binary applies.
 pub const SUPPORTED_FORMAT_VERSION: u64 = 1;
@@ -40,7 +43,26 @@ const LIFECYCLE: &[&str] = &[
     "adr supersede",
     "work move",
 ];
+/// RFC lifecycle commands that hold an artifact claim. [[RFC-0010:C-ARTIFACT-CLAIM]]
+const CLAIMING: &[&str] = &[
+    "rfc finalize",
+    "rfc advance",
+    "rfc bump",
+    "rfc deprecate",
+    "rfc supersede",
+];
 const FORBIDDEN_KEYS: &[&str] = &["config", "dry-run", "dry_run", "stdin", "help"];
+/// Arguments whose value is an artifact ID, where `@label` is resolved.
+const ID_ARGUMENTS: &[&str] = &["id", "file_or_id", "by"];
+/// Edit paths whose values are artifact IDs, where `@label` is resolved.
+const ID_PATHS: &[&str] = &[
+    "refs",
+    "depends_on",
+    "superseded_by",
+    "supersedes",
+    "verification.required_guards",
+    "guards",
+];
 
 fn invalid(message: impl Into<String>, location: &str) -> Diagnostic {
     Diagnostic::new(DiagnosticCode::E1111ApplyBatchInvalid, message, location)
@@ -56,19 +78,50 @@ pub fn apply(
     let location = file.display().to_string();
     let batch = read_batch(file, format, &location)?;
     let ops = validate_batch(&batch, &location)?;
-    let project_root = project_root(config);
+    let project_root = absolute(&project_root(config));
+    let config_path = absolute(&config.config_path());
 
-    let staging = tempfile::Builder::new()
-        .prefix("apply-")
-        .tempdir_in(staging_parent(config)?)
-        .map_err(|err| Diagnostic::io_error("create staging directory", err, &location))?;
+    // A dry run keeps the project view stable like a real run, without
+    // creating the lock file. [[RFC-0002:C-APPLY-COMMAND]]
+    let _preview_lock = if op.is_preview() && crate::lock::gov_lock_path(config).exists() {
+        Some(crate::lock::acquire_gov_lock(config)?)
+    } else {
+        None
+    };
+    // A dry run stages outside the project, so it leaves nothing behind.
+    let staging = if op.is_preview() {
+        tempfile::Builder::new().prefix("govctl-apply-").tempdir()
+    } else {
+        tempfile::Builder::new()
+            .prefix("apply-")
+            .tempdir_in(staging_parent(&project_root)?)
+    }
+    .map_err(|err| Diagnostic::io_error("create staging directory", err, &location))?;
+    let staging_dir = absolute(staging.path());
+    let child = Child {
+        config_path: &config_path,
+        staging: &staging_dir,
+        root: &project_root,
+    };
 
     let mut labels: BTreeMap<String, String> = BTreeMap::new();
+    let mut claimed: BTreeSet<String> = BTreeSet::new();
     for (index, operation) in ops.iter().enumerate() {
         let position = index + 1;
+        let command = operation["command"].as_str().unwrap_or_default();
+        let before = staged_files(&staging_dir, &location)?;
+        // A pass record describes a clean checkout; it cannot vouch for a Work
+        // Item the batch has already changed.
+        if command == "work move" && operation.contains_key("evidence") && !before.is_empty() {
+            return Err(invalid(
+                format!(
+                    "Operation {position}: work move with evidence must come before any other change in the batch"
+                ),
+                &location,
+            ));
+        }
         let argv = operation_argv(operation, &labels, position, &location)?;
-        let before = staged_files(staging.path());
-        let result = run_child(config, staging.path(), &project_root, &argv, op)?;
+        let result = child.run(&argv)?;
         if !result.status.success() {
             return Err(invalid(
                 format!(
@@ -79,28 +132,28 @@ pub fn apply(
                 &location,
             ));
         }
-        if !output_json {
-            print!("{}", String::from_utf8_lossy(&result.stdout));
-        }
+        forward(&result, output_json);
         if let Some(label) = operation.get("label").and_then(Value::as_str) {
-            let created = created_id(staging.path(), &before, &argv).ok_or_else(|| {
-                invalid(
-                    format!("Operation {position} created no artifact for label '{label}'"),
-                    &location,
-                )
-            })?;
+            let created =
+                created_id(&staging_dir, &before, &argv, &location)?.ok_or_else(|| {
+                    invalid(
+                        format!("Operation {position} created no artifact for label '{label}'"),
+                        &location,
+                    )
+                })?;
             labels.insert(label.to_string(), created);
+        }
+        if CLAIMING.contains(&command) {
+            for key in ["id", "by"] {
+                if let Some(id) = operation.get(key).and_then(Value::as_str) {
+                    claimed.insert(resolve_label(id, &labels, position, &location)?);
+                }
+            }
         }
     }
 
     // [[RFC-0002:C-APPLY-COMMAND]]: validate the resulting project before writing.
-    let check = run_child(
-        config,
-        staging.path(),
-        &project_root,
-        &["check".to_string()],
-        op,
-    )?;
+    let check = child.run(&["check".to_string()])?;
     if !check.status.success() {
         return Err(invalid(
             format!(
@@ -111,13 +164,25 @@ pub fn apply(
         ));
     }
 
-    let files = staged_files(staging.path());
+    let files = staged_files(&staging_dir, &location)?;
     let changed: Vec<String> = files
         .iter()
         .filter_map(|relative| artifact_id(relative))
         .collect();
     if !op.is_preview() {
-        commit(staging.path(), &project_root, &files)?;
+        let statuses = work_statuses(&project_root, &files);
+        let created = files
+            .iter()
+            .filter(|relative| !project_root.join(relative).exists())
+            .cloned()
+            .collect::<Vec<_>>();
+        commit(
+            &staging_dir,
+            &project_root,
+            &files,
+            &staged_dirs(&staging_dir, &location)?,
+        )?;
+        record_shared_state(config, &project_root, &created, &claimed, &statuses);
     }
 
     if output_json {
@@ -141,6 +206,10 @@ pub fn apply(
     Ok(vec![])
 }
 
+fn absolute(path: &Path) -> PathBuf {
+    std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
 fn project_root(config: &Config) -> PathBuf {
     config
         .gov_root
@@ -149,13 +218,22 @@ fn project_root(config: &Config) -> PathBuf {
         .unwrap_or_else(|| config.gov_root.clone())
 }
 
-/// Staging lives under the project's ignored `.govctl/` directory.
-fn staging_parent(config: &Config) -> DiagnosticResult<PathBuf> {
-    let dir = project_root(config).join(".govctl").join("apply");
+/// Real runs stage under the project's ignored `.govctl/` directory.
+fn staging_parent(root: &Path) -> DiagnosticResult<PathBuf> {
+    let dir = root.join(".govctl").join("apply");
     std::fs::create_dir_all(&dir).map_err(|err| {
         Diagnostic::io_error("create staging directory", err, dir.display().to_string())
     })?;
     Ok(dir)
+}
+
+/// Pass a successful child's output through: its messages to stdout unless
+/// JSON was requested, and its warnings to stderr always.
+fn forward(result: &std::process::Output, output_json: bool) {
+    if !output_json {
+        let _ = std::io::stdout().write_all(&result.stdout);
+    }
+    let _ = std::io::stderr().write_all(&result.stderr);
 }
 
 fn read_batch(file: &Path, format: Option<BatchFormat>, location: &str) -> DiagnosticResult<Value> {
@@ -288,6 +366,43 @@ fn validate_batch<'a>(
     Ok(ops)
 }
 
+fn resolve_label(
+    value: &str,
+    labels: &BTreeMap<String, String>,
+    position: usize,
+    location: &str,
+) -> DiagnosticResult<String> {
+    match value.strip_prefix('@') {
+        Some(label) if !label.is_empty() => labels.get(label).cloned().ok_or_else(|| {
+            invalid(
+                format!("Operation {position}: '@{label}' does not name an earlier label"),
+                location,
+            )
+        }),
+        _ => Ok(value.to_string()),
+    }
+}
+
+/// Find the clap argument a batch key names: an option by its long name, a
+/// positional argument by the name `--help` shows (or its internal name).
+fn find_argument<'c>(command: &'c clap::Command, key: &str) -> Option<&'c clap::Arg> {
+    command
+        .get_arguments()
+        .find(|arg| match (arg.get_index(), arg.get_long()) {
+            (Some(_), _) => {
+                let normalized = key.replace('-', "_");
+                arg.get_id().as_str() == normalized
+                    || arg
+                        .get_value_names()
+                        .into_iter()
+                        .flatten()
+                        .any(|name| name.as_str().to_lowercase().replace('-', "_") == normalized)
+            }
+            (None, Some(long)) => long == key,
+            (None, None) => false,
+        })
+}
+
 /// The child process arguments for one operation: options first (as
 /// `--name=value`, so values that start with `-` stay values), then `--` and
 /// the positional arguments in their declared order.
@@ -314,31 +429,16 @@ fn operation_argv(
                 location,
             )
         })?;
-    } // Positional indices are assigned when the command is built.
+    }
+    // Positional indices are assigned when the command is built.
     command.build();
-
-    let resolve = |value: &str| -> DiagnosticResult<String> {
-        match value.strip_prefix('@') {
-            Some(label) if !label.is_empty() && !label.starts_with('@') => {
-                labels.get(label).cloned().ok_or_else(|| {
-                    invalid(
-                        format!("Operation {position}: '@{label}' does not name an earlier label"),
-                        location,
-                    )
-                })
-            }
-            _ => Ok(value.to_string()),
-        }
-    };
-    let scalar = |value: &Value| -> DiagnosticResult<String> {
-        match value {
-            Value::String(text) => resolve(text),
-            Value::Number(number) => Ok(number.to_string()),
-            _ => Err(invalid(
-                format!("Operation {position}: unsupported argument value {value}"),
-                location,
-            )),
-        }
+    let label_values = |key: &str| {
+        ID_ARGUMENTS.contains(&key)
+            || (["set", "add", "remove"].contains(&key)
+                && operation
+                    .get("path")
+                    .and_then(Value::as_str)
+                    .is_some_and(|path| ID_PATHS.contains(&path.split('[').next().unwrap_or(path))))
     };
 
     let mut options = Vec::new();
@@ -347,51 +447,59 @@ fn operation_argv(
         if key == "command" || key == "label" {
             continue;
         }
-        let arg = command
-            .get_arguments()
-            .find(|arg| {
-                // A positional argument's documented name is the one --help shows.
-                let key = key.replace('-', "_");
-                arg.get_id().as_str() == key
-                    || arg.get_long() == Some(key.replace('_', "-").as_str())
-                    || arg.get_value_names().into_iter().flatten().any(|name| {
-                        arg.get_index().is_some()
-                            && name.as_str().to_lowercase().replace('-', "_") == key
-                    })
-            })
-            .ok_or_else(|| {
-                invalid(
-                    format!(
-                        "Operation {position}: '{}' does not accept '{key}'",
-                        words.join(" ")
-                    ),
-                    location,
-                )
-            })?;
+        let name = words.join(" ");
+        let reject = |why: &str| invalid(format!("Operation {position}: {why}"), location);
+        let arg = find_argument(&command, key)
+            .ok_or_else(|| reject(&format!("'{name}' does not accept '{key}'")))?;
         if arg.is_global_set() {
-            return Err(invalid(
-                format!("Operation {position}: '{key}' cannot appear in a batch"),
-                location,
-            ));
+            return Err(reject(&format!("'{key}' cannot appear in a batch")));
         }
-        let values: Vec<String> = match value {
-            Value::Array(items) => items.iter().map(&scalar).collect::<DiagnosticResult<_>>()?,
-            Value::Bool(_) => Vec::new(),
-            other => vec![scalar(other)?],
+        let is_flag = matches!(arg.get_action(), ArgAction::SetTrue | ArgAction::SetFalse);
+        let takes_many = matches!(arg.get_action(), ArgAction::Append)
+            || arg
+                .get_num_args()
+                .is_some_and(|range| range.max_values() > 1);
+        let scalar = |item: &Value| -> DiagnosticResult<String> {
+            let text = match item {
+                Value::String(text) => text.clone(),
+                Value::Number(number) => number.to_string(),
+                other => return Err(reject(&format!("'{key}' takes text, not {other}"))),
+            };
+            if label_values(key) {
+                resolve_label(&text, labels, position, location)
+            } else {
+                Ok(text)
+            }
+        };
+        let values: Vec<String> = match (value, is_flag) {
+            (Value::Bool(_), true) => Vec::new(),
+            (_, true) => {
+                return Err(reject(&format!(
+                    "'{key}' is a flag and takes true or false"
+                )));
+            }
+            (Value::Bool(_), false) => {
+                return Err(reject(&format!("'{key}' takes a value, not true or false")));
+            }
+            (Value::Array(items), false) if takes_many => {
+                items.iter().map(&scalar).collect::<DiagnosticResult<_>>()?
+            }
+            (Value::Array(_), false) => {
+                return Err(reject(&format!("'{key}' takes one value, not a list")));
+            }
+            (other, false) => vec![scalar(other)?],
         };
         match (arg.get_index(), arg.get_long()) {
             (Some(index), _) => positionals.entry(index).or_default().extend(values),
-            (None, Some(long)) => match value {
-                Value::Bool(true) => options.push(format!("--{long}")),
-                Value::Bool(false) => {}
-                _ => options.extend(values.into_iter().map(|value| format!("--{long}={value}"))),
-            },
-            (None, None) => {
-                return Err(invalid(
-                    format!("Operation {position}: '{key}' cannot be given by name"),
-                    location,
-                ));
+            (None, Some(long)) if is_flag => {
+                if value.as_bool() == Some(true) {
+                    options.push(format!("--{long}"));
+                }
             }
+            (None, Some(long)) => {
+                options.extend(values.into_iter().map(|value| format!("--{long}={value}")))
+            }
+            (None, None) => return Err(reject(&format!("'{key}' cannot be given by name"))),
         }
     }
     let mut argv = words;
@@ -401,54 +509,86 @@ fn operation_argv(
     Ok(argv)
 }
 
-fn run_child(
-    config: &Config,
-    staging: &Path,
-    root: &Path,
-    argv: &[String],
-    op: WriteOp,
-) -> DiagnosticResult<std::process::Output> {
-    let exe = std::env::current_exe()
-        .map_err(|err| Diagnostic::io_error("locate govctl", err, "govctl"))?;
-    let mut command = Command::new(exe);
-    if op.is_preview() {
-        command.env(crate::staging::PREVIEW_ENV, "1");
-    }
-    command
-        .arg("--config")
-        .arg(config.config_path())
-        .args(argv)
-        .current_dir(root)
-        .env(crate::staging::STAGING_ENV, staging)
-        .env(crate::staging::ROOT_ENV, root)
-        .env("NO_COLOR", "1")
-        .output()
-        .map_err(|err| Diagnostic::io_error("run batch operation", err, argv.join(" ")))
+/// How batch operations run: from the caller's working directory, with
+/// absolute paths, no standard input, and the staging environment.
+struct Child<'a> {
+    config_path: &'a Path,
+    staging: &'a Path,
+    root: &'a Path,
 }
 
-/// Project-relative paths of every file in the staging directory.
-fn staged_files(staging: &Path) -> Vec<PathBuf> {
-    fn walk(dir: &Path, base: &Path, out: &mut Vec<PathBuf>) {
-        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            if path.is_dir() {
-                walk(&path, base, out);
-            } else if let Ok(relative) = path.strip_prefix(base) {
-                out.push(relative.to_path_buf());
-            }
+impl Child<'_> {
+    fn run(&self, argv: &[String]) -> DiagnosticResult<std::process::Output> {
+        let exe = std::env::current_exe()
+            .map_err(|err| Diagnostic::io_error("locate govctl", err, "govctl"))?;
+        Command::new(exe)
+            .arg("--config")
+            .arg(self.config_path)
+            .args(argv)
+            .stdin(Stdio::null())
+            .env(crate::staging::STAGING_ENV, self.staging)
+            .env(crate::staging::ROOT_ENV, self.root)
+            .env("NO_COLOR", "1")
+            .output()
+            .map_err(|err| Diagnostic::io_error("run batch operation", err, argv.join(" ")))
+    }
+}
+
+fn walk(
+    dir: &Path,
+    base: &Path,
+    files: &mut Vec<PathBuf>,
+    dirs: &mut Vec<PathBuf>,
+    location: &str,
+) -> DiagnosticResult<()> {
+    let entries = std::fs::read_dir(dir)
+        .map_err(|err| Diagnostic::io_error("read staging directory", err, location))?;
+    for entry in entries {
+        let entry =
+            entry.map_err(|err| Diagnostic::io_error("read staging directory", err, location))?;
+        let path = entry.path();
+        let relative = path
+            .strip_prefix(base)
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        if path.is_dir() {
+            dirs.push(relative);
+            walk(&path, base, files, dirs, location)?;
+        } else {
+            files.push(relative);
         }
     }
-    let mut files = Vec::new();
-    walk(staging, staging, &mut files);
+    Ok(())
+}
+
+/// Project-relative paths of every file in the staging directory. Any read
+/// error aborts the batch rather than committing part of it.
+fn staged_files(staging: &Path, location: &str) -> DiagnosticResult<Vec<PathBuf>> {
+    let (mut files, mut dirs) = (Vec::new(), Vec::new());
+    walk(staging, staging, &mut files, &mut dirs, location)?;
     files.sort();
-    files
+    Ok(files)
+}
+
+/// Project-relative paths of every directory in the staging directory, so
+/// empty ones (such as a new RFC's `clauses/`) are committed too.
+fn staged_dirs(staging: &Path, location: &str) -> DiagnosticResult<Vec<PathBuf>> {
+    let (mut files, mut dirs) = (Vec::new(), Vec::new());
+    walk(staging, staging, &mut files, &mut dirs, location)?;
+    dirs.sort();
+    Ok(dirs)
 }
 
 /// The ID of the artifact a `new` operation created: the new artifact file of
 /// the operation's resource kind.
-fn created_id(staging: &Path, before: &[PathBuf], argv: &[String]) -> Option<String> {
-    let resource = argv.first()?.as_str();
-    staged_files(staging)
+fn created_id(
+    staging: &Path,
+    before: &[PathBuf],
+    argv: &[String],
+    location: &str,
+) -> DiagnosticResult<Option<String>> {
+    let resource = argv.first().map(String::as_str).unwrap_or_default();
+    Ok(staged_files(staging, location)?
         .into_iter()
         .filter(|path| !before.contains(path))
         .filter_map(|path| artifact_id(&path).map(|id| (path, id)))
@@ -458,13 +598,13 @@ fn created_id(staging: &Path, before: &[PathBuf], argv: &[String]) -> Option<Str
             "adr" => id.starts_with("ADR-"),
             "work" => id.starts_with("WI-"),
             "guard" => id.starts_with("GUARD-"),
-            "conformance" => {
-                path.starts_with("gov/conformance")
-                    || path.components().any(|c| c.as_os_str() == "conformance")
-            }
+            "conformance" => path
+                .parent()
+                .and_then(Path::file_name)
+                .is_some_and(|name| name == "conformance"),
             _ => false,
         })
-        .map(|(_, id)| id)
+        .map(|(_, id)| id))
 }
 
 /// The artifact ID a governed file holds, from its ID-based path.
@@ -488,26 +628,134 @@ fn artifact_id(relative: &Path) -> Option<String> {
     None
 }
 
-/// Write every staged file to the project, restoring all of them if any write
-/// fails.
-fn commit(staging: &Path, root: &Path, files: &[PathBuf]) -> DiagnosticResult<()> {
+/// Write every staged file and directory to the project, restoring all of
+/// them if any write fails.
+fn commit(
+    staging: &Path,
+    root: &Path,
+    files: &[PathBuf],
+    dirs: &[PathBuf],
+) -> DiagnosticResult<()> {
     let targets: Vec<PathBuf> = files.iter().map(|relative| root.join(relative)).collect();
     let target_refs: Vec<&Path> = targets.iter().map(PathBuf::as_path).collect();
-    crate::write::with_file_transaction(&target_refs, WriteOp::Execute, || {
+    let mut created_dirs: Vec<PathBuf> = Vec::new();
+    let result = crate::write::with_file_transaction(&target_refs, WriteOp::Execute, || {
+        for relative in dirs {
+            let dir = root.join(relative);
+            if !dir.exists() {
+                std::fs::create_dir_all(&dir).map_err(|err| {
+                    Diagnostic::io_error("create directory", err, dir.display().to_string())
+                })?;
+                created_dirs.push(dir);
+            }
+        }
         for (relative, target) in files.iter().zip(&targets) {
             let staged = staging.join(relative);
             let content = std::fs::read_to_string(&staged).map_err(|err| {
                 Diagnostic::io_error("read staged file", err, staged.display().to_string())
             })?;
-            if let Some(parent) = target.parent() {
-                std::fs::create_dir_all(parent).map_err(|err| {
-                    Diagnostic::io_error("create directory", err, parent.display().to_string())
-                })?;
-            }
             crate::write::write_file(target, &content, WriteOp::Execute, None)?;
         }
         Ok(())
-    })
+    });
+    if result.is_err() {
+        // Files are restored by the transaction; remove directories it created.
+        for dir in created_dirs.iter().rev() {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+    result
+}
+
+/// Work Item status and title in the project before the commit and in staging
+/// after it, for every staged Work Item: `(id, before, after, title)`.
+fn work_statuses(
+    root: &Path,
+    files: &[PathBuf],
+) -> Vec<(String, Option<String>, Option<String>, String)> {
+    let read = |path: &Path| -> Option<(String, String)> {
+        let value: toml::Value = toml::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
+        let govctl = value.get("govctl")?;
+        Some((
+            govctl.get("status")?.as_str()?.to_string(),
+            govctl
+                .get("title")
+                .and_then(toml::Value::as_str)
+                .unwrap_or_default()
+                .to_string(),
+        ))
+    };
+    files
+        .iter()
+        .filter(|relative| artifact_id(relative).is_some_and(|id| id.starts_with("WI-")))
+        .filter_map(|relative| {
+            let id = artifact_id(relative)?;
+            let before = read(&root.join(relative)).map(|(status, _)| status);
+            Some((id, before, None, relative.display().to_string()))
+        })
+        .collect()
+}
+
+/// Record the batch's shared coordination state once its files are written:
+/// reservations for the IDs it created, claims for RFCs whose lifecycle it
+/// changed, and presence for Work Items that entered or left `active`.
+/// [[RFC-0010:C-ID-RESERVATION]] [[RFC-0010:C-ARTIFACT-CLAIM]] [[RFC-0010:C-PRESENCE]]
+fn record_shared_state(
+    config: &Config,
+    root: &Path,
+    created: &[PathBuf],
+    claimed: &BTreeSet<String>,
+    statuses: &[(String, Option<String>, Option<String>, String)],
+) {
+    let mut warnings = Vec::new();
+    let mut reservations = crate::registry::ReservationSession::begin(config, false);
+    for relative in created {
+        if let Some(id) = artifact_id(relative).filter(|id| {
+            ["RFC-", "ADR-", "WI-"]
+                .iter()
+                .any(|prefix| id.starts_with(prefix))
+                && !id.contains(':')
+        }) {
+            reservations.record(&id, &root.join(relative));
+        }
+    }
+    warnings.extend(reservations.into_warnings());
+
+    if !claimed.is_empty() {
+        let mut claims = crate::registry::ClaimSession::begin(config, false);
+        let ids: Vec<&str> = claimed.iter().map(String::as_str).collect();
+        if let Err(diagnostic) = claims.acquire(&ids) {
+            warnings.push(diagnostic);
+        }
+        warnings.extend(claims.into_warnings());
+    }
+
+    let mut presence = crate::registry::PresenceSession::begin(config, false);
+    for (id, before, _, relative) in statuses {
+        let Ok(text) = std::fs::read_to_string(root.join(relative)) else {
+            continue;
+        };
+        let Ok(value) = toml::from_str::<toml::Value>(&text) else {
+            continue;
+        };
+        let govctl = value.get("govctl");
+        let after = govctl
+            .and_then(|g| g.get("status"))
+            .and_then(toml::Value::as_str);
+        let title = govctl
+            .and_then(|g| g.get("title"))
+            .and_then(toml::Value::as_str)
+            .unwrap_or_default();
+        match (before.as_deref() == Some("active"), after == Some("active")) {
+            (false, true) => presence.register(id, title),
+            (true, false) => presence.remove(id),
+            _ => {}
+        }
+    }
+    warnings.extend(presence.into_warnings());
+    for warning in warnings {
+        eprintln!("{warning}");
+    }
 }
 
 #[cfg(test)]
@@ -545,24 +793,24 @@ mod tests {
             std::fs::write(path, "x")
         };
         write("gov/rfc/RFC-0001/rfc.toml")?;
-        let before = staged_files(staging.path());
+        let before = staged_files(staging.path(), "t")?;
         write("gov/rfc/RFC-0001/clauses/C-A.toml")?;
         write("gov/adr/ADR-0001.toml")?;
         let argv = |words: &[&str]| words.iter().map(|w| w.to_string()).collect::<Vec<_>>();
         assert_eq!(
-            created_id(staging.path(), &before, &argv(&["clause", "new"])).as_deref(),
+            created_id(staging.path(), &before, &argv(&["clause", "new"]), "t")?.as_deref(),
             Some("RFC-0001:C-A")
         );
         assert_eq!(
-            created_id(staging.path(), &before, &argv(&["adr", "new"])).as_deref(),
+            created_id(staging.path(), &before, &argv(&["adr", "new"]), "t")?.as_deref(),
             Some("ADR-0001")
         );
         assert_eq!(
-            created_id(staging.path(), &before, &argv(&["rfc", "new"])),
+            created_id(staging.path(), &before, &argv(&["rfc", "new"]), "t")?,
             None
         );
         assert_eq!(
-            created_id(staging.path(), &before, &argv(&["work", "new"])),
+            created_id(staging.path(), &before, &argv(&["work", "new"]), "t")?,
             None
         );
         Ok(())

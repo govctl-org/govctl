@@ -103,7 +103,9 @@ fn atomic_write_create_new(path: &Path, content: &str, output_path: &Path) -> Di
             output_path.display().to_string(),
         ));
     }
-    let staged = crate::staging::write_target(path);
+    let staged = crate::staging::write_target(path).map_err(|err| {
+        Diagnostic::io_error("create file", err, output_path.display().to_string())
+    })?;
     let path = staged.as_path();
     ensure_staging_parent(path, output_path)?;
     // `persist_noclobber` fails on any existing entry, including a dangling
@@ -187,7 +189,9 @@ fn stage_temporary_file(
 // [[RFC-0002:C-LIFECYCLE-VERBS]].
 fn atomic_write_file(path: &Path, content: &str, output_path: &Path) -> DiagnosticResult<()> {
     // [[RFC-0002:C-APPLY-COMMAND]]: inside a batch, writes go to staging.
-    let staged = crate::staging::write_target(path);
+    let staged = crate::staging::write_target(path).map_err(|err| {
+        Diagnostic::io_error("write file", err, output_path.display().to_string())
+    })?;
     let path = staged.as_path();
     ensure_staging_parent(path, output_path)?;
     let (target_path, existing_permissions) = inspect_write_target(path, output_path)?;
@@ -308,7 +312,8 @@ pub fn with_file_transaction<T>(
     let mut targets = HashSet::new();
     let mut snapshots = Vec::new();
     for path in paths {
-        let staged = crate::staging::write_target(path);
+        let staged = crate::staging::write_target(path)
+            .map_err(|err| Diagnostic::io_error("write file", err, path.display().to_string()))?;
         let (target, _) = inspect_write_target(&staged, path)?;
         if !targets.insert(target.clone()) {
             continue;
@@ -391,7 +396,10 @@ pub fn create_dir_all(
     let output_path = display_path.unwrap_or(path);
     match op {
         WriteOp::Execute => {
-            std::fs::create_dir_all(crate::staging::write_target(path)).map_err(|err| {
+            let target = crate::staging::write_target(path).map_err(|err| {
+                Diagnostic::io_error("create directory", err, output_path.display().to_string())
+            })?;
+            std::fs::create_dir_all(target).map_err(|err| {
                 Diagnostic::io_error("create directory", err, output_path.display().to_string())
             })?;
         }

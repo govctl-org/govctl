@@ -279,12 +279,19 @@ impl ReservationSession {
     /// the session is silently inactive. With version control present, any
     /// failure degrades the session and records a warning.
     pub fn begin(config: &Config, preview: bool) -> Self {
-        let preview = preview || crate::staging::is_preview();
         let mut session = Self {
             inner: None,
             warnings: vec![],
         };
-        match open_registry(config, preview) {
+        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation sees live
+        // reservations but writes none; `govctl apply` records them after
+        // the batch commits.
+        let open = if crate::staging::is_active() {
+            open_registry_readonly
+        } else {
+            open_registry
+        };
+        match open(config, preview) {
             OpenOutcome::Inactive => {}
             OpenOutcome::Degraded(reason) => session.degrade(reason, &config.gov_root),
             OpenOutcome::Ready(opened) => {
@@ -358,6 +365,9 @@ impl ReservationSession {
         let Some(active) = &self.inner else {
             return;
         };
+        if crate::staging::is_active() {
+            return;
+        }
         let reservation = Reservation {
             id: id.to_string(),
             workspace: active.repo_root.clone(),
@@ -539,7 +549,11 @@ impl ClaimSession {
     /// Open a claim session for `config`. The inactivity period comes from
     /// `[workspace] claim_ttl_days` (default 7).
     pub fn begin(config: &Config, preview: bool) -> Self {
-        let preview = preview || crate::staging::is_preview();
+        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation checks claims but
+        // acquires none; `govctl apply` acquires them after the batch commits.
+        if crate::staging::is_active() {
+            return Self::open(config, false, open_registry_readonly);
+        }
         Self::open(config, preview, open_registry)
     }
 
@@ -615,6 +629,9 @@ impl ClaimSession {
             {
                 self.release_acquired();
                 return Err(claim_conflict(id, claim, self.ttl));
+            }
+            if crate::staging::is_active() {
+                continue;
             }
             // Free, expired, or already ours: (re)acquire and refresh.
             let claim = Claim {
@@ -947,6 +964,11 @@ impl PresenceSession {
     /// Open a presence session for `config`. The inactivity period is the
     /// same `[workspace] claim_ttl_days` (default 7) that governs claims.
     pub fn begin(config: &Config, preview: bool) -> Self {
+        // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation publishes no
+        // presence; `govctl apply` publishes it after the batch commits.
+        if crate::staging::is_active() {
+            return Self::open(config, false, open_registry_readonly);
+        }
         Self::open(config, preview, open_registry)
     }
 
@@ -1000,6 +1022,9 @@ impl PresenceSession {
     /// [[RFC-0010:C-PRESENCE]]. Advisory: an existing record (from any
     /// workspace) is overwritten, never a conflict.
     pub fn register(&mut self, id: &str, title: &str) {
+        if crate::staging::is_active() {
+            return;
+        }
         let Some((root, repo_root)) = self.handle() else {
             return;
         };
@@ -1019,6 +1044,9 @@ impl PresenceSession {
     /// anywhere, so a record owned by another workspace must not stay live
     /// until expiry — [[RFC-0010:C-PRESENCE]].
     pub fn remove(&mut self, id: &str) {
+        if crate::staging::is_active() {
+            return;
+        }
         let Some((root, _)) = self.handle() else {
             return;
         };

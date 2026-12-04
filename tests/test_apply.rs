@@ -414,3 +414,202 @@ fn standard_input_and_non_string_values_work() -> TestResult {
     assert!(shown.contains("30") && shown.contains("queue"), "{shown}");
     Ok(())
 }
+
+fn govctl_in(
+    cwd: &Path,
+    args: &[&str],
+) -> Result<std::process::Output, Box<dyn std::error::Error>> {
+    Ok(std::process::Command::new(env!("CARGO_BIN_EXE_govctl"))
+        .args(args)
+        .current_dir(cwd)
+        .output()?)
+}
+
+#[test]
+fn claims_are_taken_only_when_the_batch_commits() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    let git = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(dir)
+        .status();
+    if !git.is_ok_and(|status| status.success()) {
+        return Ok(());
+    }
+    let failing = "format_version = 1\n[[ops]]\ncommand = \"rfc new\"\nlabel = \"r\"\ntitle = \"R\"\n[[ops]]\ncommand = \"rfc finalize\"\nid = \"@r\"\nstatus = \"normative\"\n[[ops]]\ncommand = \"work edit\"\nid = \"WI-1999-01-01-001\"\npath = \"description\"\nset = \"x\"\n";
+    fs::write(dir.join("fail.toml"), failing)?;
+    let failed = run_commands(dir, &[&["apply", "fail.toml"]])?;
+    assert!(failed.contains("exit: 1"), "{failed}");
+    let claims = run_commands(dir, &[&["claim", "list"]])?;
+    assert!(
+        !claims.contains("RFC-0001"),
+        "no claim after a failed batch: {claims}"
+    );
+
+    let ok = failing
+        .rsplit_once("[[ops]]")
+        .map(|(head, _)| head)
+        .ok_or("ops")?;
+    fs::write(dir.join("ok.toml"), ok)?;
+    run_commands(dir, &[&["apply", "ok.toml"]])?;
+    let claims = run_commands(dir, &[&["claim", "list"]])?;
+    assert!(
+        claims.contains("RFC-0001"),
+        "the committed batch holds its claim: {claims}"
+    );
+    Ok(())
+}
+
+#[test]
+fn arguments_are_checked_by_kind_and_labels_only_fill_ids() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    fs::write(
+        dir.join("literal.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"work new\"\nlabel = \"w\"\ntitle = \"@oncall rotation\"\ntag = [\"priority:p1\"]\n",
+    )?;
+    let output = run_commands(dir, &[&["apply", "literal.toml", "-o", "json"]])?;
+    let work = json_after(&output)?["created"]["w"]
+        .as_str()
+        .ok_or("w")?
+        .to_string();
+    let title = run_commands(dir, &[&["work", "get", &work, "title"]])?;
+    assert!(title.contains("@oncall rotation"), "{title}");
+
+    let cases = [
+        (
+            "tags.toml",
+            "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = \"T\"\ntags = [\"priority:p1\"]\n",
+            "does not accept 'tags'",
+        ),
+        (
+            "smuggle.toml",
+            &format!(
+                "format_version = 1\n[[ops]]\ncommand = \"work move\"\nfile_or_id = [\"{work}\", \"done\"]\n"
+            ),
+            "takes one value, not a list",
+        ),
+        (
+            "flag.toml",
+            "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = \"T\"\nactive = \"yes\"\n",
+            "is a flag",
+        ),
+        (
+            "value.toml",
+            "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = true\n",
+            "takes a value",
+        ),
+    ];
+    for (name, content, expected) in cases {
+        fs::write(dir.join(name), content)?;
+        let output = run_commands(dir, &[&["apply", name]])?;
+        assert!(
+            output.contains("exit: 1") && output.contains(expected),
+            "{name}: {output}"
+        );
+    }
+    Ok(())
+}
+
+#[test]
+fn confirmation_needs_force_and_evidence_must_come_first() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    run_commands(
+        dir,
+        &[
+            &["rfc", "new", "R"],
+            &["clause", "new", "RFC-0001:C-A", "A"],
+            &["work", "new", "W"],
+        ],
+    )?;
+    fs::write(
+        dir.join("deprecate.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"clause deprecate\"\nid = \"RFC-0001:C-A\"\n",
+    )?;
+    let refused = run_commands(dir, &[&["apply", "deprecate.toml"]])?;
+    assert!(
+        refused.contains("exit: 1") && refused.contains("force = true"),
+        "{refused}"
+    );
+
+    fs::write(
+        dir.join("evidence.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = \"Other\"\n[[ops]]\ncommand = \"work move\"\nfile_or_id = \"x\"\nstatus = \"done\"\nevidence = \"pass.toml\"\n",
+    )?;
+    let late = run_commands(dir, &[&["apply", "evidence.toml"]])?;
+    assert!(
+        late.contains("exit: 1") && late.contains("must come before any other change"),
+        "{late}"
+    );
+    Ok(())
+}
+
+#[test]
+fn batches_run_from_subdirectories_and_never_write_outside_the_project() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    let nested = dir.join("tasks");
+    fs::create_dir_all(&nested)?;
+    fs::write(
+        nested.join("b.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"adr new\"\ntitle = \"From below\"\n",
+    )?;
+    let output = govctl_in(
+        &nested,
+        &["--config", "../gov/config.toml", "apply", "b.toml"],
+    )?;
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(dir.join("gov/adr/ADR-0001.toml").exists());
+
+    let outside = tempfile::tempdir()?;
+    run_commands(dir, &[&["work", "new", "W"]])?;
+    let work = fs::read_dir(dir.join("gov/work"))?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .next()
+        .ok_or("work")?;
+    let copy = outside.path().join(work.file_name().ok_or("name")?);
+    fs::copy(&work, &copy)?;
+    let before = fs::read_to_string(&copy)?;
+    fs::write(
+        dir.join("outside.toml"),
+        format!(
+            "format_version = 1\n[[ops]]\ncommand = \"work move\"\nfile_or_id = '{}'\nstatus = \"active\"\n",
+            copy.display()
+        ),
+    )?;
+    let refused = run_commands(dir, &[&["apply", "outside.toml"]])?;
+    assert!(refused.contains("exit: 1"), "{refused}");
+    assert_eq!(fs::read_to_string(&copy)?, before);
+    Ok(())
+}
+
+#[test]
+fn dry_runs_leave_no_staging_and_new_rfcs_keep_their_clause_directory() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    fs::write(
+        dir.join("rfc.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"rfc new\"\ntitle = \"R\"\n",
+    )?;
+    run_commands(dir, &[&["apply", "rfc.toml", "--dry-run"]])?;
+    assert!(
+        !dir.join(".govctl/apply").exists(),
+        "a dry run stages outside the project"
+    );
+    let applied = run_commands(
+        dir,
+        &[
+            &["apply", "rfc.toml"],
+            &["clause", "new", "RFC-0001:C-A", "A"],
+        ],
+    )?;
+    assert!(!applied.contains("error["), "{applied}");
+    assert!(dir.join("gov/rfc/RFC-0001/clauses/C-A.toml").exists());
+    Ok(())
+}

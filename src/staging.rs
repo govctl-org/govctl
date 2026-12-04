@@ -14,8 +14,6 @@ use std::sync::OnceLock;
 
 pub const STAGING_ENV: &str = "GOVCTL_APPLY_STAGING";
 pub const ROOT_ENV: &str = "GOVCTL_APPLY_ROOT";
-/// Set for the operations of `govctl apply --dry-run`.
-pub const PREVIEW_ENV: &str = "GOVCTL_APPLY_PREVIEW";
 
 struct Staging {
     dir: PathBuf,
@@ -44,12 +42,6 @@ pub fn is_active() -> bool {
     active().is_some()
 }
 
-/// Whether this batch is a dry run: shared coordination state such as ID
-/// reservations must not change.
-pub fn is_preview() -> bool {
-    is_active() && std::env::var_os(PREVIEW_ENV).is_some()
-}
-
 /// The staging location shadowing `path`, when a batch is running and `path`
 /// lies inside the project.
 fn staged(path: &Path) -> Option<PathBuf> {
@@ -62,9 +54,21 @@ fn staged(path: &Path) -> Option<PathBuf> {
         .map(|relative| staging.dir.join(relative))
 }
 
-/// Where a write to `path` goes: its staging location inside a batch.
-pub fn write_target(path: &Path) -> PathBuf {
-    staged(path).unwrap_or_else(|| path.to_path_buf())
+/// Where a write to `path` goes: its staging location inside a batch. A batch
+/// may not write outside the project, because its rollback could not undo it.
+pub fn write_target(path: &Path) -> io::Result<PathBuf> {
+    if !is_active() {
+        return Ok(path.to_path_buf());
+    }
+    staged(path).ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!(
+                "govctl apply cannot write outside the project: {}",
+                path.display()
+            ),
+        )
+    })
 }
 
 fn readable(path: &Path) -> PathBuf {
@@ -106,15 +110,19 @@ pub fn read_dir_paths(dir: &Path) -> io::Result<Vec<PathBuf>> {
         Err(err) if err.kind() == io::ErrorKind::NotFound && staged(dir).is_some() => {}
         Err(err) => return Err(err),
     }
-    if let Some(shadow) = staged(dir)
-        && let Ok(entries) = std::fs::read_dir(&shadow)
-    {
-        found = true;
-        for entry in entries {
-            let path = dir.join(entry?.file_name());
-            if !paths.contains(&path) {
-                paths.push(path);
+    if let Some(shadow) = staged(dir) {
+        match std::fs::read_dir(&shadow) {
+            Ok(entries) => {
+                found = true;
+                for entry in entries {
+                    let path = dir.join(entry?.file_name());
+                    if !paths.contains(&path) {
+                        paths.push(path);
+                    }
+                }
             }
+            Err(err) if err.kind() == io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err),
         }
     }
     if !found {
@@ -143,4 +151,26 @@ pub fn canonicalize(path: &Path) -> io::Result<PathBuf> {
         }
         result => result,
     }
+}
+
+/// Like [`read_dir_paths`], but keeps every readable entry when some entries
+/// cannot be read, for scans that only need a best-effort maximum (ID
+/// allocation). A missing directory yields no entries.
+pub fn read_dir_paths_lossy(dir: &Path) -> Vec<PathBuf> {
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .collect();
+    if let Some(shadow) = staged(dir) {
+        for entry in std::fs::read_dir(shadow).into_iter().flatten().flatten() {
+            let path = dir.join(entry.file_name());
+            if !paths.contains(&path) {
+                paths.push(path);
+            }
+        }
+    }
+    paths.sort();
+    paths
 }

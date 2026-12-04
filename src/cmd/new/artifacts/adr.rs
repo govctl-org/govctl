@@ -23,8 +23,8 @@ pub(super) fn create(
     let mut reservation = crate::registry::ReservationSession::begin(config, op.is_preview());
 
     let mut max_num = 0u32;
-    if let Ok(entries) = crate::staging::read_dir_paths(&adr_dir) {
-        for path in entries {
+    {
+        for path in crate::staging::read_dir_paths_lossy(&adr_dir) {
             let Some(name) = path.file_name() else {
                 continue;
             };

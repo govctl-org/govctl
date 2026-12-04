@@ -12,6 +12,15 @@ pub(crate) fn confirm_destructive_action(
     if force || op.is_preview() {
         return Ok(true);
     }
+    // [[RFC-0002:C-APPLY-COMMAND]]: a batch cannot answer a prompt, so an
+    // operation that needs confirmation must say `force = true`.
+    if crate::staging::is_active() {
+        return Err(Diagnostic::new(
+            crate::diagnostic::DiagnosticCode::E1111ApplyBatchInvalid,
+            format!("{prompt} This operation needs confirmation; set force = true in the batch."),
+            "apply",
+        ));
+    }
 
     print!("{prompt} [y/N] ");
     io::stdout()

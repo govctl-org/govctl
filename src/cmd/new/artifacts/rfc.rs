@@ -41,9 +41,8 @@ pub(super) fn create(
             id.to_string()
         }
         None => {
-            let local_max = crate::staging::read_dir_paths(&rfcs_dir)
+            let local_max = crate::staging::read_dir_paths_lossy(&rfcs_dir)
                 .into_iter()
-                .flatten()
                 .filter_map(|path| {
                     let name_str = path.file_name()?.to_string_lossy().into_owned();
                     crate::load::valid_rfc_id(&name_str)
