@@ -221,6 +221,14 @@ Syntax:
 
 Behavior, including the internal adapter exception to runtime selection, is defined by [[RFC-0002:C-AGENT-INTEGRATION]].
 
+**15. `govctl apply`**
+
+Performs a batch of governance operations as one unit.
+
+Syntax: `govctl apply <file> [--dry-run] [-o json]`
+
+Behavior is defined by [[RFC-0002:C-APPLY-COMMAND]].
+
 **Rationale:**
 
 These commands are global because they:
@@ -243,6 +251,8 @@ These commands are global because they:
 `govctl loop` qualifies because it manages local execution state that coordinates work items and verification guards without making loop state a governed resource (criterion 5).
 
 `govctl search` qualifies because it performs project-level discovery across multiple governed resource types (criterion 1).
+
+`govctl apply` qualifies because it performs operations on multiple resource types as one unit (criterion 1).
 
 `govctl agent` qualifies because it manages CLI-level integration state for external agent runtimes without becoming a governed artifact resource (criterion 3).
 

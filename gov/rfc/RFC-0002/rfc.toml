@@ -50,6 +50,7 @@ clauses = [
     "clauses/C-ARTIFACT-ARGUMENTS.toml",
     "clauses/C-FACET-TAGS.toml",
     "clauses/C-LIST-GROUPING.toml",
+    "clauses/C-APPLY-COMMAND.toml",
 ]
 
 [[sections]]
