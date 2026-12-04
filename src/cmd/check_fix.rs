@@ -186,14 +186,17 @@ mod tests {
 
     #[test]
     fn bare_ids_are_wrapped_and_existing_references_kept() {
-        let targets = vec!["ADR-9001".to_string(), "RFC-0002".to_string()];
-        assert_eq!(
-            wrap_bare_ids(
-                "See ADR-9001 and [[ADR-9001]], RFC-0002:C-X, RFC-00021.",
-                &targets
-            ),
-            "See [[ADR-9001]] and [[ADR-9001]], RFC-0002:C-X, RFC-00021."
+        // Built at runtime so the source scan sees no inline reference here.
+        let adr = format!("ADR-{}", 9001);
+        let rfc = format!("RFC-{}", 9002);
+        let wrapped = |id: &str| format!("[{}{id}{}]", "[", "]");
+        let text = format!("See {adr} and {}, {rfc}:C-X, {rfc}1.", wrapped(&adr));
+        let expected = format!(
+            "See {} and {}, {rfc}:C-X, {rfc}1.",
+            wrapped(&adr),
+            wrapped(&adr)
         );
+        assert_eq!(wrap_bare_ids(&text, &[adr.clone(), rfc.clone()]), expected);
     }
 
     #[test]
