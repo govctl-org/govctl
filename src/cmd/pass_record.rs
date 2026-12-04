@@ -112,7 +112,7 @@ pub(crate) fn unreadable_warning(location: &str) -> Diagnostic {
 
 pub(crate) fn reject(message: impl Into<String>, location: &str) -> Diagnostic {
     Diagnostic::new(
-        DiagnosticCode::E0820InvalidFieldValue,
+        DiagnosticCode::E1008PassRecordRejected,
         message.into(),
         location,
     )

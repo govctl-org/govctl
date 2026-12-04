@@ -64,8 +64,12 @@ const ID_PATHS: &[&str] = &[
     "guards",
 ];
 
+fn failed(message: impl Into<String>, location: &str) -> Diagnostic {
+    Diagnostic::new(DiagnosticCode::E1502ApplyOperationFailed, message, location)
+}
+
 fn invalid(message: impl Into<String>, location: &str) -> Diagnostic {
-    Diagnostic::new(DiagnosticCode::E1111ApplyBatchInvalid, message, location)
+    Diagnostic::new(DiagnosticCode::E1501ApplyBatchInvalid, message, location)
 }
 
 pub fn apply(
@@ -144,7 +148,7 @@ pub(crate) fn apply_with_lock(
         let argv = operation_argv(operation, &labels, position, &location)?;
         let result = child.run(&argv)?;
         if !result.status.success() {
-            return Err(invalid(
+            return Err(failed(
                 format!(
                     "Operation {position} ({}) failed; nothing was written:\n{}",
                     argv.join(" "),
@@ -185,7 +189,7 @@ pub(crate) fn apply_with_lock(
     // [[RFC-0002:C-APPLY-COMMAND]]: validate the resulting project before writing.
     let check = child.run(&["check".to_string()])?;
     if !check.status.success() {
-        return Err(invalid(
+        return Err(failed(
             format!(
                 "The batch would leave the project invalid; nothing was written:\n{}",
                 String::from_utf8_lossy(&check.stderr).trim()
@@ -207,7 +211,7 @@ pub(crate) fn apply_with_lock(
         let mut claims = crate::registry::ClaimSession::begin(config, false);
         let claim_ids: Vec<&str> = claimed.iter().map(String::as_str).collect();
         claims.acquire(&claim_ids).map_err(|diagnostic| {
-            invalid(
+            failed(
                 format!("{}; nothing was written", diagnostic.message),
                 &location,
             )

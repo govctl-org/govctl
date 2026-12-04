@@ -16,7 +16,7 @@ pub(crate) fn confirm_destructive_action(
     // operation that needs confirmation must say `force = true`.
     if crate::staging::is_active() {
         return Err(Diagnostic::new(
-            crate::diagnostic::DiagnosticCode::E1111ApplyBatchInvalid,
+            crate::diagnostic::DiagnosticCode::E1503ApplyConfirmationRequired,
             format!("{prompt} This operation needs confirmation; set force = true in the batch."),
             "apply",
         ));

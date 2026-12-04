@@ -792,3 +792,35 @@ fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestR
     );
     Ok(())
 }
+
+#[test]
+fn batch_failures_have_their_own_codes() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    run_commands(
+        dir,
+        &[
+            &["rfc", "new", "R"],
+            &["clause", "new", "RFC-0001:C-A", "A"],
+        ],
+    )?;
+    let cases = [
+        ("bad.toml", "format_version = 2\nops = []\n", "error[E1501]"),
+        (
+            "fails.toml",
+            "format_version = 1\n[[ops]]\ncommand = \"work edit\"\nid = \"WI-1999-01-01-001\"\npath = \"description\"\nset = \"x\"\n",
+            "error[E1502]",
+        ),
+        (
+            "confirm.toml",
+            "format_version = 1\n[[ops]]\ncommand = \"clause deprecate\"\nid = \"RFC-0001:C-A\"\n",
+            "E1503",
+        ),
+    ];
+    for (name, content, expected) in cases {
+        fs::write(dir.join(name), content)?;
+        let output = run_commands(dir, &[&["apply", name]])?;
+        assert!(output.contains(expected), "{name}: {output}");
+    }
+    Ok(())
+}

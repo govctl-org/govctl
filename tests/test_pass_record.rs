@@ -181,7 +181,7 @@ fn later_commit_matches_only_when_the_record_file_is_the_difference() -> TestRes
     )?;
     let stderr = text(&rejected.stderr);
     assert!(!rejected.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert!(
         !marker(extra_dir).exists(),
         "rejected evidence ran the guard"
@@ -205,7 +205,7 @@ fn recording_over_the_work_item_file_is_rejected_before_guards() -> TestResult {
     )?;
     let preview_err = text(&preview.stderr);
     assert!(!preview.status.success(), "stderr: {preview_err}");
-    assert!(preview_err.contains("E0820"), "stderr: {preview_err}");
+    assert!(preview_err.contains("E1008"), "stderr: {preview_err}");
     assert!(
         !preview_err.contains("Pass record plan"),
         "previewed overwriting the work item: {preview_err}"
@@ -214,7 +214,7 @@ fn recording_over_the_work_item_file_is_rejected_before_guards() -> TestResult {
     let output = govctl(dir, &["verify", "--work", WORK_ID, "--record", record])?;
     let stderr = text(&output.stderr);
     assert!(!output.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert!(!marker(dir).exists(), "rejection ran the guard");
     assert_eq!(fs::read(work_path(dir))?, before);
     Ok(())
@@ -257,7 +257,7 @@ fn dirty_checkout_and_dirty_guard_reject_without_writing_the_record() -> TestRes
     let output = govctl(dir, &["verify", "--work", WORK_ID, "--record", "pass.toml"])?;
     let stderr = text(&output.stderr);
     assert!(!output.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert!(!marker(dir).exists(), "rejected record ran the guard");
     assert_eq!(fs::read(record_path(dir))?, b"sentinel\n");
 
@@ -272,7 +272,7 @@ fn dirty_checkout_and_dirty_guard_reject_without_writing_the_record() -> TestRes
     )?;
     let stderr = text(&output.stderr);
     assert!(!output.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert!(
         clean_dir.join("dirty-from-guard").exists(),
         "guard did not run"
@@ -293,7 +293,7 @@ fn missing_vcs_and_unreadable_metadata_reject_without_running_guards() -> TestRe
     let output = govctl(dir, &["verify", "--work", WORK_ID, "--record", "pass.toml"])?;
     let stderr = text(&output.stderr);
     assert!(!output.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert!(!stderr.contains("W0115"), "stderr: {stderr}");
     assert!(!marker(dir).exists());
     assert!(!record_path(dir).exists());
@@ -303,7 +303,7 @@ fn missing_vcs_and_unreadable_metadata_reject_without_running_guards() -> TestRe
     let stderr = text(&output.stderr);
     assert!(!output.status.success(), "stderr: {stderr}");
     assert!(stderr.contains("W0115"), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert!(!marker(dir).exists());
     assert!(!record_path(dir).exists());
     Ok(())
@@ -318,7 +318,7 @@ fn empty_guard_set_rejects_a_record_and_plain_done_still_succeeds() -> TestResul
     let recorded = govctl(dir, &["verify", "--work", WORK_ID, "--record", "pass.toml"])?;
     let stderr = text(&recorded.stderr);
     assert!(!recorded.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert!(!record_path(dir).exists());
 
     fs::write(record_path(dir), "work_id = \"x\"\n")?;
@@ -329,7 +329,7 @@ fn empty_guard_set_rejects_a_record_and_plain_done_still_succeeds() -> TestResul
     )?;
     let stderr = text(&evidence.stderr);
     assert!(!evidence.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert_eq!(before, fs::read(work_path(dir))?);
 
     let closed = govctl(dir, &["work", "move", WORK_ID, "done"])?;
@@ -443,7 +443,7 @@ fn bad_records_are_rejected_without_running_guards() -> TestResult {
         )?;
         let stderr = text(&rejected.stderr);
         assert!(!rejected.status.success(), "body: {body}\nstderr: {stderr}");
-        assert!(stderr.contains("E0820"), "stderr: {stderr}");
+        assert!(stderr.contains("E1008"), "stderr: {stderr}");
         assert!(!marker(dir).exists(), "bad record ran the guard");
         assert_eq!(before, fs::read(work_path(dir))?);
         assert_eq!(fs::read_to_string(record_path(dir))?, body);
@@ -499,7 +499,7 @@ fn a_record_that_counts_a_waived_guard_as_passed_is_rejected() -> TestResult {
     )?;
     let stderr = text(&rejected.stderr);
     assert!(!rejected.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "stderr: {stderr}");
+    assert!(stderr.contains("E1008"), "stderr: {stderr}");
     assert!(!marker(dir).exists(), "mismatched record ran the guard");
     assert_eq!(before, fs::read(work_path(dir))?);
     assert_eq!(fs::read_to_string(record_path(dir))?, both);
@@ -572,7 +572,7 @@ fn lookalike_names_do_not_count_as_the_pass_record() -> TestResult {
             "accepted {}: {stderr}",
             extra.display()
         );
-        assert!(stderr.contains("E0820"), "{stderr}");
+        assert!(stderr.contains("E1008"), "{stderr}");
         assert!(
             !dir.join(record).exists(),
             "wrote the record while {} was present",
@@ -602,7 +602,7 @@ fn lookalike_names_do_not_count_as_the_pass_record() -> TestResult {
     )?;
     let stderr = text(&closed.stderr);
     assert!(!closed.status.success(), "stderr: {stderr}");
-    assert!(stderr.contains("E0820"), "{stderr}");
+    assert!(stderr.contains("E1008"), "{stderr}");
     assert_eq!(fs::read_to_string(&record_file)?, record_text);
     assert!(!marker(dir).exists(), "evidence ran the guard");
     let status = govctl(dir, &["work", "get", WORK_ID, "status"])?;

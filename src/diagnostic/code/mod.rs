@@ -104,6 +104,8 @@ pub enum DiagnosticCode {
     E1005GuardTimeout,
     E1006GuardInvalidTitle,
     E1007GuardStillReferenced,
+    /// Supplied pass records do not satisfy the guard portion of `done` — [[RFC-0001:C-PASS-RECORD]]
+    E1008PassRecordRejected,
 
     // Tag errors (E11xx)
     /// Tag format is invalid (must match `^[a-z][a-z0-9-]*$`)
@@ -124,10 +126,6 @@ pub enum DiagnosticCode {
     E1108TagFacetDeclarationInvalid,
     /// An ordinary edit tried to change a tracker-owned facet — [[RFC-0011:C-EXTERNAL-FACETS]]
     E1109TagFacetExternal,
-    /// An adapter change file is invalid — [[RFC-0011:C-EXTERNAL-APPLY]]
-    E1110ExternalChangeInvalid,
-    /// A `govctl apply` batch is invalid or failed — [[RFC-0002:C-APPLY-COMMAND]]
-    E1111ApplyBatchInvalid,
 
     // Loop state errors (E12xx)
     E1201LoopStateInvalid,
@@ -150,6 +148,28 @@ pub enum DiagnosticCode {
 
     // Agent integration errors (E14xx)
     E1401AgentIntegrationFailed,
+
+    // Batch and tracker-boundary errors (E15xx)
+    /// A `govctl apply` batch file or operation argument is invalid — [[RFC-0002:C-APPLY-COMMAND]]
+    E1501ApplyBatchInvalid,
+    /// A batch operation or the batch's final validation failed; nothing was written — [[RFC-0002:C-APPLY-COMMAND]]
+    E1502ApplyOperationFailed,
+    /// A batch operation needs confirmation and does not set `force = true` — [[RFC-0002:C-APPLY-COMMAND]]
+    E1503ApplyConfirmationRequired,
+    /// A `govctl import` change file is invalid — [[RFC-0011:C-EXTERNAL-APPLY]]
+    E1504ImportChangeInvalid,
+
+    // Rename errors (E16xx) — [[RFC-0002:C-CRUD-VERBS]]
+    /// No artifact of that kind has the ID to rename
+    E1601RenameSourceNotFound,
+    /// The new ID is not valid for the kind, or equals the current ID
+    E1602RenameIdInvalid,
+    /// The new ID names an existing artifact or a live reservation
+    E1603RenameIdTaken,
+    /// The kind cannot be renamed, or needs an explicit new ID
+    E1604RenameNotSupported,
+    /// A reference to the old ID lies in text that cannot be edited
+    E1605RenameImmutableReference,
 
     // CLI/Command errors (E08xx)
     E0801MissingRequiredArg,

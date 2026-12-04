@@ -13,8 +13,8 @@ use crate::write::WriteOp;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-fn invalid(message: impl Into<String>, id: &str) -> Diagnostic {
-    Diagnostic::new(DiagnosticCode::E0822UnsupportedOperation, message, id)
+fn error(code: DiagnosticCode, message: impl Into<String>, id: &str) -> Diagnostic {
+    Diagnostic::new(code, message, id)
 }
 
 /// The ID pattern of each renamable kind, as in the bundled schemas.
@@ -45,22 +45,29 @@ pub fn rename(
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
     let Some(pattern) = id_pattern(kind) else {
-        return Err(invalid(
+        return Err(error(
+            DiagnosticCode::E1604RenameNotSupported,
             "Clauses cannot be renamed; replace a Clause through its lifecycle (supersede)",
             id,
         ));
     };
-    let pattern = regex::Regex::new(pattern).map_err(|err| invalid(err.to_string(), id))?;
+    let pattern = regex::Regex::new(pattern)
+        .map_err(|err| error(DiagnosticCode::E0903UnexpectedError, err.to_string(), id))?;
     let old_storage = storage(config, kind, id);
     if !old_storage.exists() {
-        return Err(invalid(format!("No {} with ID {id}", kind.as_str()), id));
+        return Err(error(
+            DiagnosticCode::E1601RenameSourceNotFound,
+            format!("No {} with ID {id}", kind.as_str()),
+            id,
+        ));
     }
 
     let mut reservation = crate::registry::ReservationSession::begin(config, op.is_preview());
     let new_id = match new_id {
         Some(new_id) => {
             if !pattern.is_match(new_id) {
-                return Err(invalid(
+                return Err(error(
+                    DiagnosticCode::E1602RenameIdInvalid,
                     format!("{new_id} is not a valid {} ID", kind.as_str()),
                     new_id,
                 ));
@@ -81,7 +88,8 @@ pub fn rename(
                 &crate::write::today(),
             )?,
             _ => {
-                return Err(invalid(
+                return Err(error(
+                    DiagnosticCode::E1604RenameNotSupported,
                     format!(
                         "{} IDs are chosen, not allocated; give the new ID",
                         kind.as_str()
@@ -92,17 +100,29 @@ pub fn rename(
         },
     };
     if new_id == id {
-        return Err(invalid("The new ID is the current ID", id));
+        return Err(error(
+            DiagnosticCode::E1602RenameIdInvalid,
+            "The new ID is the current ID",
+            id,
+        ));
     }
     let new_storage = storage(config, kind, &new_id);
     if new_storage.exists() || reservation.is_reserved(&new_id) {
-        return Err(invalid(format!("{new_id} is already taken"), &new_id));
+        return Err(error(
+            DiagnosticCode::E1603RenameIdTaken,
+            format!("{new_id} is already taken"),
+            &new_id,
+        ));
     }
 
     let index = crate::load::load_project(config).map_err(|mut diagnostics| {
-        diagnostics
-            .pop()
-            .unwrap_or_else(|| invalid("The project does not load", id))
+        diagnostics.pop().unwrap_or_else(|| {
+            error(
+                DiagnosticCode::E0903UnexpectedError,
+                "The project does not load",
+                id,
+            )
+        })
     })?;
     // RFCs whose sealed signature is valid now must stay valid after renaming.
     let sealed: Vec<String> = index
@@ -292,7 +312,8 @@ fn refuse_immutable_references(
     if let Ok(text) = std::fs::read_to_string(&releases)
         && mentions(&text, id)
     {
-        return Err(invalid(
+        return Err(error(
+            DiagnosticCode::E1605RenameImmutableReference,
             format!(
                 "{id} appears in release records, which cannot be edited; it cannot be renamed"
             ),
@@ -303,7 +324,8 @@ fn refuse_immutable_references(
         for entry in rfc.rfc.changelog.iter().skip(1) {
             let text = toml::to_string(entry).unwrap_or_default();
             if mentions(&text, id) {
-                return Err(invalid(
+                return Err(error(
+                    DiagnosticCode::E1605RenameImmutableReference,
                     format!(
                         "{id} appears in released changelog entry {} of {}, which cannot be edited; it cannot be renamed",
                         entry.version, rfc.rfc.rfc_id
@@ -323,9 +345,13 @@ fn reseal(config: &Config, sealed: &[String], old: &str, new: &str) -> Diagnosti
         return Ok(());
     }
     let index = crate::load::load_project(config).map_err(|mut diagnostics| {
-        diagnostics
-            .pop()
-            .unwrap_or_else(|| invalid("The renamed project does not load", new))
+        diagnostics.pop().unwrap_or_else(|| {
+            error(
+                DiagnosticCode::E0903UnexpectedError,
+                "The renamed project does not load",
+                new,
+            )
+        })
     })?;
     for rfc_id in sealed {
         let rfc_id = if rfc_id == old { new } else { rfc_id.as_str() };

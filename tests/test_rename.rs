@@ -129,17 +129,11 @@ fn invalid_taken_and_unallocated_ids_are_rejected() -> TestResult {
         &[&["guard", "new", "Unit tests"], &["adr", "new", "Second"]],
     )?;
     let cases: [(&[&str], &str); 5] = [
-        (
-            &["adr", "rename", "ADR-0001", "ADR-12"],
-            "not a valid adr ID",
-        ),
-        (&["adr", "rename", "ADR-0001", "ADR-0002"], "already taken"),
-        (&["adr", "rename", "ADR-0009"], "No adr with ID"),
-        (&["guard", "rename", "GUARD-UNIT-TESTS"], "give the new ID"),
-        (
-            &["adr", "rename", "ADR-0001", "ADR-0001"],
-            "is the current ID",
-        ),
+        (&["adr", "rename", "ADR-0001", "ADR-12"], "error[E1602]"),
+        (&["adr", "rename", "ADR-0001", "ADR-0002"], "error[E1603]"),
+        (&["adr", "rename", "ADR-0009"], "error[E1601]"),
+        (&["guard", "rename", "GUARD-UNIT-TESTS"], "error[E1604]"),
+        (&["adr", "rename", "ADR-0001", "ADR-0001"], "error[E1602]"),
     ];
     for (args, expected) in cases {
         let output = run_commands(dir, &[args])?;
@@ -173,7 +167,7 @@ fn references_in_release_records_refuse_the_rename() -> TestResult {
     let before = fs::read_to_string(dir.join(format!("gov/work/{work}.toml")))?;
     let refused = run_commands(dir, &[&["work", "rename", &work]])?;
     assert!(
-        refused.contains("exit: 1") && refused.contains("release records"),
+        refused.contains("error[E1605]") && refused.contains("release records"),
         "{refused}"
     );
     assert_eq!(

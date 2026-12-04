@@ -69,7 +69,7 @@ pub fn fix(config: &Config, op: WriteOp) -> DiagnosticResult<()> {
     crate::cmd::apply::apply_with_lock(config, file.path(), false, op, true).map_err(
         |diagnostic| {
             Diagnostic::new(
-                DiagnosticCode::E1111ApplyBatchInvalid,
+                DiagnosticCode::E1502ApplyOperationFailed,
                 format!(
                     "check --fix could not apply its rewrites; nothing was written: {}",
                     diagnostic.message
