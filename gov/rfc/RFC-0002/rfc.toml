@@ -3,7 +3,7 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.7.0"
+version = "4.8.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "eb9e6fe775621ddbba6cdde7a9f8711c7faf5cfe42407d67772be96978dfaa82"
+signature = "fb6ca192bec8d453a2be4ceb51bd3153b7a32dd6a8cb50252e0add3ce8d44059"
 
 [[sections]]
 title = "Summary"
@@ -60,6 +60,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.8.0"
+date = "2026-12-04"
+notes = "Check severity overrides and fixes"
+added = ["[check.severity] raises chosen warnings to errors, and check --fix rewrites bare artifact IDs as inline references"]
 
 [[changelog]]
 version = "4.7.0"

@@ -5,6 +5,7 @@ id = "C-CHECK-POLICY"
 title = "Check severity and fixes"
 kind = "normative"
 status = "active"
+since = "4.8.0"
 
 [content]
 text = """
