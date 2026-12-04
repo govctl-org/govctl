@@ -3,12 +3,12 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.8.0"
+version = "4.9.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-01-19"
-updated = "2026-12-04"
+updated = "2026-12-05"
 tags = [
     "cli",
     "editing",
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "02f74cc0d6c0a4fbfbb632cf7cc76b7f8835402aaa9772f608b0bbe1ceb7d215"
+signature = "30c805b857116518feaeeed67a64d605f22c431df0942b0b932de45c48fccf82"
 
 [[sections]]
 title = "Summary"
@@ -60,6 +60,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.9.0"
+date = "2026-12-05"
+notes = "Per-guard pass records"
+changed = ["verify records selected guards, and work move done accepts repeated --evidence"]
 
 [[changelog]]
 version = "4.8.0"
