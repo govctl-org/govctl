@@ -241,3 +241,104 @@ fn json_batches_and_standard_input_are_accepted() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn a_batch_creates_and_transitions_rfcs_clauses_adrs_and_guards() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    fs::write(
+        dir.join("governance.toml"),
+        r#"format_version = 1
+
+[[ops]]
+command = "rfc new"
+label = "spec"
+title = "Login"
+
+[[ops]]
+command = "clause new"
+clause_id = "RFC-0001:C-LOGIN"
+title = "Login page"
+
+[[ops]]
+command = "clause edit"
+id = "RFC-0001:C-LOGIN"
+path = "text"
+set = "The product MUST offer a login page."
+
+[[ops]]
+command = "rfc finalize"
+id = "@spec"
+status = "normative"
+
+[[ops]]
+command = "adr new"
+label = "decision"
+title = "Use sessions"
+
+[[ops]]
+command = "adr edit"
+id = "@decision"
+path = "refs"
+add = "RFC-0001:C-LOGIN"
+
+[[ops]]
+command = "adr edit"
+id = "@decision"
+path = "alternatives"
+add = "Server-side sessions"
+
+[[ops]]
+command = "adr edit"
+id = "@decision"
+path = "alternatives[0]"
+tick = "accepted"
+
+[[ops]]
+command = "adr accept"
+id = "@decision"
+
+[[ops]]
+command = "guard new"
+label = "guard"
+title = "Login tests"
+"#,
+    )?;
+    let output = run_commands(dir, &[&["apply", "governance.toml", "-o", "json"]])?;
+    let result = json_after(&output)?;
+    assert_eq!(result["created"]["spec"], "RFC-0001", "{output}");
+    assert_eq!(result["created"]["decision"], "ADR-0001", "{output}");
+    assert!(
+        result["created"]["guard"]
+            .as_str()
+            .is_some_and(|id| id.starts_with("GUARD-")),
+        "{output}"
+    );
+    let shown = run_commands(
+        dir,
+        &[
+            &["rfc", "get", "RFC-0001", "status"],
+            &["clause", "get", "RFC-0001:C-LOGIN", "text"],
+            &["adr", "get", "ADR-0001", "status"],
+        ],
+    )?;
+    assert!(
+        shown.contains("normative") && shown.contains("MUST offer") && shown.contains("accepted"),
+        "{shown}"
+    );
+
+    // An existing artifact edited in a later batch is staged, then committed.
+    fs::write(
+        dir.join("edit.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"adr edit\"\nid = \"ADR-0001\"\npath = \"tags\"\nadd = \"priority:p2\"\n",
+    )?;
+    let edited = run_commands(
+        dir,
+        &[&["apply", "edit.toml"], &["adr", "get", "ADR-0001", "tags"]],
+    )?;
+    assert!(
+        edited.contains("priority:p2") && edited.contains("Changed 1 artifact"),
+        "{edited}"
+    );
+    Ok(())
+}
