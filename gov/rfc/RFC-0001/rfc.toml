@@ -3,17 +3,17 @@
 [govctl]
 id = "RFC-0001"
 title = "Lifecycle State Machines"
-version = "0.9.0"
+version = "0.10.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
 created = "2026-01-17"
-updated = "2026-11-11"
+updated = "2026-12-05"
 tags = [
     "core",
     "lifecycle",
 ]
-signature = "ac0c58ec8243399e5ec9970ce4c1ec597a56f23338a4aa6ba29a469ced334c89"
+signature = "2c81e5a4ae07b9d9b4755e19feb44d285b94864e128ad320823bd06345fb7803"
 
 [[sections]]
 title = "Summary"
@@ -30,6 +30,12 @@ clauses = [
     "clauses/C-GATE-CONDITIONS.toml",
     "clauses/C-PASS-RECORD.toml",
 ]
+
+[[changelog]]
+version = "0.10.0"
+date = "2026-12-05"
+notes = "Per-guard pass records"
+changed = ["a pass record may cover some of a Work Item's guards, and a set of records for one commit can close it together"]
 
 [[changelog]]
 version = "0.9.0"

@@ -676,3 +676,187 @@ fn jj_record_stores_the_shared_commit_id() -> TestResult {
     assert!(!marker(dir).exists(), "jj evidence ran the guard");
     Ok(())
 }
+
+const SECOND_GUARD: &str = "GUARD-SECOND";
+
+fn two_guard_project() -> Result<tempfile::TempDir, Box<dyn std::error::Error>> {
+    let dir = init_project()?;
+    write_guard(dir.path(), GUARD_ID, "true")?;
+    write_guard(dir.path(), SECOND_GUARD, "true")?;
+    write_item(dir.path(), &[GUARD_ID, SECOND_GUARD], "done")?;
+    commit_project(dir.path())?;
+    Ok(dir)
+}
+
+#[test]
+fn separately_recorded_guards_close_the_work_item_together() -> TestResult {
+    let project = two_guard_project()?;
+    let dir = project.path();
+    let records = tempfile::tempdir()?;
+    let first = records.path().join("first.toml");
+    let second = records.path().join("second.toml");
+    let (first_arg, second_arg) = (first.display().to_string(), second.display().to_string());
+
+    for (guard, path) in [(GUARD_ID, &first_arg), (SECOND_GUARD, &second_arg)] {
+        let output = govctl(dir, &["verify", guard, "--work", WORK_ID, "--record", path])?;
+        assert!(output.status.success(), "stderr: {}", text(&output.stderr));
+    }
+    let first_text = fs::read_to_string(&first)?;
+    assert!(
+        first_text.contains(GUARD_ID) && !first_text.contains(SECOND_GUARD),
+        "{first_text}"
+    );
+
+    let partial = govctl(
+        dir,
+        &["work", "move", WORK_ID, "done", "--evidence", &first_arg],
+    )?;
+    assert!(
+        !partial.status.success(),
+        "one record of two must not close"
+    );
+    let overlap = govctl(
+        dir,
+        &[
+            "work",
+            "move",
+            WORK_ID,
+            "done",
+            "--evidence",
+            &first_arg,
+            "--evidence",
+            &first_arg,
+        ],
+    )?;
+    assert!(
+        text(&overlap.stderr).contains("more than one pass record"),
+        "{}",
+        text(&overlap.stderr)
+    );
+
+    let closed = govctl(
+        dir,
+        &[
+            "work",
+            "move",
+            WORK_ID,
+            "done",
+            "--evidence",
+            &first_arg,
+            "--evidence",
+            &second_arg,
+        ],
+    )?;
+    assert!(closed.status.success(), "stderr: {}", text(&closed.stderr));
+    let status = govctl(dir, &["work", "get", WORK_ID, "status"])?;
+    assert_eq!(text(&status.stdout).trim(), "done");
+    Ok(())
+}
+
+#[test]
+fn selected_guards_must_belong_to_the_effective_set() -> TestResult {
+    let project = two_guard_project()?;
+    let dir = project.path();
+    let records = tempfile::tempdir()?;
+    let path = records.path().join("part.toml").display().to_string();
+    let outside = govctl(
+        dir,
+        &[
+            "verify",
+            "GUARD-NOT-REQUIRED",
+            "--work",
+            WORK_ID,
+            "--record",
+            &path,
+        ],
+    )?;
+    assert!(!outside.status.success());
+    assert!(
+        text(&outside.stderr).contains("not in the effective guard set"),
+        "{}",
+        text(&outside.stderr)
+    );
+    assert!(!records.path().join("part.toml").exists());
+
+    let no_record = govctl(dir, &["verify", GUARD_ID, "--work", WORK_ID])?;
+    assert!(!no_record.status.success());
+    assert!(
+        text(&no_record.stderr).contains("add --record"),
+        "{}",
+        text(&no_record.stderr)
+    );
+    Ok(())
+}
+
+#[test]
+fn records_of_other_guards_inside_the_checkout_do_not_block_recording_or_closing() -> TestResult {
+    let project = two_guard_project()?;
+    let dir = project.path();
+    for (guard, path) in [(GUARD_ID, "first.toml"), (SECOND_GUARD, "second.toml")] {
+        let output = govctl(dir, &["verify", guard, "--work", WORK_ID, "--record", path])?;
+        assert!(output.status.success(), "{guard}: {}", text(&output.stderr));
+    }
+    // A record naming a guard outside the effective set is not exempt.
+    let revision = head(dir)?;
+    fs::write(
+        dir.join("foreign.toml"),
+        format!(
+            "work_id = \"{WORK_ID}\"\nrevision = \"{revision}\"\nguards = [\"GUARD-NOT-REQUIRED\"]\n"
+        ),
+    )?;
+    let foreign = govctl(
+        dir,
+        &[
+            "work",
+            "move",
+            WORK_ID,
+            "done",
+            "--evidence",
+            "first.toml",
+            "--evidence",
+            "second.toml",
+        ],
+    )?;
+    assert!(
+        !foreign.status.success(),
+        "a record with an outside guard must block closing"
+    );
+    fs::remove_file(dir.join("foreign.toml"))?;
+
+    // An unrelated change is still a difference.
+    fs::write(dir.join("stray.txt"), "not a record")?;
+    let blocked = govctl(
+        dir,
+        &[
+            "work",
+            "move",
+            WORK_ID,
+            "done",
+            "--evidence",
+            "first.toml",
+            "--evidence",
+            "second.toml",
+        ],
+    )?;
+    assert!(
+        !blocked.status.success(),
+        "a stray change must block closing"
+    );
+    fs::remove_file(dir.join("stray.txt"))?;
+
+    let closed = govctl(
+        dir,
+        &[
+            "work",
+            "move",
+            WORK_ID,
+            "done",
+            "--evidence",
+            "first.toml",
+            "--evidence",
+            "second.toml",
+        ],
+    )?;
+    assert!(closed.status.success(), "stderr: {}", text(&closed.stderr));
+    Ok(())
+}

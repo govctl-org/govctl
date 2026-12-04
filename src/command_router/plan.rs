@@ -300,7 +300,7 @@ pub enum LifecycleOp {
     MoveWork {
         file_or_id: PathBuf,
         status: WorkItemStatus,
-        evidence: Option<PathBuf>,
+        evidence: Vec<PathBuf>,
     },
     /// Record one verification waiver. Implements [[RFC-0002:C-WORK-WAIVE]].
     WaiveWork {

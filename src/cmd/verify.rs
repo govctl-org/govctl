@@ -28,7 +28,14 @@ pub fn verify(
                 "verify",
             ));
         };
-        return verify_pass_record(config, work_id, record_path, op);
+        return verify_pass_record(config, work_id, guard_ids, record_path, op);
+    }
+    if work_id.is_some() && !guard_ids.is_empty() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0822UnsupportedOperation,
+            "Guard IDs with --work select guards for a pass record; add --record",
+            "verify",
+        ));
     }
 
     let (guards_by_id, mut diagnostics) = load_guard_context(config)?;
@@ -83,6 +90,7 @@ pub fn verify(
 fn verify_pass_record(
     config: &Config,
     work_id: &str,
+    guard_ids: &[String],
     record_path: &Path,
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
@@ -100,7 +108,14 @@ fn verify_pass_record(
         Err(err) => return Ok(checkout_diagnostics(err, work_id)),
     };
     let revision = super::pass_record::current_revision(&checkout).to_string();
-    match super::pass_record::matches_revision(&checkout, &revision, Some(record_path)) {
+    let full_effective = verification::effective_required_guard_ids(config, &work_item);
+    match super::pass_record::matches_revision(
+        &checkout,
+        work_id,
+        &full_effective,
+        &revision,
+        Some(record_path),
+    ) {
         Ok(true) => {}
         Ok(false) => {
             return Ok(vec![super::pass_record::reject(
@@ -115,6 +130,25 @@ fn verify_pass_record(
     if effective.is_empty() {
         return Ok(vec![super::pass_record::empty_guard_set(work_id)]);
     }
+    // [[RFC-0002:C-PASS-RECORD-COMMAND]]: guard IDs select part of the
+    // effective set; without them the whole set is recorded.
+    let mut selected: Vec<String> = Vec::new();
+    for guard in guard_ids {
+        if !effective.contains(guard) {
+            return Ok(vec![super::pass_record::reject(
+                format!("{guard} is not in the effective guard set of {work_id}"),
+                work_id,
+            )]);
+        }
+        if !selected.contains(guard) {
+            selected.push(guard.clone());
+        }
+    }
+    let effective = if selected.is_empty() {
+        effective
+    } else {
+        selected
+    };
 
     if op.is_preview() {
         // The report names the work item, revision, and guard set. It does not
@@ -152,7 +186,13 @@ fn verify_pass_record(
         return Ok(diagnostics);
     }
 
-    match super::pass_record::matches_revision(&checkout, &revision, Some(record_path)) {
+    match super::pass_record::matches_revision(
+        &checkout,
+        work_id,
+        &full_effective,
+        &revision,
+        Some(record_path),
+    ) {
         Ok(true) => {}
         Ok(false) => {
             diagnostics.push(super::pass_record::reject(

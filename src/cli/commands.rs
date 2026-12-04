@@ -167,15 +167,11 @@ pub(crate) enum Commands {
         #[arg(value_name = "GUARD-ID")]
         guard_ids: Vec<String>,
         /// Run the effective guard set for a specific work item
-        #[arg(long, conflicts_with = "guard_ids")]
+        #[arg(long)]
         work: Option<String>,
-        /// Write a pass record after the work item's guards pass
-        #[arg(
-            long,
-            requires = "work",
-            conflicts_with = "guard_ids",
-            value_name = "PATH"
-        )]
+        /// Write a pass record after the selected guards pass (all of the
+        /// work item's effective guards when no GUARD-ID is given)
+        #[arg(long, requires = "work", value_name = "PATH")]
         record: Option<PathBuf>,
     },
 

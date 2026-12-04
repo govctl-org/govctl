@@ -35,25 +35,50 @@ pub(crate) enum InspectError {
     Unreadable,
 }
 
-/// A supplied record satisfies the guard portion of `done`.
+/// The supplied records together satisfy the guard portion of `done`:
+/// one `work_id` and `revision`, no guard in two records, and the union equal
+/// to the effective guard set. [[RFC-0001:C-PASS-RECORD]]
 ///
-/// Does not execute guards and does not modify the record or the work item.
+/// Does not execute guards and does not modify the records or the work item.
 pub(crate) fn require_evidence(
     config: &Config,
     work_item: &WorkItemEntry,
-    record_path: &Path,
+    record_paths: &[&Path],
 ) -> DiagnosticResult<()> {
     let work_id = work_item.spec.govctl.id.as_str();
-    let record = read_record(record_path)?;
-    if record.work_id != work_id {
-        return Err(reject(
-            format!("Pass record work_id does not match {work_id}"),
-            work_id,
-        ));
+    let mut revision: Option<String> = None;
+    let mut union: BTreeSet<String> = BTreeSet::new();
+    for path in record_paths {
+        let record = read_record(path)?;
+        if record.work_id != work_id {
+            return Err(reject(
+                format!("Pass record work_id does not match {work_id}"),
+                work_id,
+            ));
+        }
+        match &revision {
+            Some(first) if *first != record.revision => {
+                return Err(reject("Pass records name different revisions", work_id));
+            }
+            Some(_) => {}
+            None => revision = Some(record.revision.clone()),
+        }
+        for guard in record.guards {
+            if !union.insert(guard.clone()) {
+                return Err(reject(
+                    format!("{guard} appears in more than one pass record"),
+                    work_id,
+                ));
+            }
+        }
     }
+    let Some(revision) = revision else {
+        return Err(reject("No pass record was supplied", work_id));
+    };
+    let effective = verification::effective_required_guard_ids(config, work_item);
     let checkout =
         inspect(config.project_root()).map_err(|err| checkout_rejection(err, work_id))?;
-    let matches = content_matches(&checkout, &record.revision, Some(record_path))
+    let matches = content_matches(&checkout, work_id, &effective, &revision, record_paths)
         .map_err(|err| checkout_rejection(err, work_id))?;
     if !matches {
         return Err(reject(
@@ -61,8 +86,7 @@ pub(crate) fn require_evidence(
             work_id,
         ));
     }
-    let effective = verification::effective_required_guard_ids(config, work_item);
-    if !guards_satisfy(&effective, &record.guards) {
+    if !guards_satisfy(&effective, &union) {
         return Err(reject(
             "Pass record guards do not match the effective guard set",
             work_id,
@@ -206,10 +230,18 @@ pub(crate) fn sample_checkout(dir: &Path) -> Result<Checkout, InspectError> {
 
 pub(crate) fn matches_revision(
     checkout: &Checkout,
+    work_id: &str,
+    effective: &[String],
     revision: &str,
     record_path: Option<&Path>,
 ) -> Result<bool, InspectError> {
-    content_matches(checkout, revision, record_path)
+    content_matches(
+        checkout,
+        work_id,
+        effective,
+        revision,
+        record_path.as_slice(),
+    )
 }
 
 pub(crate) fn current_revision(checkout: &Checkout) -> &str {
@@ -249,19 +281,36 @@ fn inspect(dir: &Path) -> Result<Checkout, InspectError> {
     })
 }
 
+/// Whether the checkout is `revision` plus at most pass-record files for
+/// `work_id` and `revision`: the given ones, and records of other guards that
+/// are already present. [[RFC-0001:C-PASS-RECORD]]
 fn content_matches(
     checkout: &Checkout,
+    work_id: &str,
+    effective: &[String],
     revision: &str,
-    record_path: Option<&Path>,
+    record_paths: &[&Path],
 ) -> Result<bool, InspectError> {
     let differences = match checkout.kind {
         VcsKind::Git => git_differences(&checkout.root, revision)?,
         VcsKind::Jj => jj_differences(&checkout.root, revision)?,
     };
-    let allowed = record_path.and_then(|path| record_relative(&checkout.root, path));
+    let allowed: Vec<String> = record_paths
+        .iter()
+        .filter_map(|path| record_relative(&checkout.root, path))
+        .collect();
+    let is_record_for = |relative: &str| {
+        // A valid record: same Work Item and commit, and only guards from the
+        // effective set. [[RFC-0001:C-PASS-RECORD]]
+        read_record(&checkout.root.join(relative)).is_ok_and(|record| {
+            record.work_id == work_id
+                && record.revision == revision
+                && record.guards.iter().all(|guard| effective.contains(guard))
+        })
+    };
     Ok(differences
         .iter()
-        .all(|path| allowed.as_deref() == Some(path.as_str())))
+        .all(|path| allowed.contains(path) || is_record_for(path)))
 }
 
 fn git_differences(root: &Path, revision: &str) -> Result<Vec<String>, InspectError> {
