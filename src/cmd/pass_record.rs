@@ -77,7 +77,7 @@ pub(crate) fn require_evidence(
     };
     let checkout =
         inspect(config.project_root()).map_err(|err| checkout_rejection(err, work_id))?;
-    let matches = content_matches(&checkout, &revision, record_paths)
+    let matches = content_matches(&checkout, work_id, &revision, record_paths)
         .map_err(|err| checkout_rejection(err, work_id))?;
     if !matches {
         return Err(reject(
@@ -230,10 +230,11 @@ pub(crate) fn sample_checkout(dir: &Path) -> Result<Checkout, InspectError> {
 
 pub(crate) fn matches_revision(
     checkout: &Checkout,
+    work_id: &str,
     revision: &str,
     record_path: Option<&Path>,
 ) -> Result<bool, InspectError> {
-    content_matches(checkout, revision, record_path.as_slice())
+    content_matches(checkout, work_id, revision, record_path.as_slice())
 }
 
 pub(crate) fn current_revision(checkout: &Checkout) -> &str {
@@ -273,10 +274,12 @@ fn inspect(dir: &Path) -> Result<Checkout, InspectError> {
     })
 }
 
-/// Whether the checkout is `revision` plus at most the given pass-record
-/// files. [[RFC-0001:C-PASS-RECORD]]
+/// Whether the checkout is `revision` plus at most pass-record files for
+/// `work_id` and `revision`: the given ones, and records of other guards that
+/// are already present. [[RFC-0001:C-PASS-RECORD]]
 fn content_matches(
     checkout: &Checkout,
+    work_id: &str,
     revision: &str,
     record_paths: &[&Path],
 ) -> Result<bool, InspectError> {
@@ -288,7 +291,13 @@ fn content_matches(
         .iter()
         .filter_map(|path| record_relative(&checkout.root, path))
         .collect();
-    Ok(differences.iter().all(|path| allowed.contains(path)))
+    let is_record_for = |relative: &str| {
+        read_record(&checkout.root.join(relative))
+            .is_ok_and(|record| record.work_id == work_id && record.revision == revision)
+    };
+    Ok(differences
+        .iter()
+        .all(|path| allowed.contains(path) || is_record_for(path)))
 }
 
 fn git_differences(root: &Path, revision: &str) -> Result<Vec<String>, InspectError> {

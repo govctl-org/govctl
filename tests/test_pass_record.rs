@@ -787,3 +787,49 @@ fn selected_guards_must_belong_to_the_effective_set() -> TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn records_of_other_guards_inside_the_checkout_do_not_block_recording_or_closing() -> TestResult {
+    let project = two_guard_project()?;
+    let dir = project.path();
+    for (guard, path) in [(GUARD_ID, "first.toml"), (SECOND_GUARD, "second.toml")] {
+        let output = govctl(dir, &["verify", guard, "--work", WORK_ID, "--record", path])?;
+        assert!(output.status.success(), "{guard}: {}", text(&output.stderr));
+    }
+    // An unrelated change is still a difference.
+    fs::write(dir.join("stray.txt"), "not a record")?;
+    let blocked = govctl(
+        dir,
+        &[
+            "work",
+            "move",
+            WORK_ID,
+            "done",
+            "--evidence",
+            "first.toml",
+            "--evidence",
+            "second.toml",
+        ],
+    )?;
+    assert!(
+        !blocked.status.success(),
+        "a stray change must block closing"
+    );
+    fs::remove_file(dir.join("stray.txt"))?;
+
+    let closed = govctl(
+        dir,
+        &[
+            "work",
+            "move",
+            WORK_ID,
+            "done",
+            "--evidence",
+            "first.toml",
+            "--evidence",
+            "second.toml",
+        ],
+    )?;
+    assert!(closed.status.success(), "stderr: {}", text(&closed.stderr));
+    Ok(())
+}

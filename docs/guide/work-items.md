@@ -266,12 +266,12 @@ govctl work move WI-2026-04-06-001 done --evidence pass.toml
 Guards that run apart (for example, a long hardware suite on another machine) can be recorded separately for the same commit and combined at close:
 
 ```bash
-govctl verify GUARD-UNIT --work WI-2026-04-06-001 --record /tmp/unit.toml
-govctl verify GUARD-HW --work WI-2026-04-06-001 --record /tmp/hw.toml
-govctl work move WI-2026-04-06-001 done --evidence /tmp/unit.toml --evidence /tmp/hw.toml
+govctl verify GUARD-UNIT --work WI-2026-04-06-001 --record unit.toml
+govctl verify GUARD-HW --work WI-2026-04-06-001 --record hw.toml
+govctl work move WI-2026-04-06-001 done --evidence unit.toml --evidence hw.toml
 ```
 
-The records must name the same Work Item and commit, no guard may appear in two records, and together they must cover exactly the Work Item's effective guards. The closing checkout must match that commit; record files inside the checkout are the only allowed difference, so keep records outside it or in an ignored path when you record more than one.
+The records must name the same Work Item and commit, no guard may appear in two records, and together they must cover exactly the Work Item's effective guards. The closing checkout must match that commit; pass records for the same Work Item and commit are the only allowed difference, so records may sit inside the checkout.
 
 ## Notes
 

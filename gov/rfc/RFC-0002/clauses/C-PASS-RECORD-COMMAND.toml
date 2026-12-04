@@ -28,7 +28,7 @@ The command MUST reject the invocation, MUST NOT execute guards, and MUST NOT cr
 
 - no Work Item has `<WI-ID>`;
 - the checkout has no usable commit identifier under [[RFC-0001:C-PASS-RECORD]]; when version-control metadata is present but that identifier cannot be read, the rejection MUST warn as required by [[RFC-0010:C-REGISTRY]];
-- the checkout does not match its current commit identifier under [[RFC-0001:C-PASS-RECORD]], treating `<path>` as the pass-record file when `<path>` lies inside the checkout; or
+- the checkout does not match its current commit identifier under [[RFC-0001:C-PASS-RECORD]], treating `<path>` as a pass-record file when `<path>` lies inside the checkout, so records of other guards for the same Work Item and commit may already be present; or
 - the Work Item's effective required guard set is empty; or
 - a selected Guard ID does not belong to that set.
 
