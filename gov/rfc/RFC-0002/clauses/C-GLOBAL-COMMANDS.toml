@@ -226,7 +226,7 @@ Behavior, including the internal adapter exception to runtime selection, is defi
 
 Performs a batch of governance operations as one unit.
 
-Syntax: `govctl apply <file> [--format <toml|json>] [--dry-run] [-o json]`
+Syntax: `govctl apply <file> [--dry-run] [-o json]`
 
 Behavior is defined by [[RFC-0002:C-APPLY-COMMAND]].
 

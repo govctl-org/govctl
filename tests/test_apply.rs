@@ -234,11 +234,28 @@ fn json_batches_and_standard_input_are_accepted() -> TestResult {
     )?;
     let output = run_commands(dir, &[&["apply", "batch.json", "-o", "json"]])?;
     assert_eq!(json_after(&output)?["created"]["a"], "ADR-0001", "{output}");
-    let missing_format = run_commands(dir, &[&["apply", "-"]])?;
+    // On standard input, TOML is detected from the content as well.
+    use std::io::Write as _;
+    let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_govctl"))
+        .args(["apply", "-", "-o", "json"])
+        .current_dir(dir)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()?;
+    child
+        .stdin
+        .take()
+        .ok_or("stdin")?
+        .write_all(b"# a TOML batch\nformat_version = 1\n[[ops]]\ncommand = \"adr new\"\nlabel = \"t\"\ntitle = \"From TOML\"\n")?;
+    let piped = child.wait_with_output()?;
+    let stdout = String::from_utf8_lossy(&piped.stdout);
     assert!(
-        missing_format.contains("requires --format"),
-        "{missing_format}"
+        piped.status.success(),
+        "{}",
+        String::from_utf8_lossy(&piped.stderr)
     );
+    assert_eq!(json_after(&stdout)?["created"]["t"], "ADR-0002", "{stdout}");
     Ok(())
 }
 
@@ -383,7 +400,7 @@ fn standard_input_and_non_string_values_work() -> TestResult {
         {"command": "guard edit", "id": "@g", "path": "timeout_secs", "set": 30}
     ]}"#;
     let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_govctl"))
-        .args(["apply", "-", "--format", "json", "-o", "json"])
+        .args(["apply", "-", "-o", "json"])
         .current_dir(dir)
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())

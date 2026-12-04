@@ -23,9 +23,7 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
             cmd::check::check_all(config)
         }
         BuiltinOp::Export => cmd::export::export(config),
-        BuiltinOp::Apply { file, format, json } => {
-            cmd::apply::apply(config, file, *format, *json, op)
-        }
+        BuiltinOp::Apply { file, json } => cmd::apply::apply(config, file, *json, op),
         BuiltinOp::Import { file } => cmd::import::import(config, file, op),
         BuiltinOp::Status { group_by } => cmd::status::show_status(config, group_by.as_deref()),
         BuiltinOp::RenderGlobal {

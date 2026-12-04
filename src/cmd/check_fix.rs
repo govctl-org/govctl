@@ -66,24 +66,18 @@ pub fn fix(config: &Config, op: WriteOp) -> DiagnosticResult<()> {
     std::fs::write(file.path(), batch.to_string())
         .map_err(|err| Diagnostic::io_error("write fix batch", err, "check --fix"))?;
     // Run the batch in this process, which already holds the lock.
-    crate::cmd::apply::apply_with_lock(
-        config,
-        file.path(),
-        Some(crate::cmd::apply::BatchFormat::Json),
-        false,
-        op,
-        true,
-    )
-    .map_err(|diagnostic| {
-        Diagnostic::new(
-            DiagnosticCode::E1111ApplyBatchInvalid,
-            format!(
-                "check --fix could not apply its rewrites; nothing was written: {}",
-                diagnostic.message
-            ),
-            "check --fix",
-        )
-    })?;
+    crate::cmd::apply::apply_with_lock(config, file.path(), false, op, true).map_err(
+        |diagnostic| {
+            Diagnostic::new(
+                DiagnosticCode::E1111ApplyBatchInvalid,
+                format!(
+                    "check --fix could not apply its rewrites; nothing was written: {}",
+                    diagnostic.message
+                ),
+                "check --fix",
+            )
+        },
+    )?;
     // Report only once the rewrites are written (or previewed).
     let verb = if op.is_preview() {
         "Would fix"

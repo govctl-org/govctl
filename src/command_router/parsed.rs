@@ -39,13 +39,8 @@ impl CommandPlan {
             Commands::Import { file } => Ok(global(Op::Builtin(BuiltinOp::Import {
                 file: file.clone(),
             }))),
-            Commands::Apply {
-                file,
-                format,
-                output,
-            } => Ok(global(Op::Builtin(BuiltinOp::Apply {
+            Commands::Apply { file, output } => Ok(global(Op::Builtin(BuiltinOp::Apply {
                 file: file.clone(),
-                format: *format,
                 json: *output == crate::cli::ApplyOutput::Json,
             }))),
             Commands::Export { output: _ } => Ok(global(Op::Builtin(BuiltinOp::Export))),

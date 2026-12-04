@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "6d028d8abc1da2d3b24ad88bb59067c6ffc997e01f314d6a43e1db17807b099c"
+signature = "ae3faa7646a96a667ca8b8311fc74c21132759fead675a717aa60c252ec23e1f"
 
 [[sections]]
 title = "Summary"
@@ -64,8 +64,11 @@ clauses = [
 [[changelog]]
 version = "4.10.0"
 date = "2026-12-05"
-notes = "Complete global command list"
-changed = ["C-GLOBAL-COMMANDS lists every global command, adding export, import, claim, and tui, and requires commands defined in other RFCs to be listed there"]
+notes = "Complete global command list; apply detects input syntax"
+changed = [
+    "C-GLOBAL-COMMANDS lists every global command, adding export, import, claim, and tui, and requires commands defined in other RFCs to be listed there",
+    "govctl apply takes the batch syntax from the file extension or, on standard input, from the content; --format is removed",
+]
 
 [[changelog]]
 version = "4.9.0"

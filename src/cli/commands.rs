@@ -288,14 +288,14 @@ pub(crate) enum Commands {
 EXAMPLES:
     govctl apply changes.toml --dry-run
     govctl apply changes.toml
-    generate-batch | govctl apply - --format json -o json
+    generate-batch | govctl apply - -o json
+
+The syntax comes from the extension (.toml or .json); on standard input,
+a batch whose first non-whitespace character is { is JSON, otherwise TOML.
 ")]
     Apply {
         /// Batch file (.toml or .json), or - for standard input
         file: std::path::PathBuf,
-        /// Batch syntax; required with -
-        #[arg(long, value_enum)]
-        format: Option<crate::cmd::apply::BatchFormat>,
         /// Output format
         #[arg(short = 'o', long, value_enum, default_value = "plain")]
         output: ApplyOutput,
