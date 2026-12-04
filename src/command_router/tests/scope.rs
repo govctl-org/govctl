@@ -97,7 +97,7 @@ fn test_read_only_commands_are_workspace_scoped() -> Result<(), Box<dyn std::err
         CommandScope::Workspace
     );
     assert_eq!(
-        global(Op::Builtin(BuiltinOp::Check)).command_scope(),
+        global(Op::Builtin(BuiltinOp::Check { fix: false })).command_scope(),
         CommandScope::Workspace
     );
     assert_eq!(

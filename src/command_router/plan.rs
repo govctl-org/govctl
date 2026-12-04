@@ -44,7 +44,9 @@ pub enum BuiltinOp {
     AgentHook {
         event: crate::AgentHookEvent,
     },
-    Check,
+    Check {
+        fix: bool,
+    },
     Apply {
         file: std::path::PathBuf,
         format: Option<crate::cmd::apply::BatchFormat>,
