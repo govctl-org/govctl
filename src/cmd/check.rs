@@ -100,6 +100,7 @@ pub(crate) fn collect_diagnostics(
         Ok(result) => result,
         Err(diags) => {
             all_diagnostics.extend(diags);
+            apply_severity_policy(config, &mut all_diagnostics);
             return Ok((all_diagnostics, summary));
         }
     };

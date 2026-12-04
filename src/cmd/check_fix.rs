@@ -12,10 +12,16 @@ use crate::write::WriteOp;
 use std::collections::BTreeMap;
 use std::process::{Command, Stdio};
 
+/// Set for the commands `check --fix` runs while it holds the gov-root lock.
+pub const LOCK_HELD_ENV: &str = "GOVCTL_LOCK_HELD";
+
 /// One field to rewrite: the artifact ID and edit path, and the IDs to wrap.
 type Fixes = BTreeMap<(String, String), Vec<String>>;
 
 pub fn fix(config: &Config, op: WriteOp) -> DiagnosticResult<()> {
+    // Hold the lock from reading the fields until the rewrites are written, so
+    // no other writer can change a field in between. [[RFC-0004]]
+    let _lock = crate::lock::acquire_gov_lock(config)?;
     let (diagnostics, _) = crate::cmd::check::collect_diagnostics(config)?;
     let mut fixes: Fixes = BTreeMap::new();
     for diagnostic in diagnostics
@@ -150,6 +156,7 @@ fn govctl(config: &Config, args: &[String]) -> DiagnosticResult<std::process::Ou
         .arg(config_path)
         .args(args)
         .stdin(Stdio::null())
+        .env(LOCK_HELD_ENV, "1")
         .env("NO_COLOR", "1")
         .output()
         .map_err(|err| Diagnostic::io_error("run govctl", err, args.join(" ")))
