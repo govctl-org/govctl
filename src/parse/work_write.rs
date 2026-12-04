@@ -19,7 +19,7 @@ pub(super) fn write_work_item(
     op: WriteOp,
     display_path: Option<&Path>,
 ) -> Result<(), Diagnostic> {
-    if !path.exists() {
+    if !crate::staging::exists(path) {
         return toml_io::write_toml_spec(
             path,
             ArtifactSchema::WorkItem,
@@ -31,7 +31,7 @@ pub(super) fn write_work_item(
     }
 
     let location = display_path.unwrap_or(path).display().to_string();
-    let original = std::fs::read_to_string(path)
+    let original = crate::staging::read_to_string(path)
         .map_err(|err| Diagnostic::io_error("read work item", err, &location))?;
     let mut document = original.parse::<toml_edit::DocumentMut>().map_err(|err| {
         preserve_error(

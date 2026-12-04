@@ -257,7 +257,7 @@ pub fn write_conformance_case(
 /// Validates that all versions are valid semver.
 pub fn load_releases(config: &Config) -> Result<ReleasesFile, Diagnostic> {
     let path = config.releases_path();
-    if !path.exists() {
+    if !crate::staging::exists(&path) {
         return Ok(ReleasesFile::default());
     }
 

@@ -280,7 +280,11 @@ fn ensure_staging_parent(path: &Path, output_path: &Path) -> DiagnosticResult<()
         && let Some(parent) = path.parent()
     {
         std::fs::create_dir_all(parent).map_err(|err| {
-            Diagnostic::io_error("create staging directory", err, output_path.display().to_string())
+            Diagnostic::io_error(
+                "create staging directory",
+                err,
+                output_path.display().to_string(),
+            )
         })?;
     }
     Ok(())

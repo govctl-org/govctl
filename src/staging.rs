@@ -114,7 +114,10 @@ pub fn read_dir_paths(dir: &Path) -> io::Result<Vec<PathBuf>> {
         }
     }
     if !found {
-        return Err(io::Error::new(io::ErrorKind::NotFound, "directory not found"));
+        return Err(io::Error::new(
+            io::ErrorKind::NotFound,
+            "directory not found",
+        ));
     }
     paths.sort();
     Ok(paths)

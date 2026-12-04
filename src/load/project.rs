@@ -82,7 +82,7 @@ pub(crate) fn reject_unmigrated_conformance(
 
 fn conformance_files_present(config: &Config) -> Result<bool, Diagnostic> {
     let dir = config.conformance_dir();
-    let entries = match std::fs::read_dir(&dir) {
+    let entries = match crate::staging::read_dir_paths(&dir) {
         Ok(entries) => entries,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(false),
         Err(error) => {
@@ -93,15 +93,8 @@ fn conformance_files_present(config: &Config) -> Result<bool, Diagnostic> {
             ));
         }
     };
-    for entry in entries {
-        let entry = entry.map_err(|error| {
-            Diagnostic::io_error(
-                "read Conformance Case directory entry",
-                error,
-                config.display_string(&dir),
-            )
-        })?;
-        if crate::model::artifact_kind::is_artifact_file(&entry.path()) {
+    for path in entries {
+        if crate::model::artifact_kind::is_artifact_file(&path) {
             return Ok(true);
         }
     }

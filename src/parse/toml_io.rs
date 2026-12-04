@@ -12,7 +12,7 @@ pub(super) fn load_toml_dir<T>(
     load_one: impl Fn(&Path) -> Result<T, Diagnostic>,
     sort_items: impl Fn(&mut Vec<T>),
 ) -> Result<LoadResult<T>, Diagnostic> {
-    if !dir.exists() {
+    if !crate::staging::exists(dir) {
         return Ok(LoadResult {
             items: vec![],
             warnings: vec![],
@@ -21,11 +21,10 @@ pub(super) fn load_toml_dir<T>(
 
     let mut items = Vec::new();
     let mut warnings = Vec::new();
-    let entries = std::fs::read_dir(dir)
+    let entries = crate::staging::read_dir_paths(dir)
         .map_err(|e| Diagnostic::io_error("read TOML directory", e, dir.display().to_string()))?;
 
-    for entry in entries.flatten() {
-        let path = entry.path();
+    for path in entries {
         if crate::model::artifact_kind::is_artifact_file(&path) {
             match load_one(&path) {
                 Ok(item) => items.push(item),
@@ -49,7 +48,7 @@ pub(super) fn load_toml_spec<T>(
 where
     T: DeserializeOwned,
 {
-    let content = std::fs::read_to_string(path)
+    let content = crate::staging::read_to_string(path)
         .map_err(|e| Diagnostic::io_error("read TOML file", e, path.display().to_string()))?;
 
     let raw: toml::Value = toml::from_str(&content).map_err(|e| {

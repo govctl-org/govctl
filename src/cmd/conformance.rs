@@ -78,7 +78,7 @@ pub fn new_case(
     cases.push(entry.clone());
     validate_mutation(config, &entry, &cases)?;
 
-    if !config.conformance_dir().exists() && !op.is_preview() {
+    if !crate::staging::exists(&config.conformance_dir()) && !op.is_preview() {
         create_dir_all(
             &config.conformance_dir(),
             op,

@@ -31,7 +31,7 @@ pub(super) fn create(
                     id,
                 ));
             }
-            if rfcs_dir.join(id).exists() {
+            if crate::staging::exists(&rfcs_dir.join(id)) {
                 return Err(Diagnostic::new(
                     DiagnosticCode::E0109RfcAlreadyExists,
                     format!("RFC already exists: {id}"),
@@ -41,13 +41,11 @@ pub(super) fn create(
             id.to_string()
         }
         None => {
-            let local_max = std::fs::read_dir(&rfcs_dir)
+            let local_max = crate::staging::read_dir_paths(&rfcs_dir)
                 .into_iter()
                 .flatten()
-                .flatten()
-                .filter_map(|entry| {
-                    let name = entry.file_name();
-                    let name_str = name.to_string_lossy();
+                .filter_map(|path| {
+                    let name_str = path.file_name()?.to_string_lossy().into_owned();
                     crate::load::valid_rfc_id(&name_str)
                         .then(|| name_str.strip_prefix("RFC-")?.parse::<u32>().ok())
                         .flatten()
@@ -70,7 +68,7 @@ pub(super) fn create(
     let rfc_dir = config.rfc_artifact_dir(&rfc_id);
     let clauses_dir = config.clause_dir(&rfc_id);
 
-    if rfc_dir.exists() {
+    if crate::staging::exists(&rfc_dir) {
         return Err(Diagnostic::new(
             DiagnosticCode::E0109RfcAlreadyExists,
             format!("RFC already exists: {}", rfc_dir.display()),

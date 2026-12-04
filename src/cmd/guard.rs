@@ -21,7 +21,7 @@ pub fn new_guard(
 ) -> DiagnosticResult<Diagnostics> {
     crate::cmd::tag::validate_new_tags(config, crate::model::ArtifactKind::Guard, tags)?;
     let guard_dir = config.guard_dir();
-    if !guard_dir.exists() && !op.is_preview() {
+    if !crate::staging::exists(&guard_dir) && !op.is_preview() {
         create_dir_all(&guard_dir, op, Some(&config.display_path(&guard_dir)))?;
     }
 

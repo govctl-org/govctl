@@ -264,7 +264,11 @@ fn open_catalog(config: &Config) -> DiagnosticResult<Connection> {
     // sees staged files and never writes them into the project's cache.
     if crate::staging::is_active() {
         let connection = Connection::open_in_memory().map_err(|err| {
-            sqlite_diagnostic("open in-memory artifact catalog", err, Path::new(":memory:"))
+            sqlite_diagnostic(
+                "open in-memory artifact catalog",
+                err,
+                Path::new(":memory:"),
+            )
         })?;
         initialize_schema(&connection, Path::new(":memory:"))?;
         return Ok(connection);
