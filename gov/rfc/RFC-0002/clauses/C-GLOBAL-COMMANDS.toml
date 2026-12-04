@@ -297,7 +297,7 @@ These commands are global because they:
 
 **Future Additions:**
 
-New global commands MAY be added via RFC amendment, including amendments to other RFCs; every global command MUST also be listed in this clause, which is the complete set of global commands. Top-level resource namespaces are listed in [[RFC-0002:C-RESOURCES]]. They MUST meet at least one criterion:
+New global commands MAY be added via RFC amendment, including amendments to other RFCs; every global command MUST also be listed in this clause, which is the complete set of global commands. Top-level resource namespaces are listed in [[RFC-0002:C-RESOURCES]] instead. A new global command MUST meet at least one criterion:
 1. Operate on multiple resource types
 2. Perform project-level initialization or cleanup
 3. Provide meta-information about the CLI itself
