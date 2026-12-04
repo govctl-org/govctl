@@ -28,6 +28,12 @@ Release entries are curated summaries for readers. Work item traceability remain
 - ordinary tag edits and new --tag fail for external facets with a message that the tracker manages them (WI-2026-12-03-006)
 - govctl external apply applies an adapter change file of external facet values and links all or nothing, with --dry-run (WI-2026-12-03-006)
 - external apply rejects an unsupported format_version, unknown artifacts, non-external facets, invalid values, and results that would not validate, without writing (WI-2026-12-03-006)
+- govctl apply reads a TOML or JSON batch file, or standard input with --format, validated by a bundled JSON Schema (WI-2026-12-04-001)
+- each operation runs an existing new, edit, or lifecycle command with its arguments by name, and later operations see earlier changes (WI-2026-12-04-001)
+- labels on new operations stand for the created IDs in later operations (WI-2026-12-04-001)
+- a failing operation or a validation error leaves governed files unchanged and is reported (WI-2026-12-04-001)
+- operations that would run verification guards are rejected (WI-2026-12-04-001)
+- --dry-run writes nothing, and -o json reports created labels and changed artifacts (WI-2026-12-04-001)
 
 ### Changed
 

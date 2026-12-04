@@ -1,5 +1,6 @@
 ---
 source: tests/changelog_tests/release_workflow.rs
+assertion_line: 40
 expression: value
 ---
 $ govctl init
@@ -20,6 +21,7 @@ Created: gov/schema/work.schema.json
 Created: gov/schema/release.schema.json
 Created: gov/schema/guard.schema.json
 Created: gov/schema/conformance.schema.json
+Created: gov/schema/apply.schema.json
 Created: gov/schema/loop-state.schema.json
 Created: gov/schema/loop-round.schema.json
 Created: .gitignore
