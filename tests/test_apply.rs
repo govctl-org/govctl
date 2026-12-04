@@ -688,6 +688,28 @@ fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestR
         return Ok(());
     }
     run_commands(dir, &[&["work", "new", "Seed the registry"]])?;
+    // A witnessed reservation: its ID is in git history and its artifact is
+    // gone, which a real allocation would prune.
+    let seeded = fs::read_dir(dir.join("gov/work"))?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .next()
+        .ok_or("seeded work item")?;
+    let git_ok = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@example.com")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@example.com")
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    if !(git_ok(&["add", "-A"]) && git_ok(&["commit", "-q", "-m", "seed"])) {
+        return Ok(());
+    }
+    fs::remove_file(&seeded)?;
     let status = run_commands(dir, &[&["status"]])?;
     let registry = status
         .lines()
@@ -695,28 +717,35 @@ fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestR
         .ok_or("registry location")?;
     let reservations = Path::new(registry).join("reservations");
     fs::create_dir_all(&reservations)?;
+    let seeded_id = seeded
+        .file_stem()
+        .ok_or("seeded id")?
+        .to_string_lossy()
+        .into_owned();
+    let witnessed = reservations.join(format!("{seeded_id}.toml"));
+    assert!(witnessed.exists(), "the seeded reservation exists");
     let corrupt = reservations.join("WI-1999-01-01-001.toml");
     fs::write(&corrupt, "not = = toml")?;
     let _ = fs::remove_file(dir.join(".govctl/gov.lock"));
 
-    let registry_files = |root: &Path| -> Vec<String> {
+    fn registry_files(root: &Path) -> std::io::Result<Vec<(std::path::PathBuf, Vec<u8>)>> {
         let mut found = Vec::new();
         let mut stack = vec![root.to_path_buf()];
         while let Some(next) = stack.pop() {
-            for entry in fs::read_dir(&next).into_iter().flatten().flatten() {
-                let path = entry.path();
+            for entry in fs::read_dir(&next)? {
+                let path = entry?.path();
                 if path.is_dir() {
                     stack.push(path);
                 } else {
-                    let content = fs::read_to_string(&path).unwrap_or_default();
-                    found.push(format!("{}={content}", path.display()));
+                    let bytes = fs::read(&path)?;
+                    found.push((path, bytes));
                 }
             }
         }
         found.sort();
-        found
-    };
-    let registry_before = registry_files(Path::new(registry));
+        Ok(found)
+    }
+    let registry_before = registry_files(Path::new(registry))?;
     let before = snapshot(dir)?;
     fs::write(
         dir.join("b.toml"),
@@ -729,8 +758,12 @@ fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestR
         corrupt.exists(),
         "a dry run does not quarantine registry records"
     );
+    assert!(
+        witnessed.exists(),
+        "a dry run does not prune witnessed reservations"
+    );
     assert_eq!(
-        registry_files(Path::new(registry)),
+        registry_files(Path::new(registry))?,
         registry_before,
         "a dry run changes no shared coordination state"
     );
