@@ -29,7 +29,7 @@ Later operations must see the changes of earlier ones without anything reaching 
 
 A batch file is TOML or JSON with one structure and one JSON Schema. TOML is the default for files that people and agents write, because multi-line strings carry prose without escaping and match the governed files; JSON serves programs and matches `govctl export` and the `external apply` change file. YAML is not accepted, because its implicit typing can silently change values in a format that must be exact.
 
-Two choices are left to implementation: whether identifiers are reserved in the shared registry during the run (a rejected batch may then leave gaps, which the RFC allows) or only on success, and whether a journal is added so a killed process can be recovered, beyond restoring files when a write fails."""
+Batch operations reserve the identifiers they allocate at the moment of allocation, so no other workspace can take them before the batch commits; a rejected batch may leave them unused, as [[RFC-0002:C-APPLY-COMMAND]] allows, and a dry run reserves nothing. Claims are taken after validation and before any file is written, and Work Item presence is published only after the commit, so a rejected batch leaves neither behind. Whether a journal is added so a killed process can be recovered, beyond restoring files when a write fails, is left to implementation."""
 consequences = """
 Agents and scripts can record a change in one file and one command, with the same validation as running each command by hand and no partial results on failure. Every command added later is available in batches without extra work.
 

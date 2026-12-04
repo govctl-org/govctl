@@ -675,3 +675,41 @@ fn spaced_commands_and_dot_dot_paths_get_the_same_checks() -> TestResult {
     assert!(refused.contains("exit: 1") && unchanged, "{refused}");
     Ok(())
 }
+
+#[test]
+fn dry_runs_work_without_a_lock_file_and_leave_registry_records_alone() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    let git = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(dir)
+        .status();
+    if !git.is_ok_and(|status| status.success()) {
+        return Ok(());
+    }
+    run_commands(dir, &[&["work", "new", "Seed the registry"]])?;
+    let status = run_commands(dir, &[&["status"]])?;
+    let registry = status
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("registry").map(str::trim))
+        .ok_or("registry location")?;
+    let reservations = Path::new(registry).join("reservations");
+    fs::create_dir_all(&reservations)?;
+    let corrupt = reservations.join("WI-1999-01-01-001.toml");
+    fs::write(&corrupt, "not = = toml")?;
+    let _ = fs::remove_file(dir.join(".govctl/gov.lock"));
+
+    let before = snapshot(dir)?;
+    fs::write(
+        dir.join("b.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = \"Preview\"\n",
+    )?;
+    let output = run_commands(dir, &[&["apply", "b.toml", "--dry-run"]])?;
+    assert!(output.contains("exit: 0"), "{output}");
+    assert_eq!(snapshot(dir)?, before, "a dry run changes no governed file");
+    assert!(
+        corrupt.exists(),
+        "a dry run does not quarantine registry records"
+    );
+    Ok(())
+}

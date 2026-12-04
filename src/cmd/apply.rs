@@ -191,6 +191,7 @@ pub fn apply(
         .collect();
     if !op.is_preview() {
         let statuses = work_statuses(&project_root, &files);
+        let dirs = staged_dirs(&staging_dir, &location)?;
         // Take the batch's claims before writing, so a claim another
         // workspace took meanwhile stops the batch. [[RFC-0010:C-ARTIFACT-CLAIM]]
         let mut claims = crate::registry::ClaimSession::begin(config, false);
@@ -201,12 +202,7 @@ pub fn apply(
                 &location,
             )
         })?;
-        if let Err(err) = commit(
-            &staging_dir,
-            &project_root,
-            &files,
-            &staged_dirs(&staging_dir, &location)?,
-        ) {
+        if let Err(err) = commit(&staging_dir, &project_root, &files, &dirs) {
             claims.release_acquired();
             return Err(err);
         }
