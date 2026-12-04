@@ -133,9 +133,10 @@ NOTES:
         /// Target status
         #[arg(value_enum)]
         status: WorkItemStatus,
-        /// Pass record that satisfies the guard portion of done
+        /// Pass record for the guard portion of done; repeat for records
+        /// of separately run guards
         #[arg(long, value_name = "PATH")]
-        evidence: Option<PathBuf>,
+        evidence: Vec<PathBuf>,
     },
     /// Delete work item
     #[command(after_help = "\

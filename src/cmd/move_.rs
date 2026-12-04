@@ -15,7 +15,7 @@ pub fn move_item(
     config: &Config,
     file: &Path,
     status: WorkItemStatus,
-    evidence: Option<&Path>,
+    evidence: &[std::path::PathBuf],
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
     // Find the work item file
@@ -67,7 +67,7 @@ pub fn move_item(
 
     // [[RFC-0002:C-PASS-RECORD-COMMAND]]: evidence is only valid for done,
     // and a rejected record leaves the work item unchanged.
-    if evidence.is_some() && status != WorkItemStatus::Done {
+    if !evidence.is_empty() && status != WorkItemStatus::Done {
         return Err(Diagnostic::new(
             DiagnosticCode::E0822UnsupportedOperation,
             "Pass record evidence applies only when the target status is done",
@@ -117,11 +117,12 @@ pub fn move_item(
             ));
         }
 
-        if let Some(record_path) = evidence {
+        if !evidence.is_empty() {
             // [[RFC-0001:C-GATE-CONDITIONS]]: a pass record does not make an
             // unusable guard reference acceptable.
             verify::reject_unusable_guard_reference(config, &entry)?;
-            super::pass_record::require_evidence(config, &entry, record_path)?;
+            let records: Vec<&Path> = evidence.iter().map(std::path::PathBuf::as_path).collect();
+            super::pass_record::require_evidence(config, &entry, &records)?;
         } else if op.is_preview() {
             // [[RFC-0002:C-LIFECYCLE-VERBS]]: a dry-run reports the guard set
             // and does not execute it.

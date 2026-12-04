@@ -23,7 +23,7 @@ The document's keys MUST be exactly `work_id`, `revision`, and `guards`. Any oth
 
 A checkout has no usable commit identifier when it is not under version control. When version-control metadata is present but that identifier cannot be read, the checkout also has no usable commit identifier. That failure MUST warn as required by [[RFC-0010:C-REGISTRY]] and MUST NOT be treated as the absence of version control.
 
-A checkout matches `revision` when its content is the tree identified by that commit, plus at most the pass-record file when that file lies inside the checkout. Content that version control excludes under the effective-ignore rule in [[RFC-0002:C-GLOBAL-COMMANDS]] is not a difference. A later commit matches only when its content difference from `revision` is limited to that pass-record file.
+A checkout matches `revision` when its content is the tree identified by that commit, plus at most the pass-record files the command is given, when they lie inside the checkout. Content that version control excludes under the effective-ignore rule in [[RFC-0002:C-GLOBAL-COMMANDS]] is not a difference. A later commit matches only when its content difference from `revision` is limited to those pass-record files.
 
 Every Guard ID in `guards` MUST belong to that Work Item's effective required guard set after waivers, as defined by [[RFC-0001:C-GATE-CONDITIONS]]. A waived guard is absent from that set. A pass record MUST NOT treat a waived guard as a passed guard.
 

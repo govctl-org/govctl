@@ -189,7 +189,7 @@ fn execute_lifecycle(
             file_or_id,
             status,
             evidence,
-        } => cmd::move_::move_item(config, file_or_id, *status, evidence.as_deref(), op),
+        } => cmd::move_::move_item(config, file_or_id, *status, evidence, op),
         LifecycleOp::WaiveWork {
             work_id,
             guard_id,
