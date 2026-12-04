@@ -3,7 +3,7 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.10.0"
+version = "4.11.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "51846f5ca663c28974577d27c97be6933228d4fffd20ece478f64a34b119a554"
+signature = "b6691e9aac4e968c5c2b2815228a4293f177fdf24ec2b1a68ba76605fc93eced"
 
 [[sections]]
 title = "Summary"
@@ -60,6 +60,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.11.0"
+date = "2026-12-05"
+notes = "Rename"
+added = ["<resource> rename gives an artifact a new ID and rewrites every reference to it"]
 
 [[changelog]]
 version = "4.10.0"

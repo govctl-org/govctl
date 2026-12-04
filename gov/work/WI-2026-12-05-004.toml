@@ -1,0 +1,30 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-05-004"
+title = "Rename artifacts and rewrite their references"
+status = "active"
+created = "2026-12-05"
+started = "2026-12-05"
+refs = ["RFC-0002:C-CRUD-VERBS", "ADR-0082"]
+
+[content]
+description = "Implement `<resource> rename` ([[RFC-0002:C-CRUD-VERBS]], [[ADR-0082]], #57): give an RFC, ADR, Work Item, Guard, or Conformance Case a new ID, move its file, and rewrite every reference, all or nothing."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "<resource> rename <id> [<new-id>] moves the artifact to its new ID and rewrites references in governed artifacts and configuration, all or nothing, with --dry-run"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "without a new ID, RFCs, ADRs, and Work Items get the next ID as new would; invalid or taken IDs are rejected"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "a reference in text that cannot be edited refuses the rename; source references are reported, not rewritten"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]
