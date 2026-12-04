@@ -26,7 +26,7 @@ pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp)
         BuiltinOp::Apply { file, format, json } => {
             cmd::apply::apply(config, file, *format, *json, op)
         }
-        BuiltinOp::ExternalApply { file } => cmd::external::apply(config, file, op),
+        BuiltinOp::Import { file } => cmd::import::import(config, file, op),
         BuiltinOp::Status { group_by } => cmd::status::show_status(config, group_by.as_deref()),
         BuiltinOp::RenderGlobal {
             target,

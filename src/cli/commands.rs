@@ -301,15 +301,18 @@ EXAMPLES:
         output: ApplyOutput,
     },
 
-    /// Apply tracker-owned values from an adapter change file
+    /// Import tracker-owned values from an adapter change file (counterpart of export)
     #[command(after_help = "\
 EXAMPLES:
-    govctl external apply changes.json
-    govctl external apply changes.json --dry-run
+    govctl import changes.json --dry-run
+    govctl import changes.json
+
+Only facets declared managed_by = \"external\" and artifact links change;
+import never creates artifacts or changes their status.
 ")]
-    External {
-        #[command(subcommand)]
-        command: ExternalCommand,
+    Import {
+        /// Path to the JSON change file
+        file: std::path::PathBuf,
     },
 
     /// Write governed state as one versioned JSON document (read-only)
@@ -365,16 +368,6 @@ EXAMPLES:
 #[derive(clap::ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ExportFormat {
     Json,
-}
-
-/// Tracker adapter write path. [[RFC-0011:C-EXTERNAL-APPLY]]
-#[derive(clap::Subcommand, Clone, Debug)]
-pub(crate) enum ExternalCommand {
-    /// Apply external facet values and links from a JSON change file, all or nothing
-    Apply {
-        /// Path to the change file
-        file: std::path::PathBuf,
-    },
 }
 
 /// Output formats for `govctl apply`. [[RFC-0002:C-APPLY-COMMAND]]

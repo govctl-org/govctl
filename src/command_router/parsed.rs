@@ -36,9 +36,7 @@ impl CommandPlan {
                 Ok(global(Op::Builtin(op)))
             }
             Commands::Check { fix, .. } => Ok(global(Op::Builtin(BuiltinOp::Check { fix: *fix }))),
-            Commands::External {
-                command: crate::cli::ExternalCommand::Apply { file },
-            } => Ok(global(Op::Builtin(BuiltinOp::ExternalApply {
+            Commands::Import { file } => Ok(global(Op::Builtin(BuiltinOp::Import {
                 file: file.clone(),
             }))),
             Commands::Apply {

@@ -3,22 +3,23 @@
 [govctl]
 id = "WI-2026-12-05-002"
 title = "Rename external apply to import and complete the global command list"
-status = "active"
+status = "done"
 created = "2026-12-05"
 started = "2026-12-05"
 refs = ["RFC-0011:C-EXTERNAL-APPLY", "RFC-0002:C-GLOBAL-COMMANDS", "ADR-0080"]
+completed = "2026-12-05"
 
 [content]
 description = "Rename `govctl external apply` to `govctl import`, the counterpart of `govctl export` ([[RFC-0011:C-EXTERNAL-APPLY]], [[ADR-0080]]), and list every top-level command in [[RFC-0002:C-GLOBAL-COMMANDS]]."
 
 [[content.acceptance_criteria]]
 category = "changed"
-status = "pending"
+status = "done"
 text = "govctl import replaces govctl external apply with the same contract and restrictions"
 
 [[content.acceptance_criteria]]
 category = "changed"
-status = "pending"
+status = "done"
 text = "C-GLOBAL-COMMANDS lists export, import, claim, and tui"
 
 [verification]

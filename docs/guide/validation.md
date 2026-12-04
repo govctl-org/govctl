@@ -140,8 +140,8 @@ managed_by = "external"
 ```
 
 ```bash
-govctl external apply changes.json --dry-run
-govctl external apply changes.json
+govctl import changes.json --dry-run
+govctl import changes.json
 ```
 
 A change file has `format_version` (currently `1`) and `changes`, each naming an artifact `id` with any of `facets` (each external facet's complete new values: a value, a list, or `null`), `add_links`, and `remove_links`. The whole file is validated first and applied all or nothing; it never changes other fields, creates artifacts, or moves their status.
