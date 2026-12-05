@@ -1376,39 +1376,57 @@ fn presence_path(root: &Path, id: &str) -> PathBuf {
 }
 
 /// Read a presence record; `Ok(None)` when no record exists for the work item.
-fn read_presence(path: &Path) -> Result<Option<Presence>, String> {
+/// Read a TOML registry record; `Ok(None)` when the file does not exist.
+/// `label` is the record noun used in corruption and IO error messages.
+fn read_optional_record<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    label: &str,
+) -> Result<Option<T>, String> {
     match std::fs::read_to_string(path) {
         Ok(content) => toml::from_str(&content)
             .map(Some)
-            .map_err(|err| format!("corrupt presence record at {}: {err}", path.display())),
+            .map_err(|err| format!("corrupt {label} at {}: {err}", path.display())),
         Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(err) => Err(format!(
-            "cannot read the presence record at {}: {err}",
+            "cannot read the {label} at {}: {err}",
             path.display()
         )),
     }
+}
+
+/// Create a registry directory; `label` is the directory noun used in error messages.
+fn ensure_registry_dir(dir: &Path, label: &str) -> Result<(), String> {
+    std::fs::create_dir_all(dir)
+        .map_err(|err| format!("cannot create the {label} at {}: {err}", dir.display()))
+}
+
+/// Serialize and overwrite a TOML registry record; `label` is the record
+/// noun used in serialization and IO error messages.
+fn write_toml_record<T: serde::Serialize>(
+    path: &Path,
+    value: &T,
+    label: &str,
+) -> Result<(), String> {
+    let content = toml::to_string_pretty(value)
+        .map_err(|err| format!("cannot serialize the {label}: {err}"))?;
+    std::fs::write(path, content)
+        .map_err(|err| format!("cannot write the {label} at {}: {err}", path.display()))
+}
+
+fn read_presence(path: &Path) -> Result<Option<Presence>, String> {
+    read_optional_record(path, "presence record")
 }
 
 /// Write (or overwrite) a presence record. Overwrite is deliberate: presence
 /// is advisory, so concurrent activations resolve to the latest registration
 /// rather than conflicting.
 fn write_presence(root: &Path, presence: &Presence) -> Result<(), String> {
-    let dir = root.join(PRESENCE_DIR);
-    std::fs::create_dir_all(&dir).map_err(|err| {
-        format!(
-            "cannot create the presence registry at {}: {err}",
-            dir.display()
-        )
-    })?;
-    let path = presence_path(root, &presence.id);
-    let content = toml::to_string_pretty(presence)
-        .map_err(|err| format!("cannot serialize the presence record: {err}"))?;
-    std::fs::write(&path, content).map_err(|err| {
-        format!(
-            "cannot write the presence record at {}: {err}",
-            path.display()
-        )
-    })
+    ensure_registry_dir(&root.join(PRESENCE_DIR), "presence registry")?;
+    write_toml_record(
+        &presence_path(root, &presence.id),
+        presence,
+        "presence record",
+    )
 }
 
 fn claim_path(root: &Path, id: &str) -> PathBuf {
@@ -1417,45 +1435,21 @@ fn claim_path(root: &Path, id: &str) -> PathBuf {
 
 /// Read a claim record; `Ok(None)` when no claim exists for the RFC.
 fn read_claim(path: &Path) -> Result<Option<Claim>, String> {
-    match std::fs::read_to_string(path) {
-        Ok(content) => toml::from_str(&content)
-            .map(Some)
-            .map_err(|err| format!("corrupt claim at {}: {err}", path.display())),
-        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(err) => Err(format!(
-            "cannot read the claim at {}: {err}",
-            path.display()
-        )),
-    }
+    read_optional_record(path, "claim")
 }
 
 /// Write (or overwrite) a claim record. Overwrite is deliberate: claim
 /// acquisition refreshes, re-acquires after expiry, and takes over.
 fn write_claim(root: &Path, claim: &Claim) -> Result<(), String> {
-    let dir = root.join(CLAIMS_DIR);
-    std::fs::create_dir_all(&dir).map_err(|err| {
-        format!(
-            "cannot create the claims registry at {}: {err}",
-            dir.display()
-        )
-    })?;
-    let path = claim_path(root, &claim.id);
-    let content = toml::to_string_pretty(claim)
-        .map_err(|err| format!("cannot serialize the claim: {err}"))?;
-    std::fs::write(&path, content)
-        .map_err(|err| format!("cannot write the claim at {}: {err}", path.display()))
+    ensure_registry_dir(&root.join(CLAIMS_DIR), "claims registry")?;
+    write_toml_record(&claim_path(root, &claim.id), claim, "claim")
 }
 
 /// Append a takeover audit event; audit events are never pruned —
 /// [[RFC-0010:C-ARTIFACT-CLAIM]].
 fn write_audit_event(root: &Path, event: &AuditEvent) -> Result<(), String> {
     let dir = root.join(AUDIT_DIR);
-    std::fs::create_dir_all(&dir).map_err(|err| {
-        format!(
-            "cannot create the audit registry at {}: {err}",
-            dir.display()
-        )
-    })?;
+    ensure_registry_dir(&dir, "audit registry")?;
     let content = toml::to_string_pretty(event)
         .map_err(|err| format!("cannot serialize the audit event: {err}"))?;
     let nanos = std::time::SystemTime::now()
