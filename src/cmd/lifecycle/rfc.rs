@@ -8,7 +8,10 @@ use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
 use crate::model::{RfcPhase, RfcSpec, RfcStatus};
 use crate::ui;
-use crate::validate::{is_valid_phase_transition, is_valid_status_transition};
+use crate::validate::{
+    is_valid_phase_transition, is_valid_status_transition, valid_rfc_phase_targets,
+    valid_rfc_status_targets,
+};
 use crate::write::{
     BumpLevel, WriteOp, add_changelog_change, bump_rfc_version, read_rfc, with_file_transaction,
 };
@@ -295,23 +298,6 @@ pub fn advance(
         ui::phase_advanced(rfc_id, phase.as_ref());
     }
     Ok(vec![])
-}
-
-fn valid_rfc_status_targets(status: RfcStatus) -> &'static str {
-    match status {
-        RfcStatus::Draft => "normative",
-        RfcStatus::Normative => "deprecated",
-        RfcStatus::Deprecated => "none (deprecated is terminal)",
-    }
-}
-
-fn valid_rfc_phase_targets(phase: RfcPhase) -> &'static str {
-    match phase {
-        RfcPhase::Spec => "impl",
-        RfcPhase::Impl => "test",
-        RfcPhase::Test => "stable",
-        RfcPhase::Stable => "none (stable is terminal for the current version)",
-    }
 }
 
 fn write_lifecycle_rfc(

@@ -6,7 +6,7 @@ use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostic
 use crate::model::{ChecklistStatus, WorkItemStatus};
 use crate::parse::{load_releases, load_work_item, write_work_item};
 use crate::ui;
-use crate::validate::is_valid_work_transition;
+use crate::validate::{is_valid_work_transition, valid_work_targets};
 use crate::write::{WriteOp, today};
 use std::path::Path;
 
@@ -183,16 +183,6 @@ pub fn move_item(
     Ok(warnings)
 }
 
-fn valid_work_targets(status: WorkItemStatus) -> &'static str {
-    match status {
-        WorkItemStatus::Queue => "active, cancelled",
-        WorkItemStatus::Active => "done, cancelled",
-        WorkItemStatus::Done => "active when no release references the Work Item",
-        WorkItemStatus::Cancelled => "none (cancelled is terminal)",
-    }
-}
-
-/// Find work item by partial name or ID
 /// Find a Work Item by its exact ID. [[RFC-0002:C-ARTIFACT-ARGUMENTS]]
 fn find_work_item_by_name(config: &Config, name: &str) -> DiagnosticResult<std::path::PathBuf> {
     crate::artifact_catalog::load_work_item_by_id(config, name).map(|item| item.path)

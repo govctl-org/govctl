@@ -3,7 +3,7 @@ use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult, Diagnostics};
 use crate::model::{RfcPhase, RfcStatus};
 use crate::ui;
-use crate::validate::is_valid_status_transition;
+use crate::validate::{is_valid_status_transition, valid_rfc_status_targets};
 use crate::write::{WriteOp, read_rfc, today, with_file_transaction, write_rfc};
 
 pub(super) fn supersede_rfc(
@@ -113,12 +113,4 @@ fn validate_supersede_transition(
     }
 
     Ok(())
-}
-
-fn valid_rfc_status_targets(status: RfcStatus) -> &'static str {
-    match status {
-        RfcStatus::Draft => "normative via `rfc finalize`",
-        RfcStatus::Normative => "deprecated via `rfc deprecate` or `rfc supersede`",
-        RfcStatus::Deprecated => "none (deprecated is terminal)",
-    }
 }

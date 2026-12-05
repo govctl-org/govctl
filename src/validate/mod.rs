@@ -39,7 +39,8 @@ pub(crate) use fields::normalize_clause_supersession_target;
 pub use fields::validate_field;
 pub use lifecycle::{
     is_valid_adr_transition, is_valid_phase_transition, is_valid_status_transition,
-    is_valid_work_transition,
+    is_valid_work_transition, valid_adr_targets, valid_rfc_phase_targets, valid_rfc_status_targets,
+    valid_work_targets,
 };
 pub use releases::validate_releases;
 pub use work_dependencies::{is_work_item_id, validate_work_dependencies};
