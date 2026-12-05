@@ -1,5 +1,6 @@
 ---
 source: tests/test_help.rs
+assertion_line: 24
 expression: normalized
 ---
 $ govctl rfc --help
@@ -19,6 +20,7 @@ Commands:
   deprecate  Deprecate RFC
   supersede  Supersede RFC
   render     Render a single RFC to markdown
+  rename     Give the artifact a new ID and rewrite every reference to it
   help       Print this message or the help of the given subcommand(s)
 
 Options:

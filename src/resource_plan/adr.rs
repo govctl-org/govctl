@@ -20,6 +20,9 @@ impl ToPlan for AdrCommand {
                     tags: tags.clone(),
                 },
             )),
+            AdrCommand::Rename(args) => {
+                super::compile_rename(crate::model::ArtifactKind::Adr, args)
+            }
             AdrCommand::Edit(args) => compile_common_edit(args),
             AdrCommand::Accept { id, force } => Ok(plan_lifecycle(
                 cmd::edit::ArtifactKind::Adr,

@@ -168,4 +168,11 @@ EXAMPLES:
     govctl rfc render RFC-0001 --dry-run
 ")]
     Render(CommonRenderArgs),
+    /// Give the artifact a new ID and rewrite every reference to it
+    #[command(after_help = "\
+EXAMPLES:
+    govctl rfc rename <ID> --dry-run
+    govctl rfc rename <ID> [<NEW-ID>]
+")]
+    Rename(crate::CommonRenameArgs),
 }

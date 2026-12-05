@@ -114,6 +114,8 @@ struct AuditEvent {
 pub struct ReservationSession {
     inner: Option<Active>,
     warnings: Vec<Diagnostic>,
+    /// A read-only session never prunes, quarantines, or records.
+    read_only: bool,
 }
 
 struct Active {
@@ -282,6 +284,7 @@ impl ReservationSession {
         let mut session = Self {
             inner: None,
             warnings: vec![],
+            read_only: false,
         };
         // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation reserves the IDs it
         // allocates at once, so no other workspace can take them before the
@@ -366,7 +369,7 @@ impl ReservationSession {
         let Some(active) = &self.inner else {
             return;
         };
-        if crate::staging::is_preview() {
+        if crate::staging::is_preview() || self.read_only {
             return;
         }
         let reservation = Reservation {
@@ -385,6 +388,40 @@ impl ReservationSession {
                 active.root.display().to_string(),
             ));
         }
+    }
+
+    /// Whether `id` has a live reservation, so a rename must not take it.
+    /// [[RFC-0002:C-CRUD-VERBS]]
+    pub fn is_reserved(&mut self, id: &str) -> Result<bool, String> {
+        Ok(self
+            .live_reservations()?
+            .iter()
+            .any(|reservation| reservation.id == id))
+    }
+
+    /// Open a lock-free read-only session: it sees live reservations and
+    /// history but never records. For previews that must check reservations.
+    pub fn begin_readonly(config: &Config) -> Self {
+        let mut session = Self {
+            inner: None,
+            warnings: vec![],
+            read_only: true,
+        };
+        match open_registry_readonly(config, false) {
+            OpenOutcome::Inactive => {}
+            OpenOutcome::Degraded(reason) => session.degrade(reason, &config.gov_root),
+            OpenOutcome::Ready(opened) => {
+                session.inner = Some(Active {
+                    root: opened.root,
+                    gov_rel: opened.gov_rel,
+                    repo_root: opened.repo_root,
+                    kind: opened.kind,
+                    history: None,
+                    _lock: opened.lock,
+                });
+            }
+        }
+        session
     }
 
     /// Warnings collected by this session.
@@ -431,16 +468,27 @@ impl ReservationSession {
             match read_reservation(&path) {
                 Ok(record) => records.push((path, record)),
                 // A dry run of `govctl apply` changes no shared state.
-                Err(_) if crate::staging::is_preview() => {}
+                // Read-only scans skip the record but say so; they never
+                // quarantine it.
+                Err(reason) if crate::staging::is_preview() || self.read_only => {
+                    self.warnings.push(Diagnostic::new(
+                        DiagnosticCode::W0115RegistryDegraded,
+                        format!(
+                            "Skipped an unreadable reservation record ({reason}); its ID was not checked"
+                        ),
+                        path.display().to_string(),
+                    ));
+                }
                 Err(reason) => self.quarantine_corrupt_reservation(&path, reason)?,
             }
         }
+        let read_only = self.read_only;
         let witnessed = self.history_ids()?;
         let mut live = Vec::new();
         for (path, record) in records {
             if record.artifact.exists() || !witnessed.contains(&record.id) {
                 live.push(record);
-            } else if !crate::staging::is_preview() {
+            } else if !crate::staging::is_preview() && !read_only {
                 // Witnessed in shared history: the reservation is dead
                 // weight. Failure to prune is conservative — the record
                 // merely stays reserved until a later cleanup.

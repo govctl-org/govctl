@@ -152,4 +152,11 @@ EXAMPLES:
     govctl work render WI-2026-04-06-001 --dry-run
 ")]
     Render(CommonRenderArgs),
+    /// Give the artifact a new ID and rewrite every reference to it
+    #[command(after_help = "\
+EXAMPLES:
+    govctl work rename <ID> --dry-run
+    govctl work rename <ID> [<NEW-ID>]
+")]
+    Rename(crate::CommonRenameArgs),
 }

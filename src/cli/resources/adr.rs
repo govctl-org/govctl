@@ -113,4 +113,11 @@ EXAMPLES:
     govctl adr render ADR-0001 --dry-run
 ")]
     Render(CommonRenderArgs),
+    /// Give the artifact a new ID and rewrite every reference to it
+    #[command(after_help = "\
+EXAMPLES:
+    govctl adr rename <ID> --dry-run
+    govctl adr rename <ID> [<NEW-ID>]
+")]
+    Rename(crate::CommonRenameArgs),
 }

@@ -51,6 +51,9 @@ impl ToPlan for WorkCommand {
                     reason: reason.clone(),
                 },
             )),
+            WorkCommand::Rename(args) => {
+                super::compile_rename(crate::model::ArtifactKind::Work, args)
+            }
             WorkCommand::Edit(args) => compile_common_edit(args),
             WorkCommand::Delete(args) => compile_common_delete(cmd::edit::ArtifactKind::Work, args),
             WorkCommand::Render(args) => compile_common_render(cmd::edit::ArtifactKind::Work, args),

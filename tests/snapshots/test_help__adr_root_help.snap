@@ -1,5 +1,6 @@
 ---
 source: tests/test_help.rs
+assertion_line: 44
 expression: normalized
 ---
 $ govctl adr --help
@@ -17,6 +18,7 @@ Commands:
   reject     Reject ADR (proposed → rejected)
   supersede  Supersede ADR
   render     Render a single ADR to markdown
+  rename     Give the artifact a new ID and rewrite every reference to it
   help       Print this message or the help of the given subcommand(s)
 
 Options:

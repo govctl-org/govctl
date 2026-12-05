@@ -1,0 +1,51 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0082"
+title = "Resolve ID collisions by renaming instead of namespacing IDs"
+status = "accepted"
+date = "2026-12-05"
+refs = [
+    "RFC-0002:C-CRUD-VERBS",
+    "ADR-0062",
+    "ADR-0076",
+]
+tags = ["cli"]
+
+[content]
+context = "RFC and ADR IDs are sequential (`RFC-NNNN`, `ADR-NNNN`). The coordination registry ([[ADR-0062]]) keeps workspaces of one clone from colliding, but separate clones, such as a team on a long-lived branch merged from trunk, or a CI runner, allocate the same numbers independently (#57). Because files are named by ID ([[ADR-0076]]), such a collision surfaces as an add/add conflict on merge; it is never silent, but it is laborious to repair, and teams work around it by allocating IDs only on trunk. Work Items already avoid the problem with the `author-hash` and `random` strategies."
+decision = """
+govctl resolves ID collisions by renaming: `<resource> rename <id> [<new-id>]`, defined by [[RFC-0002:C-CRUD-VERBS]], gives an artifact a new ID, moves its file, and rewrites every reference to it in governed artifacts and configuration, all or nothing. Without a new ID it allocates the next one as `new` would, so a branch that collided with trunk can renumber its own artifacts before merging. Renaming never changes lifecycle state, versions, or changelogs, and refuses when the old ID appears in text that cannot be edited.
+
+The verb is `rename` because, with files named by ID, the ID is the artifact's name; the title is changed with `edit`. Clauses are excluded: their IDs are authored names inside an RFC, replaced through their lifecycle. Work Item projects with several clones are pointed to the `author-hash` and `random` strategies, which avoid collisions altogether."""
+consequences = """
+Teams can create artifacts on any clone and repair collisions when they merge, without allocating IDs centrally. The ID grammar stays unchanged for every consumer.
+
+Rename must find every reference, so each new field that holds an artifact ID must be included in it. References outside governed files, such as issue text, commit messages, and source comments, keep the old ID; source references are reported, the rest are not visible to govctl."""
+
+[[content.alternatives]]
+text = "Namespace the ID per clone or team (RFC-b-0001)"
+status = "rejected"
+pros = ["Collisions become impossible and ownership shows in every reference"]
+cons = ["Changes the ID grammar for references, file names, validation, sorting, and every consumer of IDs; ownership can already be shown with a facet"]
+rejection_reason = "The grammar change is broad and hard to reverse for a problem that occurs only at merge"
+
+[[content.alternatives]]
+text = "Reserve IDs on the remote through a reservation ref"
+status = "rejected"
+pros = ["Keeps sequential IDs without collisions"]
+cons = ["Creating an artifact would need network access and push rights, and govctl would write to remotes, which [[ADR-0062]] rules out"]
+rejection_reason = "It breaks offline work and moves govctl into remote management"
+
+[[content.alternatives]]
+text = "Configure a number range per clone"
+status = "rejected"
+pros = ["Cheap, with no format change"]
+cons = ["Ranges must be handed out by hand, and four digits leave little room"]
+rejection_reason = "Coordination moves to people and the range space is small"
+
+[[content.alternatives]]
+text = "Rename a colliding artifact, rewriting every reference, as a universal verb"
+status = "accepted"
+pros = ["IDs stay sequential and readable; it repairs collisions that already happened, works for every kind with allocated or chosen IDs, and lets a branch create freely and renumber when syncing with trunk"]
+cons = ["Collisions are found at merge time rather than prevented, and references outside governed files, such as issue text and commit messages, keep the old ID"]

@@ -76,6 +76,7 @@ impl RfcCommand {
                 }
             }
             Self::Render(args) => &args.id,
+            Self::Rename(args) => &args.id,
             Self::New { id: Some(id), .. } => id,
             Self::List(_) | Self::New { id: None, .. } => return None,
         };

@@ -62,6 +62,11 @@ impl ToPlan for ConformanceCommand {
                 id: args.id.clone(),
                 force: args.force,
             },
+            ConformanceCommand::Rename(args) => BuiltinOp::Rename {
+                kind: crate::model::ArtifactKind::Conformance,
+                id: args.id.clone(),
+                new_id: args.new_id.clone(),
+            },
             ConformanceCommand::Trace { target, output } => BuiltinOp::ConformanceTrace {
                 target: target.clone(),
                 output: *output,

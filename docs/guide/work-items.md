@@ -338,6 +338,18 @@ govctl work list done       # Completed
 govctl work show WI-2026-01-17-001  # Styled markdown to stdout
 ```
 
+## Renaming Artifacts
+
+When two clones create the same ID (for example two branches both add `ADR-0081`), give one artifact a new ID before merging:
+
+```bash
+govctl adr rename ADR-0081 --dry-run    # next free ID, preview
+govctl adr rename ADR-0081              # next free ID
+govctl guard rename GUARD-UNIT GUARD-UNIT-FAST
+```
+
+`rename` works for RFCs, ADRs, Work Items, Guards, and Conformance Cases. It moves the file, rewrites every reference in governed artifacts and `gov/config.toml` (including `[[...]]` references and an RFC's Clause IDs), and keeps lifecycle state and sealed RFC signatures valid, all or nothing. References in released changelogs or release records cannot be edited, so they refuse the rename; references in source code are listed but not rewritten. For Work Items in projects with several clones, the `author-hash` or `random` ID strategy avoids collisions altogether.
+
 ## Batch Changes with `govctl apply`
 
 Recording one change often takes many commands. `govctl apply` runs them from one file as a single unit: every operation takes effect, or nothing is written.

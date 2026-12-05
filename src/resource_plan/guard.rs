@@ -22,6 +22,9 @@ impl ToPlan for GuardCommand {
                     tags: tags.clone(),
                 },
             )),
+            GuardCommand::Rename(args) => {
+                super::compile_rename(crate::model::ArtifactKind::Guard, args)
+            }
             GuardCommand::Edit(args) => compile_common_edit(args),
             GuardCommand::Delete(args) => {
                 compile_common_delete(cmd::edit::ArtifactKind::Guard, args)

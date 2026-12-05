@@ -54,6 +54,11 @@ pub enum BuiltinOp {
     Import {
         file: std::path::PathBuf,
     },
+    Rename {
+        kind: crate::model::ArtifactKind,
+        id: String,
+        new_id: Option<String>,
+    },
     Export,
     Status {
         group_by: Option<String>,

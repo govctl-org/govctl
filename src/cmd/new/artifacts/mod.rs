@@ -1,9 +1,9 @@
 //! Artifact creation helpers for the `new` command.
 
-mod adr;
+pub(crate) mod adr;
 mod clause;
-mod rfc;
-mod work;
+pub(crate) mod rfc;
+pub(crate) mod work;
 
 use crate::NewTarget;
 use crate::config::Config;

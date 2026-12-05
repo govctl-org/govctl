@@ -139,7 +139,9 @@ fn invalid_change_files_are_rejected_whole() -> TestResult {
         let file = write_changes(dir, &format!("case-{index}.json"), json)?;
         let output = run_commands(dir, &[&["import", &file]])?;
         assert!(
-            output.contains("exit: 1") && output.contains(expected),
+            output.contains("exit: 1")
+                && output.contains(expected)
+                && output.contains("error[E1504]"),
             "{expected}: {output}"
         );
         assert_eq!(

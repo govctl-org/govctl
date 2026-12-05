@@ -63,11 +63,7 @@ struct Current {
 pub fn import(config: &Config, file: &Path, op: WriteOp) -> DiagnosticResult<Diagnostics> {
     let location = file.display().to_string();
     let invalid = |message: String| {
-        Diagnostic::new(
-            DiagnosticCode::E1110ExternalChangeInvalid,
-            message,
-            &location,
-        )
+        Diagnostic::new(DiagnosticCode::E1504ImportChangeInvalid, message, &location)
     };
     let text = std::fs::read_to_string(file)
         .map_err(|err| Diagnostic::io_error("read change file", err, &location))?;

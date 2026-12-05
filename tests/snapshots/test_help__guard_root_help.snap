@@ -1,5 +1,6 @@
 ---
 source: tests/test_help.rs
+assertion_line: 79
 expression: normalized
 ---
 $ govctl guard --help
@@ -14,6 +15,7 @@ Commands:
   new     Create a new verification guard
   edit    Canonical path-first edit entrypoint
   delete  Delete a verification guard
+  rename  Give the artifact a new ID and rewrite every reference to it
   help    Print this message or the help of the given subcommand(s)
 
 Options:

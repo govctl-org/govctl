@@ -127,3 +127,18 @@ fn compile_common_supersede(
         },
     ))
 }
+
+/// [[RFC-0002:C-CRUD-VERBS]]
+pub(super) fn compile_rename(
+    kind: crate::model::ArtifactKind,
+    args: &crate::CommonRenameArgs,
+) -> DiagnosticResult<CommandPlan> {
+    Ok(CommandPlan::new(
+        crate::command_router::Scope::Global,
+        crate::command_router::Op::Builtin(crate::command_router::BuiltinOp::Rename {
+            kind,
+            id: args.id.clone(),
+            new_id: args.new_id.clone(),
+        }),
+    ))
+}

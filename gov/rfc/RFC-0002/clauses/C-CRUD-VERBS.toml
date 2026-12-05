@@ -76,6 +76,20 @@ For Work Items, deletion MUST require `queue` status and MUST reject any governe
 
 Deletion SHOULD require confirmation unless an explicit force option is provided. A delete operation MUST be atomic.
 
+**7. `rename` - Give a Resource a New ID**
+
+Syntax: `govctl <resource> rename <id> [<new-id>]`
+
+`rename` MUST be supported for RFCs, ADRs, Work Items, Guards, and Conformance Cases. Clauses MUST NOT be renamed; a Clause is replaced through its lifecycle operations.
+
+`<new-id>` MUST be a valid ID for that resource that names no existing artifact and no live reservation under [[RFC-0010:C-ID-RESERVATION]]. When `<new-id>` is omitted for an RFC, ADR, or Work Item, the command MUST allocate the next ID exactly as `new` would. `<new-id>` is required for Guards and Conformance Cases.
+
+The command MUST give the artifact the new ID, move its storage to the location that ID determines under [[RFC-0002:C-ARTIFACT-FILE]], and rewrite every reference to the old ID in governed artifacts and project configuration: structured references such as `refs`, dependencies, supersession fields, required guards, waivers, default guards, and Conformance Case bindings, and inline `[[...]]` references in text, including references to an RFC's Clauses. Renaming MUST NOT change any status, phase, version, changelog entry, or the validity of a sealed content signature.
+
+The command MUST reject the rename without changing anything when a reference to the old ID lies in text that [[RFC-0002:C-EDIT-FIELD-CONTRACT]] does not allow to be edited, such as a released changelog record. References in source files outside the governance root MUST NOT be rewritten; the command MUST report each one, whether or not `govctl check` scans sources.
+
+The rename MUST be applied to every affected file or to none, MUST report the old and new ID and each artifact it changed, and with `--dry-run` MUST report the same changes without writing.
+
 **Consistency requirements:**
 
 - ID arguments MUST precede field paths across resources.
