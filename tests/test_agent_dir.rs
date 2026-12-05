@@ -198,6 +198,17 @@ fn test_codex_client_reports_leftover_codex_skills() -> common::TestResult {
         &[&["init-skills", "--client", "codex", "--dir", ".agents"]],
     )?;
     assert!(explicit.contains("is no longer used"), "{explicit}");
+    let dotted = run_commands(
+        temp_dir.path(),
+        &[&[
+            "init-skills",
+            "--client",
+            "codex",
+            "--dir",
+            ".agents/../.agents",
+        ]],
+    )?;
+    assert!(dotted.contains("is no longer used"), "{dotted}");
     Ok(())
 }
 
