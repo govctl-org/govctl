@@ -1,0 +1,30 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-05-005"
+title = "init-skills --client with Codex and .agents layouts"
+status = "active"
+created = "2026-12-05"
+started = "2026-12-05"
+refs = ["RFC-0002:C-GLOBAL-COMMANDS", "ADR-0061"]
+
+[content]
+description = "Implement the amended `init-skills` section of [[RFC-0002:C-GLOBAL-COMMANDS]] and [[ADR-0061]]: `--client <claude|codex|agents>` replaces `--format`; Codex skills go to `.agents/skills/` with agents in `.codex/agents/`; `agents` installs skills only."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "pending"
+text = "init-skills takes --client <claude|codex|agents> instead of --format"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "pending"
+text = "--client codex installs skills into .agents/skills and agents into .codex/agents, and reports a leftover .codex/skills"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "pending"
+text = "--client agents installs skills into .agents/skills and says no agents were installed"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

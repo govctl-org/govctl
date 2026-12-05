@@ -3,7 +3,7 @@
 [govctl]
 id = "RFC-0002"
 title = "CLI Resource Model and Command Architecture"
-version = "4.11.0"
+version = "4.12.0"
 status = "normative"
 phase = "impl"
 owners = ["@govctl-org"]
@@ -16,7 +16,7 @@ tags = [
     "validation",
     "release",
 ]
-signature = "c2d304a0a04d5bd1fdbf4019f4534d04b899687405b7319a494f3bb9c9b31556"
+signature = "654a28df42bccf6e002fe7695337e7170c6c04e941ff1b84185a0850e7f1421d"
 
 [[sections]]
 title = "Summary"
@@ -60,6 +60,12 @@ clauses = [
     "clauses/C-DESCRIBE-COMMAND.toml",
     "clauses/C-AGENT-INTEGRATION.toml",
 ]
+
+[[changelog]]
+version = "4.12.0"
+date = "2026-12-05"
+notes = "init-skills --client"
+changed = ["init-skills takes --client <claude|codex|agents> instead of --format; codex installs skills into .agents/skills, and agents installs skills only"]
 
 [[changelog]]
 version = "4.11.0"
