@@ -16,9 +16,11 @@ pub(super) fn resolve_target(
     let root = &fp.segments[0].name;
     // RFC changelog entries are readable by index (newest-first, so
     // `changelog[0]` is the current entry) even though the nested rule
-    // models the current-entry write view as an object. The read-only
-    // target carries no write verbs, so writes to indexed entries are
-    // rejected downstream; rfc_changelog resolves the stored entry itself.
+    // models the current-entry write view as an object. This hand-written
+    // resolution is the bounded SSOT exception recorded in [[ADR-0083]].
+    // The read-only target carries no write verbs, so writes to indexed
+    // entries are rejected downstream; rfc_changelog resolves the stored
+    // entry itself.
     if artifact == ArtifactKind::Rfc && root == "changelog" && fp.segments[0].index.is_some() {
         return Ok(ResolvedTarget::Node {
             origin: TargetOrigin::Simple,

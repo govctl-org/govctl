@@ -1,0 +1,48 @@
+#:schema ../schema/adr.schema.json
+
+[govctl]
+id = "ADR-0083"
+title = "Changelog virtual view as a bounded exception to the edit-ops SSOT"
+status = "accepted"
+date = "2026-12-06"
+refs = [
+    "ADR-0031",
+    "RFC-0002",
+]
+tags = ["editing"]
+
+[content]
+context = """
+[[ADR-0031]] made `gov/schema/edit-ops.json` the single source of truth for edit rules, generated into the semantic edit engine, so that artifact editing behavior cannot drift between hand-written command implementations.
+
+The RFC changelog fits that schema only partially. The schema does model the current-entry write view: `summary` and the category lists are generated rules, and `version` and `date` are declared read-only there. What it cannot express is everything that makes the changelog a virtual view rather than stored shape: entries are stored as a newest-first array while editing addresses the one entry whose version matches the RFC, the exposed member `summary` is stored under the name `notes`, and since [[RFC-0002]] 4.14.0 the stored entries are also readable through indexed paths (`changelog[0].added`) that address the raw array rather than the virtual object. The schema has no concept of virtual views, member renaming, or a second indexed shape over the same data, so those parts are hand-written in the edit engine."""
+decision = """
+The changelog's virtual-view mechanics remain hand-written in the edit engine as a bounded exception to the SSOT generation that [[ADR-0031]] established. The exception covers exactly: resolving the stored newest-first array into the current-entry view, the `notes`/`summary` member renaming, and read-only indexed access to stored entries. Everything the schema can express — the write-view members including read-only `version` and `date` — is declared in it and generated. New artifact kinds must not use this exception as precedent for hand-writing ordinary paths.
+
+The exception is revisited when a second artifact needs virtual-view or member-renaming semantics: at that point the schema gains the concept once for two real use cases instead of one speculative one."""
+consequences = """
+The edit-ops schema stays limited to concepts with several real users, and changelog semantics remain readable in one engine module.
+
+The cost is that changelog behavior is not drift-checked by generation: correctness rests on the normative contract in [[RFC-0002]] C-LIFECYCLE-VERBS and its conformance tests, and anyone evolving the edit engine must account for the hand-written path separately. The hand-written resolution in the engine carries a pointer to this record so the exception is discoverable at the point of maintenance."""
+
+[[content.alternatives]]
+text = "Extend the edit-ops schema with virtual views, member renaming, and dual indexed shapes, then generate the changelog rules"
+status = "rejected"
+pros = ["Complete SSOT coverage: changelog rules would be generated and drift-checked like every other field"]
+cons = [
+    "Each of the three new schema concepts has exactly one use case, so the schema grows speculative generality that every future rule author must understand",
+    "The generation and maintenance cost far exceeds the drift risk of one bounded, well-tested special case",
+]
+rejection_reason = "Pays permanent schema complexity for a single bounded case; the exception is cheaper to carry than the generality is to maintain"
+
+[[content.alternatives]]
+text = "Keep changelog semantics hand-written as a bounded, documented exception to the edit-ops SSOT"
+status = "accepted"
+pros = [
+    "The schema stays limited to concepts with multiple real users",
+    "Changelog semantics live explicitly in one engine module instead of being split between schema data and generator logic",
+]
+cons = [
+    "Changelog behavior is not drift-checked by SSOT generation and must be kept correct by tests and review",
+    "Future edit-engine evolution must account for the hand-written path separately",
+]
