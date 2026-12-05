@@ -824,3 +824,43 @@ fn batch_failures_have_their_own_codes() -> TestResult {
     }
     Ok(())
 }
+
+#[test]
+fn flags_list_values_and_leaving_active_are_handled() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    fs::write(
+        dir.join("start.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"work new\"\nlabel = \"w\"\ntitle = \"Started\"\nactive = true\n",
+    )?;
+    let started = json_after(&run_commands(
+        dir,
+        &[&["apply", "start.toml", "-o", "json"]],
+    )?)?;
+    let work = started["created"]["w"].as_str().ok_or("w")?.to_string();
+    let status = run_commands(dir, &[&["work", "get", &work, "status"]])?;
+    assert!(status.contains("active"), "{status}");
+
+    fs::write(
+        dir.join("back.toml"),
+        format!(
+            "format_version = 1\n[[ops]]\ncommand = \"work move\"\nfile_or_id = \"{work}\"\nstatus = \"cancelled\"\n"
+        ),
+    )?;
+    let back = run_commands(
+        dir,
+        &[&["apply", "back.toml"], &["work", "get", &work, "status"]],
+    )?;
+    assert!(
+        back.contains("cancelled") && !back.contains("error["),
+        "{back}"
+    );
+
+    fs::write(
+        dir.join("typed.toml"),
+        "format_version = 1\n[[ops]]\ncommand = \"work new\"\ntitle = \"T\"\ntag = [true]\n",
+    )?;
+    let typed = run_commands(dir, &[&["apply", "typed.toml"]])?;
+    assert!(typed.contains("error[E1501]"), "{typed}");
+    Ok(())
+}
