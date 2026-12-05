@@ -1,11 +1,9 @@
 mod list;
-mod render;
 mod traverse;
 
 pub use self::list::{
     add_nested_list_value, remove_nested_list_values, tick_nested_list_item_with_matcher,
 };
-use self::render::render_nested_node;
 use self::traverse::{descend_get, descend_mut, ensure_node_path_mut};
 use super::support::value_at_path;
 use crate::cmd::edit::ArtifactKind;
@@ -28,26 +26,6 @@ fn resolve_nested_root(
             id,
         )
     })
-}
-
-pub fn get_nested_field(
-    artifact: ArtifactKind,
-    doc: &Value,
-    fp: &FieldPath,
-    id: &str,
-) -> DiagnosticResult<String> {
-    let root_name = &fp.segments[0].name;
-    let rule = resolve_nested_root(artifact, root_name, id)?;
-    let root_value = value_at_path(doc, rule.content_path);
-    let (node, value) = descend_get(
-        rule.node,
-        root_value,
-        &fp.segments[0],
-        &fp.segments[1..],
-        Verb::Get,
-        id,
-    )?;
-    render_nested_node(node, value, id)
 }
 
 pub fn get_nested_value(

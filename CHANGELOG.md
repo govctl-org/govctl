@@ -54,6 +54,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - C-GLOBAL-COMMANDS lists export, import, claim, and tui (WI-2026-12-05-002)
 - init-skills takes --client <claude|codex|agents> instead of --format (WI-2026-12-05-005)
 - --client codex installs skills into .agents/skills and agents into .codex/agents, and reports a leftover .codex/skills (WI-2026-12-05-005)
+- a match in a list field element exposes the 0-based index and the field is the edit path of the artifact (WI-2026-12-05-006)
+- JSON output exposes kind, id, title, path, field, score, snippet plus index and line where applicable (WI-2026-12-05-006)
+- results are ordered by BM25-style relevance with exact-ID rows ahead and lexicographic ties, plain output deduplicates artifact IDs (WI-2026-12-05-006)
 
 ### Removed
 

@@ -14,6 +14,20 @@ pub(super) fn resolve_target(
     id: &str,
 ) -> DiagnosticResult<ResolvedTarget> {
     let root = &fp.segments[0].name;
+    // RFC changelog entries are readable by index (newest-first, so
+    // `changelog[0]` is the current entry) even though the nested rule
+    // models the current-entry write view as an object. The read-only
+    // target carries no write verbs, so writes to indexed entries are
+    // rejected downstream; rfc_changelog resolves the stored entry itself.
+    if artifact == ArtifactKind::Rfc && root == "changelog" && fp.segments[0].index.is_some() {
+        return Ok(ResolvedTarget::Node {
+            origin: TargetOrigin::Simple,
+            path: fp.clone(),
+            kind: TargetKind::Object,
+            status_list: false,
+            verbs: &["get"],
+        });
+    }
     if let Some(rule) = edit_rules::nested_root_rule(artifact.as_str(), root) {
         return resolve_nested_target(rule.node, fp, id);
     }

@@ -30,14 +30,6 @@ pub(super) fn status_list_texts<'a>(
         .collect()
 }
 
-pub(super) fn scalar_list_item_text(item: &Value) -> String {
-    match item {
-        Value::String(s) => s.clone(),
-        Value::Null => String::new(),
-        _ => item.to_string(),
-    }
-}
-
 pub(super) fn string_list_item_text<'a>(
     item: &'a Value,
     expected: &str,
@@ -55,34 +47,6 @@ pub(super) fn string_list_item_texts<'a>(
         .iter()
         .map(|item| string_list_item_text(item, expected, id))
         .collect()
-}
-
-pub(super) fn joined_scalar_list_text(items: &[Value], sep: &str) -> String {
-    items
-        .iter()
-        .map(scalar_list_item_text)
-        .collect::<Vec<_>>()
-        .join(sep)
-}
-
-pub(super) fn status_list_entry_line(
-    item: &Value,
-    status_key: &str,
-    text_key: &str,
-    id: &str,
-) -> DiagnosticResult<String> {
-    let Some(obj) = item.as_object() else {
-        return Err(type_mismatch("Expected object entries in array", id));
-    };
-    let status = obj
-        .get(status_key)
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    let text = obj
-        .get(text_key)
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    Ok(format!("[{status}] {text}"))
 }
 
 pub(super) fn set_object_string_field(

@@ -1,35 +1,13 @@
 use super::super::{ArtifactKind, path};
 use super::mutate::{array_items_mut, ensure_array_path_mut};
 use super::support::{
-    remove_indices_preserving_order, scalar_list_item_text, set_object_string_field,
-    status_list_entry_line, status_list_text, status_list_texts, string_list_item_text,
-    string_list_item_texts, type_mismatch, unknown_field_error, value_at_path,
+    remove_indices_preserving_order, set_object_string_field, status_list_text, status_list_texts,
+    string_list_item_text, string_list_item_texts, type_mismatch, unknown_field_error,
+    value_at_path,
 };
 use super::{simple_runtime_list_path, simple_status_list_spec};
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use serde_json::Value;
-
-pub fn get_simple_list_item(
-    artifact: ArtifactKind,
-    doc: &Value,
-    field: &str,
-    index: i32,
-    id: &str,
-) -> DiagnosticResult<String> {
-    if let Some(path) = simple_runtime_list_path(artifact, field) {
-        let items = array_items(doc, path, id)?;
-        let resolved = path::resolve_index(index, items.len())?;
-        return Ok(scalar_list_item_text(&items[resolved]));
-    }
-
-    if let Some(spec) = simple_status_list_spec(artifact, field) {
-        let items = array_items(doc, spec.path, id)?;
-        let resolved = path::resolve_index(index, items.len())?;
-        return status_list_entry_line(&items[resolved], spec.status_key, spec.text_key, id);
-    }
-
-    Err(unknown_field_error(artifact, field, id))
-}
 
 pub fn get_simple_list_value(
     artifact: ArtifactKind,
