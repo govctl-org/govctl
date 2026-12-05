@@ -34,7 +34,7 @@ pub enum BuiltinOp {
     },
     InitSkills {
         force: bool,
-        format: crate::SkillFormat,
+        client: crate::SkillClient,
         dir: Option<std::path::PathBuf>,
     },
     Agent {

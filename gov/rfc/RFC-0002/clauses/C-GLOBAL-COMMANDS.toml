@@ -145,16 +145,18 @@ Behavior:
 
 **9. `govctl init-skills`**
 
-Installs agent skills and agents into the project's agent directory.
+Installs agent skills and agents into the project for one agent client.
 
-Syntax: `govctl init-skills [--force] [--format <claude|codex>] [--dir PATH]`
+Syntax: `govctl init-skills [--force] [--client <claude|codex|agents>] [--dir PATH]`
 
 Behavior:
-- `--dir` overrides the output directory for this invocation. Resolution order: `--dir` flag > `agent_dir` from config > format-implied default (`.claude` for claude, `.codex` for codex)
-- `--format` selects the output format for agent definitions (default `claude`):
-  - `claude`: skills as full `skills/*/` bundles rooted at `SKILL.md`, agents as `agents/*.md` with YAML frontmatter (compatible with Claude Code, Cursor, Windsurf, and similar editors)
-  - `codex`: skills as full `skills/*/` bundles rooted at `SKILL.md` (same format), agents as `agents/*.toml` with `developer_instructions` field (compatible with Codex CLI)
-- Skill bundle resources under directories such as `references/`, `assets/`, and `scripts/` MUST be installed with their parent skill; agent output remains format-specific
+- `--client` selects the client the installed files are for (default `claude`):
+  - `claude`: skills as full `skills/*/` bundles rooted at `SKILL.md` under `.claude/`, and agents as `.claude/agents/*.md` with YAML frontmatter (compatible with Claude Code, Cursor, Windsurf, and similar editors)
+  - `codex`: skills as full `skills/*/` bundles under `.agents/`, the project skill location Codex reads, and agents as `.codex/agents/*.toml` with `name`, `description`, and `developer_instructions`
+  - `agents`: skills as full `skills/*/` bundles under `.agents/`, the cross-client skill convention, and no agents, because clients share no agent format; the command MUST say that no agents were installed
+- `--dir` overrides the output location for this invocation: skills go to `<PATH>/skills/` and agents, when the client has them, to `<PATH>/agents/`. Resolution order: `--dir` flag > `agent_dir` from config > the client's default locations above
+- Skill bundle resources under directories such as `references/`, `assets/`, and `scripts/` MUST be installed with their parent skill; agent output remains client-specific
+- When `--client codex` installs into `.agents/` and a `.codex/skills/` directory from earlier versions exists, the command MUST report that it is no longer used and MUST NOT delete it
 - Skips files that already exist unless `--force` is used
 - Reports created/updated/skipped counts
 - This command is separate from `init` because plugin users receive skills globally and do not need local copies

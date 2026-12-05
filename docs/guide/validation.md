@@ -446,14 +446,17 @@ every turn.
 Use `init-skills` only when a project-local or custom-directory copy is needed:
 
 ```bash
-govctl init-skills --format claude
-govctl init-skills --format codex
+govctl init-skills                 # Claude: .claude/skills and .claude/agents
+govctl init-skills --client codex  # Codex: .agents/skills and .codex/agents
+govctl init-skills --client agents # any client reading .agents/skills; skills only
 govctl init-skills --dir /path/to/agent-config
 ```
 
 This direct projection does not register a native user plugin. It writes
-bundled workflow skills, writer/helper skills, and reviewer agents to the
-resolved destination.
+bundled workflow skills and writer/helper skills, plus reviewer agents for
+clients that have an agent format, to the resolved destination. An explicit
+`agent_dir` in `gov/config.toml` or `--dir` puts skills and agents under that
+one directory.
 
 ## Schema Migration
 

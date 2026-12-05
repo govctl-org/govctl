@@ -10,10 +10,10 @@ impl CommandPlan {
 
         match cmd {
             Commands::Init { force } => Ok(global(Op::Builtin(BuiltinOp::Init { force: *force }))),
-            Commands::InitSkills { force, format, dir } => {
+            Commands::InitSkills { force, client, dir } => {
                 Ok(global(Op::Builtin(BuiltinOp::InitSkills {
                     force: *force,
-                    format: format.clone(),
+                    client: client.clone(),
                     dir: dir.clone(),
                 })))
             }

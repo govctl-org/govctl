@@ -98,17 +98,19 @@ fn test_agent_dir_creates_subdirs() -> common::TestResult {
 }
 
 #[test]
-fn test_codex_format_agents() -> common::TestResult {
+fn test_codex_client_layout() -> common::TestResult {
     let temp_dir = init_project()?;
 
-    run_commands(temp_dir.path(), &[&["init-skills", "--format", "codex"]])?;
+    run_commands(temp_dir.path(), &[&["init-skills", "--client", "codex"]])?;
 
-    assert!(temp_dir.path().join(".codex/skills/gov/SKILL.md").exists());
+    // [[ADR-0061]]: Codex reads project skills from .agents/skills.
+    assert!(temp_dir.path().join(".agents/skills/gov/SKILL.md").exists());
+    assert!(!temp_dir.path().join(".codex/skills").exists());
 
     let toml_agent = temp_dir.path().join(".codex/agents/rfc-reviewer.toml");
     assert!(
         toml_agent.exists(),
-        "codex format should write .toml agents"
+        "codex client should write .toml agents"
     );
     let content = fs::read_to_string(&toml_agent)?;
     let agent: toml::Value = toml::from_str(&content)?;
@@ -122,11 +124,11 @@ fn test_codex_format_agents() -> common::TestResult {
             .path()
             .join(".codex/agents/rfc-reviewer.md")
             .exists(),
-        "codex format should not write .md agents"
+        "codex client should not write .md agents"
     );
     assert!(
         !temp_dir.path().join(".claude").exists(),
-        "format-implied Codex output should not use the Claude directory"
+        "Codex output should not use the Claude directory"
     );
     Ok(())
 }
@@ -166,6 +168,57 @@ fn test_init_no_skills() -> common::TestResult {
     assert!(
         temp_dir.path().join("gov/schema/adr.schema.json").exists(),
         "init should create schema files"
+    );
+    Ok(())
+}
+
+#[test]
+fn test_agents_client_installs_skills_only() -> common::TestResult {
+    let temp_dir = init_project()?;
+    let output = run_commands(temp_dir.path(), &[&["init-skills", "--client", "agents"]])?;
+    assert!(temp_dir.path().join(".agents/skills/gov/SKILL.md").exists());
+    assert!(!temp_dir.path().join(".agents/agents").exists());
+    assert!(!temp_dir.path().join(".claude").exists() && !temp_dir.path().join(".codex").exists());
+    assert!(output.contains("No agents installed"), "{output}");
+    Ok(())
+}
+
+#[test]
+fn test_codex_client_reports_leftover_codex_skills() -> common::TestResult {
+    let temp_dir = init_project()?;
+    fs::create_dir_all(temp_dir.path().join(".codex/skills/old"))?;
+    let output = run_commands(temp_dir.path(), &[&["init-skills", "--client", "codex"]])?;
+    assert!(output.contains("is no longer used"), "{output}");
+    assert!(
+        temp_dir.path().join(".codex/skills/old").exists(),
+        "nothing is deleted"
+    );
+    let explicit = run_commands(
+        temp_dir.path(),
+        &[&["init-skills", "--client", "codex", "--dir", ".agents"]],
+    )?;
+    assert!(explicit.contains("is no longer used"), "{explicit}");
+    let dotted = run_commands(
+        temp_dir.path(),
+        &[&[
+            "init-skills",
+            "--client",
+            "codex",
+            "--dir",
+            ".agents/../.agents",
+        ]],
+    )?;
+    assert!(dotted.contains("is no longer used"), "{dotted}");
+    Ok(())
+}
+
+#[test]
+fn test_format_flag_is_gone() -> common::TestResult {
+    let temp_dir = init_project()?;
+    let output = run_commands(temp_dir.path(), &[&["init-skills", "--format", "codex"]])?;
+    assert!(
+        output.contains("unexpected argument '--format'"),
+        "{output}"
     );
     Ok(())
 }

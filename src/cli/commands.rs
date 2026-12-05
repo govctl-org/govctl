@@ -1,7 +1,7 @@
 use super::help;
 use super::{
     AdrCommand, ArtifactKind, ClauseCommand, ConformanceCommand, GuardCommand, LoopCommand,
-    OutputFormat, RenderTarget, RfcCommand, SkillFormat, TagCommand, WorkCommand,
+    OutputFormat, RenderTarget, RfcCommand, SkillClient, TagCommand, WorkCommand,
 };
 use clap::{Args, Subcommand};
 use std::path::PathBuf;
@@ -98,10 +98,10 @@ pub(crate) enum Commands {
         /// Force overwrite existing assets
         #[arg(short = 'f', long)]
         force: bool,
-        /// Output format for agent definitions: claude (default) or codex
-        #[arg(long, default_value = "claude")]
-        format: SkillFormat,
-        /// Override output directory (default: agent_dir from config, or format-implied)
+        /// Client to install for: claude (default), codex, or agents (skills only)
+        #[arg(long, value_enum, default_value = "claude")]
+        client: SkillClient,
+        /// Override output directory (default: agent_dir from config, or the client's locations)
         #[arg(long)]
         dir: Option<PathBuf>,
     },
