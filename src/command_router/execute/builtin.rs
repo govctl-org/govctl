@@ -8,8 +8,8 @@ use super::{CommandResult, render::execute_global_render};
 pub(super) fn execute_builtin(config: &Config, builtin: &BuiltinOp, op: WriteOp) -> CommandResult {
     match builtin {
         BuiltinOp::Init { force } => cmd::new::init_project(config, *force, op),
-        BuiltinOp::InitSkills { force, format, dir } => {
-            cmd::new::sync_skills(config, *force, format, dir.as_deref(), op)
+        BuiltinOp::InitSkills { force, client, dir } => {
+            cmd::new::sync_skills(config, *force, client, dir.as_deref(), op)
         }
         BuiltinOp::Agent {
             operation,

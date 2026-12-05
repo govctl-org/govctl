@@ -9,10 +9,13 @@ NOTES:
 
 pub(super) const INIT_SKILLS: &str = r#"EXAMPLES:
     govctl init-skills
-    govctl init-skills --force
+    govctl init-skills --client codex
+    govctl init-skills --client agents --force
 
 NOTES:
-    - Installs or refreshes project-local skills and agents.
+    - Installs or refreshes project-local skills and agents for one client.
+    - claude: .claude/skills and .claude/agents; codex: .agents/skills and
+      .codex/agents; agents: .agents/skills only (no shared agent format).
     - Use `--force` to overwrite existing generated assets.
 "#;
 

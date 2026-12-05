@@ -41,6 +41,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - <resource> rename <id> [<new-id>] moves the artifact to its new ID and rewrites references in governed artifacts and configuration, all or nothing, with --dry-run (WI-2026-12-05-004)
 - without a new ID, RFCs, ADRs, and Work Items get the next ID as new would; invalid or taken IDs are rejected (WI-2026-12-05-004)
 - a reference in text that cannot be edited refuses the rename; source references are reported, not rewritten (WI-2026-12-05-004)
+- --client agents installs skills into .agents/skills and says no agents were installed (WI-2026-12-05-005)
 
 ### Changed
 
@@ -51,6 +52,8 @@ Release entries are curated summaries for readers. Work item traceability remain
 - schema version 7 is current, and schema version 6 projects keep working without migrating (WI-2026-12-03-004)
 - govctl import replaces govctl external apply with the same contract and restrictions (WI-2026-12-05-002)
 - C-GLOBAL-COMMANDS lists export, import, claim, and tui (WI-2026-12-05-002)
+- init-skills takes --client <claude|codex|agents> instead of --format (WI-2026-12-05-005)
+- --client codex installs skills into .agents/skills and agents into .codex/agents, and reports a leftover .codex/skills (WI-2026-12-05-005)
 
 ### Removed
 

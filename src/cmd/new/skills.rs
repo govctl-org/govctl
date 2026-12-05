@@ -37,51 +37,53 @@ include!(concat!(env!("OUT_DIR"), "/agent_codex_templates.rs"));
 pub fn sync_skills(
     config: &Config,
     force: bool,
-    format: &crate::SkillFormat,
+    client: &crate::SkillClient,
     dir_override: Option<&Path>,
     op: WriteOp,
 ) -> DiagnosticResult<Diagnostics> {
-    // Resolution: --dir flag > config agent_dir > format-implied default
-    let format_default = match format {
-        crate::SkillFormat::Claude => std::path::Path::new(".claude"),
-        crate::SkillFormat::Codex => std::path::Path::new(".codex"),
+    // Resolution: --dir flag > config agent_dir > the client's locations.
+    // [[RFC-0002:C-GLOBAL-COMMANDS]] [[ADR-0061]]
+    let project_root = config
+        .gov_root
+        .parent()
+        .unwrap_or(std::path::Path::new("."))
+        .to_path_buf();
+    let explicit = match dir_override {
+        Some(dir) if dir.is_relative() => Some(project_root.join(dir)),
+        Some(dir) => Some(dir.to_path_buf()),
+        None if config.agent_dir_explicit => Some(config.paths.agent_dir.clone()),
+        None => None,
     };
-    let agent_dir_owned;
-    let agent_dir = if let Some(dir) = dir_override {
-        if dir.is_relative() {
-            agent_dir_owned = config
-                .gov_root
-                .parent()
-                .unwrap_or(std::path::Path::new("."))
-                .join(dir);
-            &agent_dir_owned
-        } else {
-            agent_dir_owned = dir.to_path_buf();
-            &agent_dir_owned
-        }
-    } else if config.agent_dir_explicit {
-        // Config has an explicit agent_dir
-        &config.paths.agent_dir
-    } else {
-        // Use format-implied default
-        agent_dir_owned = config
-            .gov_root
-            .parent()
-            .unwrap_or(std::path::Path::new("."))
-            .join(format_default);
-        &agent_dir_owned
+    let (skills_root, agents_root) = match (&explicit, client) {
+        (Some(dir), crate::SkillClient::Agents) => (dir.clone(), None),
+        (Some(dir), _) => (dir.clone(), Some(dir.clone())),
+        (None, crate::SkillClient::Claude) => (
+            project_root.join(".claude"),
+            Some(project_root.join(".claude")),
+        ),
+        (None, crate::SkillClient::Codex) => (
+            project_root.join(".agents"),
+            Some(project_root.join(".codex")),
+        ),
+        (None, crate::SkillClient::Agents) => (project_root.join(".agents"), None),
     };
 
-    let agent_templates: &[(&str, &str)] = match format {
-        crate::SkillFormat::Claude => AGENT_TEMPLATES,
-        crate::SkillFormat::Codex => AGENT_TEMPLATES_CODEX,
+    let agent_templates: &[(&str, &str)] = match client {
+        crate::SkillClient::Claude => AGENT_TEMPLATES,
+        crate::SkillClient::Codex => AGENT_TEMPLATES_CODEX,
+        crate::SkillClient::Agents => &[],
     };
+    let assets = SKILL_ASSETS
+        .iter()
+        .map(|(rel, content)| (skills_root.join(rel), *content))
+        .chain(agent_templates.iter().filter_map(|(rel, content)| {
+            agents_root.as_ref().map(|root| (root.join(rel), *content))
+        }));
 
     let mut synced = 0;
     let mut skipped = 0;
 
-    for (rel_path, template) in SKILL_ASSETS.iter().chain(agent_templates.iter()) {
-        let path = agent_dir.join(rel_path);
+    for (path, template) in assets {
         let display_path = config.display_path(&path);
 
         // Create parent directory if needed
@@ -116,6 +118,18 @@ pub fn sync_skills(
     }
 
     if !op.is_preview() {
+        if *client == crate::SkillClient::Agents {
+            ui::info(
+                "No agents installed: clients share no agent format; use --client claude or codex for the reviewer agents",
+            );
+        }
+        let legacy = project_root.join(".codex").join("skills");
+        if *client == crate::SkillClient::Codex && explicit.is_none() && legacy.is_dir() {
+            ui::info(format!(
+                "{} is no longer used: Codex reads project skills from .agents/skills; it can be removed",
+                config.display_path(&legacy).display()
+            ));
+        }
         if synced > 0 {
             ui::success(format!("Synced {} asset(s)", synced));
         }

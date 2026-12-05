@@ -142,12 +142,14 @@ pub(crate) enum FinalizeStatus {
     Normative,
 }
 
-/// Output format for agent definitions in `init-skills`.
-#[derive(Clone, Debug, Default, ValueEnum)]
-pub enum SkillFormat {
-    /// Claude Code / Cursor / Windsurf (agents as .md with YAML frontmatter)
+/// The agent client `init-skills` installs for. [[RFC-0002:C-GLOBAL-COMMANDS]] [[ADR-0061]]
+#[derive(Clone, Debug, Default, ValueEnum, PartialEq, Eq)]
+pub enum SkillClient {
+    /// Claude Code / Cursor / Windsurf: .claude/skills and .claude/agents/*.md
     #[default]
     Claude,
-    /// Codex CLI (agents as .toml with developer_instructions)
+    /// Codex: skills in .agents/skills, agents as .codex/agents/*.toml
     Codex,
+    /// Any client reading the .agents/skills convention: skills only
+    Agents,
 }
