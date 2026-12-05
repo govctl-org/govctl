@@ -278,9 +278,15 @@ The records must name the same Work Item and commit, no guard may appear in two 
 Add closure-worthy durable notes for constraints or retry rules that should remain useful after the work item is done:
 
 ```bash
-govctl work edit WI-2026-01-17-001 notes --add "Do not retry the old validation path; it fails on missing refs"
-govctl work edit WI-2026-01-17-001 "notes[0]" --set "Retry only after the referenced RFC is normative"
+govctl work edit WI-2026-01-17-001 notes --add --stdin <<'EOF'
+Do not retry the old validation path; it fails on missing refs
+EOF
+govctl work edit WI-2026-01-17-001 "notes[0]" --set --stdin <<'EOF'
+Retry only after the referenced RFC is normative
+EOF
 ```
+
+Notes are free text. For `--add` and `--set`, always pass note text through `--stdin` (a heredoc, or `--add --stdin < file`) rather than inline: inline text passes through the shell first, and backticks or `$()` in it would execute as commands. Quote the heredoc delimiter (`<<'EOF'`, not `<<EOF`): an unquoted heredoc still expands `$()` and backticks in its body. Choose a delimiter that cannot appear alone on a line in the note text: a line that is exactly the delimiter ends the heredoc early, and the shell runs the remaining lines as commands. For arbitrary text, write it to a file first and use `--add --stdin < file`. Stdin input strips trailing newlines, so file input does not preserve a file's final empty lines; if a note must end in newline characters, pass it as a single-quoted inline argument instead (safe from shell expansion, but it cannot represent text containing a single quote). `--remove` does not accept `--stdin`; to remove a note whose text is hard to quote, use the index form (`"notes[0]" --remove`).
 
 Do not use notes for progress updates, commands run, validation output, current plans, next actions, temporary blockers, or TODOs. Put transient execution trace in local loop state and round artifacts instead.
 
