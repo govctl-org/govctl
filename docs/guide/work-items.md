@@ -286,7 +286,7 @@ Retry only after the referenced RFC is normative
 EOF
 ```
 
-Notes are free text. Always pass note text through `--stdin` (a heredoc, or `--add --stdin < file`) rather than inline: inline text passes through the shell first, and backticks or `$()` in it would execute as commands. The same applies to `--set` values. Quote the heredoc delimiter (`<<'EOF'`, not `<<EOF`): an unquoted heredoc still expands `$()` and backticks in its body.
+Notes are free text. For `--add` and `--set`, always pass note text through `--stdin` (a heredoc, or `--add --stdin < file`) rather than inline: inline text passes through the shell first, and backticks or `$()` in it would execute as commands. Quote the heredoc delimiter (`<<'EOF'`, not `<<EOF`): an unquoted heredoc still expands `$()` and backticks in its body. Choose a delimiter that cannot appear alone on a line in the note text: a line that is exactly the delimiter ends the heredoc early, and the shell runs the remaining lines as commands. For arbitrary text, write it to a file first and use `--add --stdin < file`. `--remove` does not accept `--stdin`; to remove a note whose text is hard to quote, use the index form (`"notes[0]" --remove`).
 
 Do not use notes for progress updates, commands run, validation output, current plans, next actions, temporary blockers, or TODOs. Put transient execution trace in local loop state and round artifacts instead.
 
