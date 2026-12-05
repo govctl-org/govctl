@@ -124,7 +124,11 @@ pub fn sync_skills(
             );
         }
         let legacy = project_root.join(".codex").join("skills");
-        if *client == crate::SkillClient::Codex && explicit.is_none() && legacy.is_dir() {
+        // Whenever Codex skills end up in the project's .agents/, however
+        // that location was chosen, an old .codex/skills/ is no longer read.
+        let into_agents = std::path::absolute(&skills_root).ok()
+            == std::path::absolute(project_root.join(".agents")).ok();
+        if *client == crate::SkillClient::Codex && into_agents && legacy.is_dir() {
             ui::info(format!(
                 "{} is no longer used: Codex reads project skills from .agents/skills; it can be removed",
                 config.display_path(&legacy).display()

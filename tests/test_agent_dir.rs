@@ -193,6 +193,11 @@ fn test_codex_client_reports_leftover_codex_skills() -> common::TestResult {
         temp_dir.path().join(".codex/skills/old").exists(),
         "nothing is deleted"
     );
+    let explicit = run_commands(
+        temp_dir.path(),
+        &[&["init-skills", "--client", "codex", "--dir", ".agents"]],
+    )?;
+    assert!(explicit.contains("is no longer used"), "{explicit}");
     Ok(())
 }
 
