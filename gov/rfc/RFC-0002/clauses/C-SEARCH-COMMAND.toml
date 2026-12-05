@@ -29,9 +29,12 @@ Behavior:
 - A persisted search index is derived local state and MUST NOT be treated as an authoritative artifact source. TOML governance artifacts remain the source of truth.
 - The command MUST establish index freshness before returning indexed results. If freshness cannot be established, the command MUST rebuild the index, perform an uncached authoritative scan, or return a diagnostic. It MUST NOT silently return stale indexed results.
 - Search index synchronization MAY mutate `.govctl/` local state. This local-state mutation MUST NOT require the RFC-0004 gov-root exclusive write lock because it does not mutate governed artifacts or rendered documentation.
-- Output rows MUST include at least artifact kind, artifact ID, title, source path, and a match snippet or equivalent human-readable context.
-- JSON output MUST expose stable result fields including `kind`, `id`, `title`, `path`, and `snippet`. It MAY include ranking score and status metadata.
-- Plain output MUST emit one artifact ID per line in result order.
+- Results are matches, not artifacts: one artifact MAY appear in several rows when several of its fields match. Each row MUST be attributable to exactly one field of the artifact, and a match in a list field (such as notes, acceptance criteria, or changelog entries) MUST be attributable to exactly one element of that list.
+- The field a row names MUST be the artifact's field path as addressed by `edit` commands (such as `description` or `notes`), so a consumer can retrieve the matching content with `get` using that field and, for a list element, its index.
+- Results MUST be ordered by descending relevance. Relevance MUST weight terms by their rarity across the searchable corpus and normalize for field length, as BM25 or a comparable ranking does. A row whose artifact ID exactly matches a query term MUST rank ahead of lower-confidence full-text matches. Remaining ties MUST be broken lexicographically by artifact kind, artifact ID, field, and list index.
+- Output rows MUST include at least artifact kind, artifact ID, title, source path, the name of the matching field, and a match snippet or equivalent human-readable context.
+- JSON output MUST expose stable result fields including `kind`, `id`, `title`, `path`, `field`, `score`, and `snippet`. For a match in a list field element it MUST expose the element's 0-based `index`; for a match in a multi-line field it MUST expose the 1-based `line` of the first match within the field. It MAY include status metadata.
+- Plain output MUST emit one artifact ID per line in result order, without duplicates.
 
 **Rationale:**
 
