@@ -49,7 +49,6 @@
       "kind": "list",
       "verbs": ["add", "remove", "get"]
     },
-
     {
       "artifact": "rfc",
       "name": "status",
@@ -110,7 +109,6 @@
       "kind": "scalar",
       "verbs": ["get"]
     },
-
     {
       "artifact": "adr",
       "name": "status",
@@ -171,7 +169,6 @@
       "kind": "list",
       "verbs": ["get", "add", "remove", "tick"]
     },
-
     {
       "artifact": "work",
       "name": "status",
@@ -238,7 +235,6 @@
       "kind": "list",
       "verbs": ["get", "add", "remove"]
     },
-
     {
       "artifact": "guard",
       "name": "title",
@@ -275,7 +271,6 @@
       "kind": "scalar",
       "verbs": ["get", "set"]
     },
-
     {
       "artifact": "conformance",
       "name": "title",
@@ -311,99 +306,155 @@
     {
       "artifact": "rfc",
       "name": "status",
-      "get": { "path": ["status"], "render": "scalar" },
+      "get": {
+        "path": ["status"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "rfc",
       "name": "phase",
-      "get": { "path": ["phase"], "render": "scalar" },
+      "get": {
+        "path": ["phase"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "rfc",
       "name": "title",
-      "get": { "path": ["title"], "render": "scalar" },
-      "set": { "path": ["title"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["title"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["title"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "rfc",
       "name": "version",
-      "get": { "path": ["version"], "render": "scalar" },
+      "get": {
+        "path": ["version"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "rfc",
       "name": "owners",
-      "get": { "path": ["owners"], "render": "csv_strings" },
+      "get": {
+        "path": ["owners"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["owners"]
     },
     {
       "artifact": "rfc",
       "name": "refs",
-      "get": { "path": ["refs"], "render": "csv_strings" },
+      "get": {
+        "path": ["refs"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["refs"]
     },
     {
       "artifact": "rfc",
       "name": "tags",
-      "get": { "path": ["tags"], "render": "csv_strings" },
+      "get": {
+        "path": ["tags"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["tags"]
     },
     {
       "artifact": "rfc",
       "name": "supersedes",
-      "get": { "path": ["supersedes"], "render": "scalar" },
+      "get": {
+        "path": ["supersedes"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "rfc",
       "name": "created",
-      "get": { "path": ["created"], "render": "scalar" },
+      "get": {
+        "path": ["created"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "rfc",
       "name": "updated",
-      "get": { "path": ["updated"], "render": "scalar" },
+      "get": {
+        "path": ["updated"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
-
     {
       "artifact": "clause",
       "name": "text",
-      "get": { "path": ["text"], "render": "scalar" },
-      "set": { "path": ["text"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["text"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["text"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "clause",
       "name": "title",
-      "get": { "path": ["title"], "render": "scalar" },
-      "set": { "path": ["title"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["title"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["title"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "clause",
       "name": "status",
-      "get": { "path": ["status"], "render": "scalar" },
+      "get": {
+        "path": ["status"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "clause",
       "name": "kind",
-      "get": { "path": ["kind"], "render": "scalar" },
+      "get": {
+        "path": ["kind"],
+        "render": "scalar"
+      },
       "set": {
         "path": ["kind"],
         "mode": {
@@ -418,14 +469,20 @@
     {
       "artifact": "clause",
       "name": "superseded_by",
-      "get": { "path": ["superseded_by"], "render": "scalar" },
+      "get": {
+        "path": ["superseded_by"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "clause",
       "name": "since",
-      "get": { "path": ["since"], "render": "scalar" },
+      "get": {
+        "path": ["since"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
@@ -439,74 +496,125 @@
     {
       "artifact": "clause",
       "name": "tags",
-      "get": { "path": ["tags"], "render": "csv_strings" },
+      "get": {
+        "path": ["tags"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["tags"]
     },
-
     {
       "artifact": "adr",
       "name": "status",
-      "get": { "path": ["govctl", "status"], "render": "scalar" },
+      "get": {
+        "path": ["govctl", "status"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "adr",
       "name": "title",
-      "get": { "path": ["govctl", "title"], "render": "scalar" },
-      "set": { "path": ["govctl", "title"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["govctl", "title"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["govctl", "title"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "adr",
       "name": "date",
-      "get": { "path": ["govctl", "date"], "render": "scalar" },
-      "set": { "path": ["govctl", "date"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["govctl", "date"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["govctl", "date"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "adr",
       "name": "superseded_by",
-      "get": { "path": ["govctl", "superseded_by"], "render": "scalar" },
+      "get": {
+        "path": ["govctl", "superseded_by"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "adr",
       "name": "refs",
-      "get": { "path": ["govctl", "refs"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "refs"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "refs"]
     },
     {
       "artifact": "adr",
       "name": "tags",
-      "get": { "path": ["govctl", "tags"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "tags"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "tags"]
     },
     {
       "artifact": "adr",
       "name": "context",
-      "get": { "path": ["content", "context"], "render": "scalar" },
-      "set": { "path": ["content", "context"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["content", "context"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["content", "context"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "adr",
       "name": "decision",
-      "get": { "path": ["content", "decision"], "render": "scalar" },
-      "set": { "path": ["content", "decision"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["content", "decision"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["content", "decision"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "adr",
       "name": "consequences",
-      "get": { "path": ["content", "consequences"], "render": "scalar" },
+      "get": {
+        "path": ["content", "consequences"],
+        "render": "scalar"
+      },
       "set": {
         "path": ["content", "consequences"],
-        "mode": { "type": "string" }
+        "mode": {
+          "type": "string"
+        }
       },
       "list_path": null
     },
@@ -522,70 +630,103 @@
       "set": null,
       "list_path": null
     },
-
     {
       "artifact": "work",
       "name": "status",
-      "get": { "path": ["govctl", "status"], "render": "scalar" },
+      "get": {
+        "path": ["govctl", "status"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "work",
       "name": "title",
-      "get": { "path": ["govctl", "title"], "render": "scalar" },
-      "set": { "path": ["govctl", "title"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["govctl", "title"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["govctl", "title"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "work",
       "name": "started",
-      "get": { "path": ["govctl", "started"], "render": "scalar" },
+      "get": {
+        "path": ["govctl", "started"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "work",
       "name": "completed",
-      "get": { "path": ["govctl", "completed"], "render": "scalar" },
+      "get": {
+        "path": ["govctl", "completed"],
+        "render": "scalar"
+      },
       "set": null,
       "list_path": null
     },
     {
       "artifact": "work",
       "name": "refs",
-      "get": { "path": ["govctl", "refs"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "refs"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "refs"]
     },
     {
       "artifact": "work",
       "name": "depends_on",
-      "get": { "path": ["govctl", "depends_on"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "depends_on"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "depends_on"]
     },
     {
       "artifact": "work",
       "name": "tags",
-      "get": { "path": ["govctl", "tags"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "tags"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "tags"]
     },
     {
       "artifact": "work",
       "name": "owners",
-      "get": { "path": ["govctl", "owners"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "owners"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "owners"]
     },
     {
       "artifact": "work",
       "name": "description",
-      "get": { "path": ["content", "description"], "render": "scalar" },
+      "get": {
+        "path": ["content", "description"],
+        "render": "scalar"
+      },
       "set": {
         "path": ["content", "description"],
-        "mode": { "type": "string" }
+        "mode": {
+          "type": "string"
+        }
       },
       "list_path": null
     },
@@ -604,89 +745,155 @@
     {
       "artifact": "work",
       "name": "notes",
-      "get": { "path": ["content", "notes"], "render": "line_strings" },
+      "get": {
+        "path": ["content", "notes"],
+        "render": "line_strings"
+      },
       "set": null,
       "list_path": ["content", "notes"]
     },
-
     {
       "artifact": "guard",
       "name": "title",
-      "get": { "path": ["govctl", "title"], "render": "scalar" },
-      "set": { "path": ["govctl", "title"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["govctl", "title"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["govctl", "title"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "guard",
       "name": "refs",
-      "get": { "path": ["govctl", "refs"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "refs"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "refs"]
     },
     {
       "artifact": "guard",
       "name": "tags",
-      "get": { "path": ["govctl", "tags"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "tags"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "tags"]
     },
     {
       "artifact": "guard",
       "name": "command",
-      "get": { "path": ["check", "command"], "render": "scalar" },
-      "set": { "path": ["check", "command"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["check", "command"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["check", "command"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "guard",
       "name": "timeout_secs",
-      "get": { "path": ["check", "timeout_secs"], "render": "scalar" },
+      "get": {
+        "path": ["check", "timeout_secs"],
+        "render": "scalar"
+      },
       "set": {
         "path": ["check", "timeout_secs"],
-        "mode": { "type": "integer" }
+        "mode": {
+          "type": "integer"
+        }
       },
       "list_path": null
     },
     {
       "artifact": "guard",
       "name": "pattern",
-      "get": { "path": ["check", "pattern"], "render": "scalar" },
-      "set": { "path": ["check", "pattern"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["check", "pattern"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["check", "pattern"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
-
     {
       "artifact": "conformance",
       "name": "title",
-      "get": { "path": ["govctl", "title"], "render": "scalar" },
-      "set": { "path": ["govctl", "title"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["govctl", "title"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["govctl", "title"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "conformance",
       "name": "path",
-      "get": { "path": ["case", "path"], "render": "scalar" },
-      "set": { "path": ["case", "path"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["case", "path"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["case", "path"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "conformance",
       "name": "selector",
-      "get": { "path": ["case", "selector"], "render": "scalar" },
-      "set": { "path": ["case", "selector"], "mode": { "type": "string" } },
+      "get": {
+        "path": ["case", "selector"],
+        "render": "scalar"
+      },
+      "set": {
+        "path": ["case", "selector"],
+        "mode": {
+          "type": "string"
+        }
+      },
       "list_path": null
     },
     {
       "artifact": "conformance",
       "name": "guards",
-      "get": { "path": ["case", "guards"], "render": "line_strings" },
+      "get": {
+        "path": ["case", "guards"],
+        "render": "line_strings"
+      },
       "set": null,
       "list_path": ["case", "guards"]
     },
     {
       "artifact": "conformance",
       "name": "tags",
-      "get": { "path": ["govctl", "tags"], "render": "csv_strings" },
+      "get": {
+        "path": ["govctl", "tags"],
+        "render": "csv_strings"
+      },
       "set": null,
       "list_path": ["govctl", "tags"]
     }
@@ -701,11 +908,33 @@
         "verbs": ["get"],
         "fields": [
           {
+            "name": "version",
+            "node": {
+              "kind": "scalar",
+              "verbs": ["get"],
+              "set_mode": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "name": "date",
+            "node": {
+              "kind": "scalar",
+              "verbs": ["get"],
+              "set_mode": {
+                "type": "string"
+              }
+            }
+          },
+          {
             "name": "summary",
             "node": {
               "kind": "scalar",
               "verbs": ["set"],
-              "set_mode": { "type": "string" }
+              "set_mode": {
+                "type": "string"
+              }
             }
           },
           {
@@ -714,7 +943,10 @@
               "kind": "list",
               "verbs": ["add", "remove"],
               "text_key": null,
-              "item": { "kind": "scalar", "verbs": ["set", "remove"] }
+              "item": {
+                "kind": "scalar",
+                "verbs": ["set", "remove"]
+              }
             }
           },
           {
@@ -723,7 +955,10 @@
               "kind": "list",
               "verbs": ["add", "remove"],
               "text_key": null,
-              "item": { "kind": "scalar", "verbs": ["set", "remove"] }
+              "item": {
+                "kind": "scalar",
+                "verbs": ["set", "remove"]
+              }
             }
           },
           {
@@ -732,7 +967,10 @@
               "kind": "list",
               "verbs": ["add", "remove"],
               "text_key": null,
-              "item": { "kind": "scalar", "verbs": ["set", "remove"] }
+              "item": {
+                "kind": "scalar",
+                "verbs": ["set", "remove"]
+              }
             }
           },
           {
@@ -741,7 +979,10 @@
               "kind": "list",
               "verbs": ["add", "remove"],
               "text_key": null,
-              "item": { "kind": "scalar", "verbs": ["set", "remove"] }
+              "item": {
+                "kind": "scalar",
+                "verbs": ["set", "remove"]
+              }
             }
           },
           {
@@ -750,7 +991,10 @@
               "kind": "list",
               "verbs": ["add", "remove"],
               "text_key": null,
-              "item": { "kind": "scalar", "verbs": ["set", "remove"] }
+              "item": {
+                "kind": "scalar",
+                "verbs": ["set", "remove"]
+              }
             }
           },
           {
@@ -759,7 +1003,10 @@
               "kind": "list",
               "verbs": ["add", "remove"],
               "text_key": null,
-              "item": { "kind": "scalar", "verbs": ["set", "remove"] }
+              "item": {
+                "kind": "scalar",
+                "verbs": ["set", "remove"]
+              }
             }
           }
         ]
@@ -782,7 +1029,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             },
             {
@@ -803,7 +1052,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             },
             {
@@ -815,7 +1066,9 @@
                 "item": {
                   "kind": "scalar",
                   "verbs": ["get", "set"],
-                  "set_mode": { "type": "string" }
+                  "set_mode": {
+                    "type": "string"
+                  }
                 }
               }
             },
@@ -828,7 +1081,9 @@
                 "item": {
                   "kind": "scalar",
                   "verbs": ["get", "set"],
-                  "set_mode": { "type": "string" }
+                  "set_mode": {
+                    "type": "string"
+                  }
                 }
               }
             }
@@ -854,7 +1109,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "non_empty_string" }
+                "set_mode": {
+                  "type": "non_empty_string"
+                }
               }
             },
             {
@@ -870,7 +1127,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             }
           ]
@@ -888,7 +1147,9 @@
         "item": {
           "kind": "scalar",
           "verbs": ["get", "set"],
-          "set_mode": { "type": "string" }
+          "set_mode": {
+            "type": "string"
+          }
         }
       }
     },
@@ -928,7 +1189,9 @@
                     "node": {
                       "kind": "scalar",
                       "verbs": ["get", "set"],
-                      "set_mode": { "type": "string" }
+                      "set_mode": {
+                        "type": "string"
+                      }
                     }
                   },
                   {
@@ -936,7 +1199,9 @@
                     "node": {
                       "kind": "scalar",
                       "verbs": ["get", "set"],
-                      "set_mode": { "type": "string" }
+                      "set_mode": {
+                        "type": "string"
+                      }
                     }
                   }
                 ]
@@ -972,7 +1237,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "semver" }
+                "set_mode": {
+                  "type": "semver"
+                }
               }
             }
           ]
@@ -994,7 +1261,11 @@
           "fields": [
             {
               "name": "url",
-              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get"],
+                "set_mode": null
+              }
             },
             {
               "name": "kind",
@@ -1020,7 +1291,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             }
           ]
@@ -1042,7 +1315,11 @@
           "fields": [
             {
               "name": "url",
-              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get"],
+                "set_mode": null
+              }
             },
             {
               "name": "kind",
@@ -1068,7 +1345,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             }
           ]
@@ -1090,7 +1369,11 @@
           "fields": [
             {
               "name": "url",
-              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get"],
+                "set_mode": null
+              }
             },
             {
               "name": "kind",
@@ -1116,7 +1399,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             }
           ]
@@ -1138,7 +1423,11 @@
           "fields": [
             {
               "name": "url",
-              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get"],
+                "set_mode": null
+              }
             },
             {
               "name": "kind",
@@ -1164,7 +1453,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             }
           ]
@@ -1186,7 +1477,11 @@
           "fields": [
             {
               "name": "url",
-              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get"],
+                "set_mode": null
+              }
             },
             {
               "name": "kind",
@@ -1212,7 +1507,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             }
           ]
@@ -1234,7 +1531,11 @@
           "fields": [
             {
               "name": "url",
-              "node": { "kind": "scalar", "verbs": ["get"], "set_mode": null }
+              "node": {
+                "kind": "scalar",
+                "verbs": ["get"],
+                "set_mode": null
+              }
             },
             {
               "name": "kind",
@@ -1260,7 +1561,9 @@
               "node": {
                 "kind": "scalar",
                 "verbs": ["get", "set"],
-                "set_mode": { "type": "string" }
+                "set_mode": {
+                  "type": "string"
+                }
               }
             }
           ]
@@ -1269,19 +1572,55 @@
     }
   ],
   "validation_rules": [
-    { "artifact": "clause", "field": "since", "rule": "semver" },
+    {
+      "artifact": "clause",
+      "field": "since",
+      "rule": "semver"
+    },
     {
       "artifact": "clause",
       "field": "superseded_by",
       "rule": "clause_superseded_by"
     },
-    { "artifact": "clause", "field": "status", "rule": "enum_value" },
-    { "artifact": "clause", "field": "kind", "rule": "enum_value" },
-    { "artifact": "rfc", "field": "version", "rule": "semver" },
-    { "artifact": "rfc", "field": "status", "rule": "enum_value" },
-    { "artifact": "rfc", "field": "phase", "rule": "enum_value" },
-    { "artifact": "adr", "field": "status", "rule": "enum_value" },
-    { "artifact": "adr", "field": "superseded_by", "rule": "artifact_ref" },
-    { "artifact": "work", "field": "status", "rule": "enum_value" }
+    {
+      "artifact": "clause",
+      "field": "status",
+      "rule": "enum_value"
+    },
+    {
+      "artifact": "clause",
+      "field": "kind",
+      "rule": "enum_value"
+    },
+    {
+      "artifact": "rfc",
+      "field": "version",
+      "rule": "semver"
+    },
+    {
+      "artifact": "rfc",
+      "field": "status",
+      "rule": "enum_value"
+    },
+    {
+      "artifact": "rfc",
+      "field": "phase",
+      "rule": "enum_value"
+    },
+    {
+      "artifact": "adr",
+      "field": "status",
+      "rule": "enum_value"
+    },
+    {
+      "artifact": "adr",
+      "field": "superseded_by",
+      "rule": "artifact_ref"
+    },
+    {
+      "artifact": "work",
+      "field": "status",
+      "rule": "enum_value"
+    }
   ]
 }

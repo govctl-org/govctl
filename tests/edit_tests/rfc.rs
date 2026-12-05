@@ -467,8 +467,8 @@ fn test_rfc_changelog_edit_rejects_historical_and_lifecycle_owned_paths() -> com
         ],
     )?;
 
-    assert!(output.contains("Unknown nested field 'version'"));
-    assert!(output.contains("Unknown nested field 'date'"));
+    assert!(output.contains("Path 'changelog.version' is read-only"));
+    assert!(output.contains("Path 'changelog.date' is read-only"));
     assert!(output.contains("Path 'changelog[0].summary' is read-only"));
     assert!(output.contains("RFC version is lifecycle-owned"));
     assert_eq!(std::fs::read(&rfc_path)?, before);
@@ -508,6 +508,54 @@ fn test_rfc_changelog_edit_rejects_duplicate_current_entries_without_mutation() 
 
     assert!(output.contains("error[E0115]"), "output: {output}");
     assert!(output.contains("found 2"), "output: {output}");
+    assert_eq!(std::fs::read(&rfc_path)?, before);
+    Ok(())
+}
+
+#[test]
+fn test_rfc_changelog_reads_are_coherent_across_bare_and_indexed_paths() -> common::TestResult {
+    let temp_dir = init_project()?;
+    run_commands(temp_dir.path(), &[&["rfc", "new", "Test RFC"]])?;
+    let rfc_path = temp_dir.path().join("gov/rfc/RFC-0001/rfc.toml");
+    let before = std::fs::read(&rfc_path)?;
+
+    let output = run_commands(
+        temp_dir.path(),
+        &[
+            &["rfc", "get", "RFC-0001", "changelog.version"],
+            &["rfc", "get", "RFC-0001", "changelog.date"],
+            &["rfc", "get", "RFC-0001", "changelog[0].version"],
+            &["rfc", "get", "RFC-0001", "changelog[0].date"],
+            &["rfc", "get", "RFC-0001", "changelog[1]"],
+            &[
+                "rfc",
+                "edit",
+                "RFC-0001",
+                "changelog.version",
+                "--set",
+                "9.9.9",
+            ],
+            &[
+                "rfc",
+                "edit",
+                "RFC-0001",
+                "changelog.date",
+                "--set",
+                "2000-01-01",
+            ],
+        ],
+    )?;
+
+    // Bare and indexed reads of the current entry agree (0.1.0 is the
+    // initial version of a new RFC), and lifecycle-owned members reject
+    // writes through either path shape without mutation.
+    assert_eq!(output.matches("0.1.0").count(), 2, "output: {output}");
+    assert_eq!(
+        output.matches("is read-only").count(),
+        2,
+        "output: {output}"
+    );
+    assert!(output.contains("out of range"), "output: {output}");
     assert_eq!(std::fs::read(&rfc_path)?, before);
     Ok(())
 }

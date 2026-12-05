@@ -42,6 +42,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - without a new ID, RFCs, ADRs, and Work Items get the next ID as new would; invalid or taken IDs are rejected (WI-2026-12-05-004)
 - a reference in text that cannot be edited refuses the rename; source references are reported, not rewritten (WI-2026-12-05-004)
 - --client agents installs skills into .agents/skills and says no agents were installed (WI-2026-12-05-005)
+- ADR records the changelog virtual-view exception to the edit-ops SSOT with rationale and revisit trigger (WI-2026-12-06-001)
 
 ### Changed
 
@@ -57,6 +58,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - a match in a list field element exposes the 0-based index and the field is the edit path of the artifact (WI-2026-12-05-006)
 - JSON output exposes kind, id, title, path, field, score, snippet plus index and line where applicable (WI-2026-12-05-006)
 - results are ordered by BM25-style relevance with exact-ID rows ahead and lexicographic ties, plain output deduplicates artifact IDs (WI-2026-12-05-006)
+- C-LIFECYCLE-VERBS specifies coherent changelog read access (bare = current entry, indexed = any entry, all members readable; writes bare-only) (WI-2026-12-06-001)
 
 ### Removed
 
@@ -69,6 +71,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - the test suite passes on Windows (WI-2026-12-03-003)
 - guards run on Windows with the bash found on PATH, and a missing bash is reported as such (WI-2026-12-03-003)
 - on Windows, paths in diagnostic locations and status omit the extended-length `\\?\` prefix (WI-2026-12-03-003)
+- changelog.version and changelog.date bare reads work consistently with indexed reads; indexed writes remain rejected (WI-2026-12-06-001)
 
 ## [0.23.0] - 2026-12-02
 

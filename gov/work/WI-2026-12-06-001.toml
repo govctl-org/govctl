@@ -1,0 +1,31 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-06-001"
+title = "Align changelog read paths with spec; record edit-SSOT exception"
+status = "done"
+created = "2026-12-06"
+refs = ["RFC-0002", "ADR-0031"]
+started = "2026-12-06"
+completed = "2026-12-06"
+
+[content]
+description = "[[RFC-0002]] 4.13.0 shipped indexed changelog reads (changelog[N].member) as search-locator support, but C-LIFECYCLE-VERBS still requires indexed and nested changelog get paths to be rejected, and the implementation is internally inconsistent (changelog[0].version reads but changelog.version is rejected). This item repairs the specification through its lifecycle, aligns the implementation so all entry members are uniformly readable through bare and indexed paths while writes stay bare-only, and records in an ADR why the changelog virtual view remains a hand-written exception to the edit-ops SSOT ([[ADR-0031]]) rather than schema-expressed."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "C-LIFECYCLE-VERBS specifies coherent changelog read access (bare = current entry, indexed = any entry, all members readable; writes bare-only)"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "ADR records the changelog virtual-view exception to the edit-ops SSOT with rationale and revisit trigger"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "changelog.version and changelog.date bare reads work consistently with indexed reads; indexed writes remain rejected"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

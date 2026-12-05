@@ -65,8 +65,10 @@ Resource-specific lifecycle and constrained-mutation operations implement state 
    - `summary` MAY be a string or null.
    - Each categorized field MUST be an array of strings.
    - Full-resource retrieval and RFC rendering MAY include historical changelog entries.
-   - Indexed changelog get paths MUST be rejected.
-   - Nested changelog get paths MUST be rejected.
+   - Changelog entries MUST be stored newest-first, so index 0 in the stored array is the newest entry.
+   - Nested get paths under `changelog` (such as `changelog.summary` or `changelog.added[0]`) MUST read the current entry; every member of the entry, including `version` and `date`, MUST be readable this way.
+   - Indexed get paths (`changelog[<index>]` and member paths below one) MUST read the stored changelog entries by 0-based array index. Indexed get access MUST NOT mutate anything, and an out-of-range index MUST be rejected with a diagnostic.
+   - Changelog editing MUST reject every indexed `changelog[<index>]` path and any path below one: writes select the current entry through bare paths only, and category-item indices in the current-entry view (such as `changelog.added[0]`) remain valid.
    - `govctl rfc edit <id> changelog.summary --set <value>` MUST update the current entry's summary.
    - `govctl rfc edit <id> changelog.<category> --add <value>` MUST append to one of `added`, `changed`, `deprecated`, `removed`, `fixed`, or `security`.
    - `govctl rfc edit <id> changelog.<category>[<index>] --remove` MUST remove an indexed item from the current category.
