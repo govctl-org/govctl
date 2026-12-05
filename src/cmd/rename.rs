@@ -207,7 +207,21 @@ pub fn rename(
     targets.sort();
     targets.dedup();
     let target_refs: Vec<&Path> = targets.iter().map(PathBuf::as_path).collect();
-    crate::write::with_file_transaction(&target_refs, WriteOp::Execute, || {
+    // Directories this rename creates, removed again if it fails, so a retry
+    // does not find the new ID "taken" by an empty directory.
+    let mut new_dirs: Vec<PathBuf> = Vec::new();
+    for path in writes.keys() {
+        let mut dir = path.parent();
+        while let Some(current) = dir {
+            if current.exists() || new_dirs.iter().any(|known| known == current) {
+                break;
+            }
+            new_dirs.push(current.to_path_buf());
+            dir = current.parent();
+        }
+    }
+    new_dirs.sort_by_key(|dir| std::cmp::Reverse(dir.components().count()));
+    let result = crate::write::with_file_transaction(&target_refs, WriteOp::Execute, || {
         for (path, content) in &writes {
             if let Some(parent) = path.parent() {
                 std::fs::create_dir_all(parent).map_err(|err| {
@@ -220,7 +234,13 @@ pub fn rename(
             crate::write::delete_file(path, WriteOp::Execute, None)?;
         }
         reseal(config, &sealed, id, &new_id)
-    })?;
+    });
+    if let Err(err) = result {
+        for dir in &new_dirs {
+            let _ = std::fs::remove_dir(dir);
+        }
+        return Err(err);
+    }
     if kind == ArtifactKind::Rfc {
         remove_empty_dirs(&old_storage);
     }
@@ -342,7 +362,14 @@ fn refuse_immutable_references(
         ));
     }
     for rfc in &index.rfcs {
-        for entry in rfc.rfc.changelog.iter().skip(1) {
+        // The current entry is the one for the RFC's version; every other
+        // entry is released history.
+        for entry in rfc
+            .rfc
+            .changelog
+            .iter()
+            .filter(|entry| entry.version != rfc.rfc.version)
+        {
             let text = toml::to_string(entry).unwrap_or_default();
             if mentions(&text, id) {
                 return Err(error(

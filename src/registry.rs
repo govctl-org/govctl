@@ -114,6 +114,8 @@ struct AuditEvent {
 pub struct ReservationSession {
     inner: Option<Active>,
     warnings: Vec<Diagnostic>,
+    /// A read-only session never prunes, quarantines, or records.
+    read_only: bool,
 }
 
 struct Active {
@@ -282,6 +284,7 @@ impl ReservationSession {
         let mut session = Self {
             inner: None,
             warnings: vec![],
+            read_only: false,
         };
         // [[RFC-0002:C-APPLY-COMMAND]]: a batch operation reserves the IDs it
         // allocates at once, so no other workspace can take them before the
@@ -366,7 +369,7 @@ impl ReservationSession {
         let Some(active) = &self.inner else {
             return;
         };
-        if crate::staging::is_preview() {
+        if crate::staging::is_preview() || self.read_only {
             return;
         }
         let reservation = Reservation {
@@ -402,6 +405,7 @@ impl ReservationSession {
         let mut session = Self {
             inner: None,
             warnings: vec![],
+            read_only: true,
         };
         match open_registry_readonly(config, false) {
             OpenOutcome::Inactive => {}
@@ -464,16 +468,17 @@ impl ReservationSession {
             match read_reservation(&path) {
                 Ok(record) => records.push((path, record)),
                 // A dry run of `govctl apply` changes no shared state.
-                Err(_) if crate::staging::is_preview() => {}
+                Err(_) if crate::staging::is_preview() || self.read_only => {}
                 Err(reason) => self.quarantine_corrupt_reservation(&path, reason)?,
             }
         }
+        let read_only = self.read_only;
         let witnessed = self.history_ids()?;
         let mut live = Vec::new();
         for (path, record) in records {
             if record.artifact.exists() || !witnessed.contains(&record.id) {
                 live.push(record);
-            } else if !crate::staging::is_preview() {
+            } else if !crate::staging::is_preview() && !read_only {
                 // Witnessed in shared history: the reservation is dead
                 // weight. Failure to prune is conservative — the record
                 // merely stays reserved until a later cleanup.

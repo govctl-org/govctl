@@ -257,3 +257,69 @@ fn references_in_released_changelog_entries_refuse_the_rename() -> TestResult {
     assert!(dir.join("gov/adr/ADR-0001.toml").exists());
     Ok(())
 }
+
+#[test]
+fn a_released_entry_first_in_the_changelog_still_refuses_the_rename() -> TestResult {
+    let (temp_dir, _) = sealed_project()?;
+    let dir = temp_dir.path();
+    let rfc = dir.join("gov/rfc/RFC-0001/rfc.toml");
+    let text = fs::read_to_string(&rfc)?;
+    let older = format!(
+        "[[changelog]]\nversion = \"0.0.1\"\ndate = \"2026-01-01\"\nadded = [\"per [{}ADR-0001{}]\"]\n\n",
+        "[", "]"
+    );
+    let at = text.find("[[changelog]]").ok_or("no changelog")?;
+    fs::write(&rfc, format!("{}{older}{}", &text[..at], &text[at..]))?;
+    let refused = run_commands(dir, &[&["adr", "rename", "ADR-0001", "ADR-0004"]])?;
+    assert!(refused.contains("error[E1605]"), "{refused}");
+    Ok(())
+}
+
+#[test]
+fn a_dry_run_leaves_registry_records_alone() -> TestResult {
+    let temp_dir = init_project()?;
+    let dir = temp_dir.path();
+    if std::process::Command::new("git")
+        .arg("--version")
+        .output()
+        .is_err()
+    {
+        return Ok(());
+    }
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir)
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@example.com")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@example.com")
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    assert!(git(&["init", "-q"]), "git init failed");
+    run_commands(dir, &[&["adr", "new", "Kept"], &["adr", "new", "Removed"]])?;
+    assert!(
+        git(&["add", "-A"]) && git(&["commit", "-q", "-m", "seed"]),
+        "git commit failed"
+    );
+    // ADR-0002 is witnessed in history and its file is gone: a real scan would prune it.
+    fs::remove_file(dir.join("gov/adr/ADR-0002.toml"))?;
+    let status = run_commands(dir, &[&["status"]])?;
+    let registry = status
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("registry").map(str::trim))
+        .ok_or("registry location")?;
+    let witnessed = std::path::Path::new(registry).join("reservations/ADR-0002.toml");
+    assert!(witnessed.exists(), "the seeded reservation exists");
+    let preview = run_commands(
+        dir,
+        &[&["adr", "rename", "ADR-0001", "ADR-0009", "--dry-run"]],
+    )?;
+    assert!(
+        preview.contains("Would rename ADR-0001 to ADR-0009"),
+        "{preview}"
+    );
+    assert!(witnessed.exists(), "a dry run must not prune reservations");
+    Ok(())
+}
