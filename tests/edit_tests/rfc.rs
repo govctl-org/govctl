@@ -463,15 +463,13 @@ fn test_rfc_changelog_edit_rejects_historical_and_lifecycle_owned_paths() -> com
                 "--set",
                 "Historical rewrite",
             ],
-            &["rfc", "get", "RFC-0001", "changelog.summary"],
             &["rfc", "edit", "RFC-0001", "version", "--set", "9.9.9"],
         ],
     )?;
 
     assert!(output.contains("Unknown nested field 'version'"));
     assert!(output.contains("Unknown nested field 'date'"));
-    assert!(output.contains("Cannot index into non-list field 'changelog'"));
-    assert!(output.contains("Path does not support verb 'get'"));
+    assert!(output.contains("Path 'changelog[0].summary' is read-only"));
     assert!(output.contains("RFC version is lifecycle-owned"));
     assert_eq!(std::fs::read(&rfc_path)?, before);
     Ok(())

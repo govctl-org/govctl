@@ -62,34 +62,3 @@ fn test_set_nested_field_rejects_list_path_without_index() -> Result<(), Box<dyn
     assert_eq!(err.code, DiagnosticCode::E0817PathTypeMismatch);
     Ok(())
 }
-
-#[test]
-fn test_get_nested_field_renders_object_item_with_scalar_lists()
--> Result<(), Box<dyn std::error::Error>> {
-    let doc = json!({
-        "content": {
-            "alternatives": [
-                {
-                    "text": "Option A",
-                    "status": "accepted",
-                    "pros": ["Readable", "Simple"],
-                    "cons": ["More maintenance"],
-                    "rejection_reason": null
-                }
-            ]
-        }
-    });
-
-    let rendered = get_nested_field(
-        ArtifactKind::Adr,
-        &doc,
-        &path("alternatives[0]")?,
-        "ADR-0001",
-    )?;
-
-    assert!(rendered.contains("text: Option A"));
-    assert!(rendered.contains("status: accepted"));
-    assert!(rendered.contains("pros: Readable, Simple"));
-    assert!(rendered.contains("cons: More maintenance"));
-    Ok(())
-}

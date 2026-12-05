@@ -1,0 +1,31 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-05-006"
+title = "Search results as per-field matches with actionable output"
+status = "done"
+created = "2026-12-05"
+started = "2026-12-05"
+refs = ["RFC-0002:C-SEARCH-COMMAND"]
+completed = "2026-12-05"
+
+[content]
+description = "Implement amended [[RFC-0002:C-SEARCH-COMMAND]]: results are per-field matches (not artifacts), attributable to one field or list element, ordered by rarity-weighted length-normalized relevance, exposing field/index/line in JSON output."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "a match in a list field element exposes the 0-based index and the field is the edit path of the artifact"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "JSON output exposes kind, id, title, path, field, score, snippet plus index and line where applicable"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "results are ordered by BM25-style relevance with exact-ID rows ahead and lexicographic ties, plain output deduplicates artifact IDs"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

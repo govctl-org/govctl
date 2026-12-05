@@ -5,6 +5,14 @@ use rusqlite::Connection;
 use std::fs;
 use std::path::Path;
 
+/// run_commands wraps command output with `$ govctl ...` headers and `exit:`
+/// trailers; extract the outermost JSON array from the captured text.
+fn parse_json_rows(output: &str) -> Result<Vec<serde_json::Value>, Box<dyn std::error::Error>> {
+    let start = output.find('[').ok_or("json array start missing")?;
+    let end = output.rfind(']').ok_or("json array end missing")?;
+    Ok(serde_json::from_str(&output[start..=end])?)
+}
+
 fn write_clause(
     dir: &Path,
     rfc_id: &str,
@@ -173,7 +181,7 @@ fn test_search_finds_all_artifact_types_and_output_formats() -> common::TestResu
 
     let json = run_commands(
         temp_dir.path(),
-        &[&["search", "cache", "-o", "json", "-n", "10"]],
+        &[&["search", "cache", "-o", "json", "-n", "40"]],
     )?;
     assert!(json.contains("\"kind\": \"rfc\""), "{json}");
     assert!(json.contains("\"kind\": \"clause\""), "{json}");
@@ -402,5 +410,337 @@ fn test_search_rebuilds_unversioned_existing_fts_table() -> common::TestResult {
         &[&["search", "caching", "--type", "work", "-o", "plain"]],
     )?;
     assert!(search.contains("WI-2026-01-01-003"), "{search}");
+    Ok(())
+}
+
+#[test]
+fn test_search_reports_per_field_matches_with_index_and_line() -> common::TestResult {
+    let temp_dir = init_project()?;
+    fs::write(
+        temp_dir.path().join("gov/work/2026-01-01-fields-work.toml"),
+        r#"[govctl]
+id = "WI-2026-01-01-010"
+title = "Field Probe"
+status = "active"
+created = "2026-01-01"
+started = "2026-01-01"
+
+[content]
+description = "plain description"
+notes = ["needle in first note", "line one\nsecond needle line\nline three"]
+"#,
+    )?;
+
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "needle", "--type", "work", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    assert_eq!(rows.len(), 2, "{json}");
+
+    for row in &rows {
+        assert_eq!(row["kind"], "work", "{row}");
+        assert_eq!(row["id"], "WI-2026-01-01-010", "{row}");
+        assert!(row["title"].is_string(), "{row}");
+        assert!(row["path"].is_string(), "{row}");
+        assert!(row["score"].is_number(), "{row}");
+        assert!(row["snippet"].is_string(), "{row}");
+        assert_eq!(row["field"], "notes", "{row}");
+    }
+
+    let first = rows
+        .iter()
+        .find(|row| row["index"] == 0)
+        .ok_or("a row for notes[0]")?;
+    assert!(first.get("line").is_none(), "single-line note: {first}");
+
+    let second = rows
+        .iter()
+        .find(|row| row["index"] == 1)
+        .ok_or("a row for notes[1]")?;
+    assert_eq!(second["line"], 2, "the needle is on line 2: {second}");
+    Ok(())
+}
+
+#[test]
+fn test_search_exact_id_row_ranks_first_and_plain_deduplicates() -> common::TestResult {
+    let temp_dir = init_project()?;
+    write_work(
+        temp_dir.path(),
+        "WI-2026-01-01-020",
+        "Identity Probe",
+        "probe body",
+    )?;
+
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "WI-2026-01-01-020", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    assert!(!rows.is_empty(), "{json}");
+    assert_eq!(rows[0]["id"], "WI-2026-01-01-020", "{json}");
+    assert_eq!(rows[0]["field"], "title", "{json}");
+
+    // The same artifact matches in several fields; plain output still
+    // emits its ID only once.
+    write_work(
+        temp_dir.path(),
+        "WI-2026-01-01-020",
+        "Identity Probe needle",
+        "needle body",
+    )?;
+    let plain = run_commands(temp_dir.path(), &[&["search", "needle", "-o", "plain"]])?;
+    let occurrences = plain.matches("WI-2026-01-01-020").count();
+    assert_eq!(occurrences, 1, "{plain}");
+    Ok(())
+}
+
+#[test]
+fn test_search_ranks_short_field_matches_ahead_of_long_ones() -> common::TestResult {
+    let temp_dir = init_project()?;
+    fs::write(
+        temp_dir.path().join("gov/work/2026-01-01-short-work.toml"),
+        r#"[govctl]
+id = "WI-2026-01-01-030"
+title = "Short"
+status = "active"
+created = "2026-01-01"
+started = "2026-01-01"
+
+[content]
+description = "x"
+notes = ["needle"]
+"#,
+    )?;
+    let padding = "filler ".repeat(200);
+    fs::write(
+        temp_dir.path().join("gov/work/2026-01-01-long-work.toml"),
+        format!(
+            r#"[govctl]
+id = "WI-2026-01-01-031"
+title = "Long"
+status = "active"
+created = "2026-01-01"
+started = "2026-01-01"
+
+[content]
+description = "x"
+notes = ["needle {padding}"]
+"#
+        ),
+    )?;
+
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "needle", "--type", "work", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    let positions = rows
+        .iter()
+        .filter(|row| row["field"] == "notes")
+        .map(|row| row["id"].as_str().unwrap_or_default().to_string())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        positions.first().map(String::as_str),
+        Some("WI-2026-01-01-030"),
+        "length normalization ranks the short field first: {json}"
+    );
+    Ok(())
+}
+
+#[test]
+fn test_search_multi_term_matches_across_fields_of_one_artifact() -> common::TestResult {
+    let temp_dir = init_project()?;
+    fs::write(
+        temp_dir.path().join("gov/work/2026-01-01-cross-work.toml"),
+        r#"[govctl]
+id = "WI-2026-01-01-040"
+title = "orchid title"
+status = "active"
+created = "2026-01-01"
+started = "2026-01-01"
+
+[content]
+description = "marigold body"
+"#,
+    )?;
+
+    // Each term occurs in a different field; the artifact still matches,
+    // with one row per matching field.
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "orchid", "marigold", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    let fields = rows
+        .iter()
+        .filter(|row| row["id"] == "WI-2026-01-01-040")
+        .map(|row| row["field"].as_str().unwrap_or_default().to_string())
+        .collect::<Vec<_>>();
+    assert!(fields.contains(&"title".to_string()), "{json}");
+    assert!(fields.contains(&"description".to_string()), "{json}");
+
+    // A term absent from the artifact excludes it entirely.
+    let missing = run_commands(
+        temp_dir.path(),
+        &[&["search", "orchid", "xyzzy", "-o", "plain"]],
+    )?;
+    assert!(!missing.contains("WI-2026-01-01-040"), "{missing}");
+    Ok(())
+}
+
+#[test]
+fn test_search_line_follows_engine_matching() -> common::TestResult {
+    let temp_dir = init_project()?;
+    fs::write(
+        temp_dir.path().join("gov/work/2026-01-01-lines-work.toml"),
+        r#"[govctl]
+id = "WI-2026-01-01-050"
+title = "Lines"
+status = "active"
+created = "2026-01-01"
+started = "2026-01-01"
+
+[content]
+description = "x"
+notes = ["skies above\nthe sky below", "un café noir\nsecond line"]
+"#,
+    )?;
+    // Original Porter stems "skies" to "ski", so query "sky" matches only
+    // line 2. A scan with different stemming rules would report line 1.
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "sky", "--type", "work", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    let note_row = rows
+        .iter()
+        .find(|row| row["field"] == "notes" && row["index"] == 0)
+        .ok_or("a row for notes[0]")?;
+    assert_eq!(note_row["line"], 2, "{json}");
+
+    // unicode61 folds diacritics, so query "cafe" matches "café" on line 1.
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "cafe", "--type", "work", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    let note_row = rows
+        .iter()
+        .find(|row| row["field"] == "notes" && row["index"] == 1)
+        .ok_or("a row for notes[1]")?;
+    assert_eq!(note_row["line"], 1, "{json}");
+    Ok(())
+}
+
+#[test]
+fn test_search_nested_content_is_attributed_to_edit_paths() -> common::TestResult {
+    let temp_dir = init_project()?;
+    fs::write(
+        temp_dir.path().join("gov/adr/ADR-0001-nested.toml"),
+        r#"[govctl]
+id = "ADR-0001"
+title = "Nested"
+status = "accepted"
+date = "2026-01-01"
+
+[content]
+context = "c"
+decision = "d"
+consequences = "k"
+
+[[content.alternatives]]
+text = "orchid alternative text"
+status = "rejected"
+pros = ["marigold pro"]
+"#,
+    )?;
+    let rfc_dir = temp_dir.path().join("gov/rfc/RFC-0001");
+    fs::create_dir_all(rfc_dir.join("clauses"))?;
+    fs::write(
+        rfc_dir.join("rfc.toml"),
+        r#"[govctl]
+id = "RFC-0001"
+title = "Chained"
+version = "0.2.0"
+status = "draft"
+phase = "spec"
+owners = ["@test-user"]
+created = "2026-01-01"
+
+[[sections]]
+title = "S"
+clauses = []
+
+[[changelog]]
+version = "0.2.0"
+date = "2026-01-02"
+notes = "current entry"
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-01-01"
+added = ["daffodil addition"]
+"#,
+    )?;
+
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "orchid", "--type", "adr", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    let text_row = rows
+        .iter()
+        .find(|row| row["id"] == "ADR-0001")
+        .ok_or("an ADR row")?;
+    assert_eq!(text_row["field"], "alternatives[0].text", "{json}");
+    assert!(text_row.get("index").is_none(), "{json}");
+
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "marigold", "--type", "adr", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    let pro_row = rows
+        .iter()
+        .find(|row| row["id"] == "ADR-0001")
+        .ok_or("an ADR row")?;
+    assert_eq!(pro_row["field"], "alternatives[0].pros", "{json}");
+    assert_eq!(pro_row["index"], 0, "{json}");
+
+    // A changelog entry member is attributed to its nested edit path, and
+    // `get` resolves the same locator.
+    let json = run_commands(
+        temp_dir.path(),
+        &[&["search", "daffodil", "--type", "rfc", "-o", "json"]],
+    )?;
+    let rows = parse_json_rows(&json)?;
+    let entry_row = rows
+        .iter()
+        .find(|row| row["id"] == "RFC-0001")
+        .ok_or("an RFC row")?;
+    assert_eq!(entry_row["field"], "changelog[1].added", "{json}");
+    assert_eq!(entry_row["index"], 0, "{json}");
+
+    let gotten = run_commands(
+        temp_dir.path(),
+        &[&["rfc", "get", "RFC-0001", "changelog[1].added[0]"]],
+    )?;
+    assert!(gotten.contains("daffodil addition"), "{gotten}");
+
+    // Indexed changelog entries are read-only; writes still target the
+    // current entry only.
+    let rejected = run_commands(
+        temp_dir.path(),
+        &[&[
+            "rfc",
+            "edit",
+            "RFC-0001",
+            "changelog[1].added",
+            "--add",
+            "x",
+        ]],
+    )?;
+    assert!(rejected.contains("read-only"), "{rejected}");
     Ok(())
 }

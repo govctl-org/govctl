@@ -137,6 +137,21 @@ Search keeps any persisted index under `.govctl/` as disposable local state.
 Artifacts under `gov/` remain authoritative; `--reindex` forces a rebuild before
 returning results.
 
+Results are matches, not artifacts: one artifact can appear in several rows,
+one per matching field. Rows are ordered by relevance (rare terms weigh more
+than common ones), with exact-ID matches first. JSON output names the field as
+its `edit` path, plus the 0-based `index` for matches inside list elements
+(notes, acceptance criteria, changelog entries) and the 1-based `line` for
+matches inside multi-line text, so a consumer can pull the matching content
+directly:
+
+```bash
+# A match reported as field "notes", index 3 reads back as:
+govctl work get WI-2026-01-17-001 "notes[3]"
+```
+
+Plain output (`-o plain`) prints one artifact ID per line without duplicates.
+
 ## Validate Everything
 
 ```bash

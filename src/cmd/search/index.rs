@@ -8,7 +8,7 @@ use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-const SEARCH_SCHEMA_VERSION: i64 = 2;
+const SEARCH_SCHEMA_VERSION: i64 = 4;
 
 pub(super) fn open(config: &Config) -> DiagnosticResult<Connection> {
     let (connection, path) = open_database(config, "open search index")?;
@@ -65,10 +65,12 @@ fn initialize_schema(connection: &Connection, path: &Path) -> DiagnosticResult<(
             CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
                 kind UNINDEXED,
                 id UNINDEXED,
-                title,
+                title UNINDEXED,
                 path UNINDEXED,
                 tags UNINDEXED,
                 status UNINDEXED,
+                field UNINDEXED,
+                element_index UNINDEXED,
                 body,
                 tokenize = 'porter unicode61'
             );
@@ -269,7 +271,7 @@ fn fts_keys_for_kinds(
         let mut statement = connection
             .prepare(
                 "
-                SELECT kind, id
+                SELECT DISTINCT kind, id
                 FROM search_fts
                 WHERE kind = ?1
                 ",
@@ -333,25 +335,31 @@ fn upsert_document(
     document: &SearchDocument,
 ) -> DiagnosticResult<()> {
     delete_document(config, connection, record.kind.as_str(), &record.id)?;
-    connection
-        .execute(
-            "
-            INSERT INTO search_fts(kind, id, title, path, tags, status, body)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-            ",
-            params![
-                document.kind.as_str(),
-                document.id,
-                document.title,
-                document.path,
-                encode_tags(&document.tags),
-                document.status.clone().unwrap_or_default(),
-                document.body
-            ],
-        )
-        .map_err(|error| {
-            sqlite_diagnostic("write search document", error, &database_path(config))
-        })?;
+    // [[RFC-0002:C-SEARCH-COMMAND]]: one row per matchable unit, so a match
+    // identifies its field and, for list fields, its element index.
+    for unit in &document.units {
+        connection
+            .execute(
+                "
+                INSERT INTO search_fts(kind, id, title, path, tags, status, field, element_index, body)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                ",
+                params![
+                    document.kind.as_str(),
+                    document.id,
+                    document.title,
+                    document.path,
+                    encode_tags(&document.tags),
+                    document.status.clone().unwrap_or_default(),
+                    unit.field,
+                    unit.index.map(|index| index as i64),
+                    unit.text
+                ],
+            )
+            .map_err(|error| {
+                sqlite_diagnostic("write search document", error, &database_path(config))
+            })?;
+    }
     connection
         .execute(
             "

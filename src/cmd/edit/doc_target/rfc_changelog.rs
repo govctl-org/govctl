@@ -2,7 +2,7 @@ use super::super::adapter::{DocAdapter, RfcTomlAdapter};
 use super::super::engine as edit_engine;
 use super::super::matching::MatchOptions;
 use super::super::runtime as edit_runtime;
-use super::super::target_doc::{NestedGetMode, add_to_target_doc, render_target_from_doc};
+use super::super::target_doc::add_to_target_doc;
 use super::super::target_doc_remove::{notify_removed, remove_target_from_doc};
 use super::{ArtifactKind, deserialize_edit_doc, serialize_edit_doc};
 use crate::config::Config;
@@ -59,22 +59,45 @@ pub(in crate::cmd::edit) fn get(
     target: &edit_engine::ResolvedTarget,
 ) -> DiagnosticResult<serde_json::Value> {
     let loaded = RfcTomlAdapter::load(config, id)?;
-    let doc = current_changelog_doc(&loaded.data, id)?;
 
-    let root_only = target.path().segments.len() == 1 && target.path().segments[0].index.is_none();
-    if !root_only {
-        render_target_from_doc(ArtifactKind::Rfc, &doc, target, id, NestedGetMode::Allow)?;
-        return Err(Diagnostic::new(
-            DiagnosticCode::E0804FieldNotEditable,
-            "RFC changelog get supports only the current-entry root path",
-            id,
-        ));
+    // Reads may address stored entries by index: entries enumerate in
+    // storage order (newest-first), so `changelog[0]` is the current entry
+    // that the bare `changelog` root returns. Writes stay restricted to the
+    // current entry.
+    let indexed = target.path().segments[0].index.is_some();
+    let doc = if indexed {
+        changelog_entries_doc(&loaded.data, id)?
+    } else {
+        current_changelog_doc(&loaded.data, id)?
+    };
+    value_at_segments(&doc, target, id)
+}
+
+fn value_at_segments(
+    doc: &serde_json::Value,
+    target: &edit_engine::ResolvedTarget,
+    id: &str,
+) -> DiagnosticResult<serde_json::Value> {
+    let mut value = doc.clone();
+    for segment in &target.path().segments {
+        value = value.get(&segment.name).cloned().ok_or_else(|| {
+            Diagnostic::new(
+                DiagnosticCode::E0804FieldNotEditable,
+                format!("Unknown changelog field '{}'", segment.name),
+                id,
+            )
+        })?;
+        if let Some(index) = segment.index {
+            value = value.get(index as usize).cloned().ok_or_else(|| {
+                Diagnostic::new(
+                    DiagnosticCode::E0804FieldNotEditable,
+                    format!("Changelog index {index} out of range at '{}'", segment.name),
+                    id,
+                )
+            })?;
+        }
     }
-
-    Ok(doc
-        .get("changelog")
-        .cloned()
-        .unwrap_or(serde_json::Value::Null))
+    Ok(value)
 }
 
 pub(in crate::cmd::edit) fn set(
@@ -120,6 +143,22 @@ pub(in crate::cmd::edit) fn remove(
     RfcTomlAdapter::write(config, &loaded, op)?;
     notify_removed(id, &display_field, &removed, op);
     Ok(())
+}
+
+fn changelog_entries_doc(
+    rfc: &crate::model::RfcSpec,
+    id: &str,
+) -> DiagnosticResult<serde_json::Value> {
+    serialize_edit_doc(
+        &serde_json::json!({
+            "changelog": rfc
+                .changelog
+                .iter()
+                .map(CurrentChangelogView::from)
+                .collect::<Vec<_>>()
+        }),
+        id,
+    )
 }
 
 fn current_changelog_doc(

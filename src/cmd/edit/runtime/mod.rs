@@ -1,22 +1,20 @@
 mod list;
 mod mutate;
 mod nested;
-mod render;
 mod spec;
 mod support;
 
 pub use self::list::{
-    add_simple_list_value, get_simple_list_item, get_simple_list_value,
-    remove_simple_list_values_with_matcher, remove_simple_status_list_values_with_matcher,
-    set_simple_list_item, tick_simple_status_list_item_with_matcher,
+    add_simple_list_value, get_simple_list_value, remove_simple_list_values_with_matcher,
+    remove_simple_status_list_values_with_matcher, set_simple_list_item,
+    tick_simple_status_list_item_with_matcher,
 };
 pub use nested::{
-    add_nested_list_value, get_nested_field, get_nested_value, remove_nested_list_values,
-    set_nested_field, tick_nested_list_item_with_matcher,
+    add_nested_list_value, get_nested_value, remove_nested_list_values, set_nested_field,
+    tick_nested_list_item_with_matcher,
 };
 
 use self::mutate::{apply_set, ensure_value_path_mut};
-use self::render::render_field;
 use self::spec::{
     RenderMode, RuntimeFieldEntry, SetMode, SimpleFieldSpec, SimpleSetSpec, StatusListSpec,
 };
@@ -31,19 +29,6 @@ fn runtime_field_entry(artifact: ArtifactKind, field: &str) -> Option<&'static R
     RUNTIME_FIELDS
         .iter()
         .find(|entry| entry.artifact == artifact && entry.field == field)
-}
-
-/// Read a simple field from a serialized artifact document.
-pub fn get_simple_field(
-    artifact: ArtifactKind,
-    doc: &Value,
-    field: &str,
-    id: &str,
-) -> DiagnosticResult<String> {
-    let Some(spec) = simple_field_spec(artifact, field) else {
-        return Err(unknown_field_error(artifact, field, id));
-    };
-    render_field(doc, spec, id)
 }
 
 pub fn get_simple_value(

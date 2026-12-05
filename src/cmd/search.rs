@@ -19,6 +19,14 @@ pub(crate) struct SearchResult {
     pub title: String,
     pub path: String,
     pub snippet: String,
+    /// The artifact's edit path of the matching field.
+    pub field: String,
+    /// The 0-based element index for a match in a list field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub index: Option<usize>,
+    /// The 1-based line of the first match within a multi-line field.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub score: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -106,14 +114,18 @@ fn print_results(results: &[SearchResult], output: OutputFormat) {
     match output {
         OutputFormat::Json => print_json_array(results),
         OutputFormat::Plain => {
+            // [[RFC-0002:C-SEARCH-COMMAND]]: one artifact ID per line, no duplicates.
+            let mut seen = std::collections::HashSet::new();
             for result in results {
-                println!("{}", result.id);
+                if seen.insert(result.id.clone()) {
+                    println!("{}", result.id);
+                }
             }
         }
         OutputFormat::Table => {
             let mut table = command_table();
             table.set_header(
-                ["Kind", "ID", "Title", "Path", "Snippet"]
+                ["Kind", "ID", "Title", "Field", "Path", "Snippet"]
                     .iter()
                     .map(|header| Cell::new(*header).add_attribute(Attribute::Bold))
                     .collect::<Vec<_>>(),
@@ -123,6 +135,10 @@ fn print_results(results: &[SearchResult], output: OutputFormat) {
                     Cell::new(&result.kind),
                     Cell::new(&result.id),
                     Cell::new(&result.title),
+                    Cell::new(match result.index {
+                        Some(index) => format!("{}[{index}]", result.field),
+                        None => result.field.clone(),
+                    }),
                     Cell::new(&result.path),
                     Cell::new(&result.snippet),
                 ]);
@@ -211,12 +227,16 @@ mod tests {
                 title: String::new(),
                 path: String::new(),
                 snippet: String::new(),
+                field: "title".to_string(),
+                index: None,
+                line: None,
                 score: Some(1.0),
                 status: None,
                 scenario_path: None,
             },
             tags: vec![],
             score: 1.0,
+            body: String::new(),
         };
         let mut rows = [
             row("work", "WI-2026-01-01-001"),

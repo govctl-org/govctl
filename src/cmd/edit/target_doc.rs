@@ -18,61 +18,6 @@ pub(super) fn cannot_add_to_field_error(id: &str, field: &str) -> Diagnostic {
     )
 }
 
-pub(super) fn render_target_from_doc(
-    artifact: ArtifactKind,
-    doc: &serde_json::Value,
-    target: &edit_engine::ResolvedTarget,
-    id: &str,
-    nested: NestedGetMode<'_>,
-) -> DiagnosticResult<String> {
-    match target {
-        edit_engine::ResolvedTarget::Node {
-            origin: edit_engine::TargetOrigin::Simple,
-            path,
-            ..
-        } => {
-            let simple = simple_get_path(
-                path,
-                id,
-                nested,
-                "simple node target should use a simple path",
-            )?;
-            edit_runtime::get_simple_field(artifact, doc, simple, id)
-        }
-        edit_engine::ResolvedTarget::IndexedItem {
-            origin: edit_engine::TargetOrigin::Simple,
-            container_path,
-            index,
-            ..
-        } => {
-            let simple = simple_get_path(
-                container_path,
-                id,
-                nested,
-                "simple indexed target should use a simple container path",
-            )?;
-            edit_runtime::get_simple_list_item(artifact, doc, simple, *index, id)
-        }
-        edit_engine::ResolvedTarget::Node {
-            origin: edit_engine::TargetOrigin::Nested,
-            path,
-            ..
-        }
-        | edit_engine::ResolvedTarget::IndexedItem {
-            origin: edit_engine::TargetOrigin::Nested,
-            path,
-            ..
-        } => match nested {
-            NestedGetMode::Allow => edit_runtime::get_nested_field(artifact, doc, path, id),
-            NestedGetMode::Reject(message) => Err(Diagnostic::new(
-                DiagnosticCode::E0817PathTypeMismatch,
-                message,
-                id,
-            )),
-        },
-    }
-}
-
 pub(super) fn value_target_from_doc(
     artifact: ArtifactKind,
     doc: &serde_json::Value,
