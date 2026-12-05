@@ -321,5 +321,20 @@ fn a_dry_run_leaves_registry_records_alone() -> TestResult {
         "{preview}"
     );
     assert!(witnessed.exists(), "a dry run must not prune reservations");
+    // A corrupt record is skipped with a warning, never quarantined.
+    let corrupt = std::path::Path::new(registry).join("reservations/ADR-0099.toml");
+    fs::write(&corrupt, "not = = toml")?;
+    let warned = run_commands(
+        dir,
+        &[&["adr", "rename", "ADR-0001", "ADR-0009", "--dry-run"]],
+    )?;
+    assert!(
+        warned.contains("W0115") && warned.contains("unreadable reservation"),
+        "{warned}"
+    );
+    assert!(
+        corrupt.exists(),
+        "a dry run must not quarantine reservations"
+    );
     Ok(())
 }

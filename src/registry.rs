@@ -468,7 +468,17 @@ impl ReservationSession {
             match read_reservation(&path) {
                 Ok(record) => records.push((path, record)),
                 // A dry run of `govctl apply` changes no shared state.
-                Err(_) if crate::staging::is_preview() || self.read_only => {}
+                // Read-only scans skip the record but say so; they never
+                // quarantine it.
+                Err(reason) if crate::staging::is_preview() || self.read_only => {
+                    self.warnings.push(Diagnostic::new(
+                        DiagnosticCode::W0115RegistryDegraded,
+                        format!(
+                            "Skipped an unreadable reservation record ({reason}); its ID was not checked"
+                        ),
+                        path.display().to_string(),
+                    ));
+                }
                 Err(reason) => self.quarantine_corrupt_reservation(&path, reason)?,
             }
         }

@@ -188,7 +188,7 @@ pub fn rename(
     }
     report_source_references(config, &index, id);
     if op.is_preview() {
-        return Ok(vec![]);
+        return Ok(reservation.into_warnings());
     }
 
     let mut targets: Vec<PathBuf> = writes
