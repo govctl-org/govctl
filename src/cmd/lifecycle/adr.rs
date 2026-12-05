@@ -5,7 +5,7 @@ use crate::model::{AdrEntry, AdrStatus, AlternativeStatus};
 use crate::parse::load_adrs;
 use crate::parse::write_adr;
 use crate::ui;
-use crate::validate::{is_valid_adr_transition, validate_adr_projection};
+use crate::validate::{is_valid_adr_transition, valid_adr_targets, validate_adr_projection};
 use crate::write::WriteOp;
 
 fn adr_not_found(adr_id: &str) -> Diagnostic {
@@ -212,13 +212,4 @@ pub(super) fn supersede_adr(
         ui::superseded("ADR", adr_id, by);
     }
     Ok(vec![])
-}
-
-fn valid_adr_targets(status: AdrStatus) -> &'static str {
-    match status {
-        AdrStatus::Proposed => "accepted, rejected",
-        AdrStatus::Accepted => "superseded",
-        AdrStatus::Rejected => "none (rejected is terminal)",
-        AdrStatus::Superseded => "none (superseded is terminal)",
-    }
 }
