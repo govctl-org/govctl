@@ -123,7 +123,7 @@ govctl tui
 
 ## Search Artifacts
 
-Search looks across RFCs, clauses, ADRs, work items, and verification guards:
+Search looks across RFCs, clauses, ADRs, work items, verification guards, and conformance cases:
 
 ```bash
 govctl search cache
@@ -223,36 +223,40 @@ govctl includes an optional read-only terminal cockpit:
 govctl tui
 ```
 
-The cockpit is for human inspection: overview, artifact lists, search, loop
-state and dependency DAGs, guards, releases, tags, and check diagnostics.
-State-changing operations remain CLI commands.
+The cockpit is for human inspection: overview, artifact lists with a
+wide-screen live preview pane (on terminals `>= 120` columns; `>= 150` for
+search), search with per-field match locations, loop state and dependency DAGs,
+guards, releases, tags, and background check diagnostics. State-changing
+operations remain CLI commands.
+
+Mouse support is also enabled: click top navigation tabs, dashboard index rows,
+or list rows (click once to select and preview, click the selected row again to
+open detail), scroll lists or the hovered preview pane with the wheel, and
+click outside the help popup to dismiss it.
 
 ### TUI Keyboard Shortcuts
 
-| Key                   | Action                                  |
-| --------------------- | --------------------------------------- |
-| `1` / `r`             | RFC list                                |
-| `2` / `c`             | Clause list                             |
-| `3` / `a`             | ADR list                                |
-| `4` / `w`             | Work item list                          |
-| `5` / `g`             | Guard list                              |
-| `6` / `s`             | Search view                             |
-| `7` / `l`             | Loop list and loop DAG inspector        |
-| `8` / `d`             | Diagnostics view                        |
-| `9`                   | Release list                            |
-| `t`                   | Tag list                                |
-| `j` / `↓`             | Navigate down                           |
-| `k` / `↑`             | Navigate up                             |
-| `Enter`               | Open selected detail or search result   |
-| `Esc`                 | Go back or leave input mode             |
-| `/`                   | Filter lists; edit query in search view |
-| `e`                   | Edit query in search view               |
-| `n` / `p`             | Next/previous filtered match            |
-| `g` / `G`             | Jump to top/bottom in lists             |
-| `Ctrl+d` / `u`        | Scroll half page in detail views        |
-| `PageDown` / `PageUp` | Scroll page in detail views             |
-| `?`                   | Toggle help overlay                     |
-| `q`                   | Quit                                    |
+| Key                                                       | Action                                                                                                                                    |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `0`                                                       | Dashboard overview (from any non-input view)                                                                                              |
+| `1`–`9`                                                   | Jump directly to RFC / Clause / ADR / Work / Guard / Search / Loop / Diagnostics / Release views                                          |
+| `r` / `c` / `a` / `w` / `g` / `x` / `s` / `l` / `d` / `t` | Dashboard quick-open shortcuts (`x`: Conformance Cases, `t`: Tags)                                                                        |
+| `R`                                                       | Reload project state from disk                                                                                                            |
+| `j` / `↓` and `k` / `↑`                                   | Move selection in lists, RFC clauses, or loop DAG items; scroll line-by-line in text detail views (ADR, Work, Clause, Guard, Conformance) |
+| `Enter` / `l` / `→`                                       | Open selected detail, clause, or search result (in input mode, `Enter` submits search or exits filter input)                              |
+| `Esc`                                                     | Go back; in input mode, exit input (also clears the filter in filter mode)                                                                |
+| `h` / `←` / `Backspace`                                   | Go back (outside search/filter input mode)                                                                                                |
+| `P`                                                       | Toggle wide-screen live preview split pane                                                                                                |
+| `J` / `K`                                                 | Scroll the live preview pane down / up                                                                                                    |
+| `[` / `]`                                                 | Previous / next sibling artifact while staying in detail view                                                                             |
+| `/`                                                       | Filter lists; edit query in search view                                                                                                   |
+| `e`                                                       | Edit query in search view                                                                                                                 |
+| `n` / `p`                                                 | Next / previous filtered match                                                                                                            |
+| `g` / `Home` and `G` / `End`                              | Jump to top / bottom in lists, search, and text detail views (ADR, Work, Clause, Guard, Conformance)                                      |
+| `Ctrl+d` / `u`                                            | Half-page down / up in lists, search, and text detail views (ADR, Work, Clause, Guard, Conformance)                                       |
+| `PageDown` / `PageUp`, `Space`/`b`                        | Full-page scroll in text detail views (`PageDown`/`PageUp` also half-page lists and search)                                               |
+| `?`                                                       | Toggle help overlay                                                                                                                       |
+| `q`                                                       | Quit                                                                                                                                      |
 
 ## Cutting a Release
 

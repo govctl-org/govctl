@@ -280,6 +280,8 @@ govctl check
 Schema version 3 is the minimum supported repository format. Schema version 5
 uses project `.gitignore` files plus `.govignore` for source-scan exclusions and
 re-inclusions. Schema version 6 names every ADR, Work Item, and Guard file by its ID.
+Schema version 7 adds faceted tags (with a default `priority` facet on new projects),
+tracker links, and external adapter `export`/`import` support.
 `govctl migrate` upgrades supported repositories; from version 5 it renames
 existing files to their IDs without changing their content. Use a
 compatible earlier govctl version for repositories below schema 3. Legacy RFC
@@ -291,9 +293,12 @@ and clause JSON storage is rejected explicitly.
 govctl tui
 ```
 
-Open the read-only cockpit for project overview, artifact browsing, search,
+Open the read-only cockpit for project overview, artifact browsing with a
+wide-screen live preview pane (`P` to toggle), search with match locations,
 loop-state inspection with dependency DAG context, guards, releases, tags, and
-`govctl check` diagnostics. Mutation remains owned by CLI commands.
+background `govctl check` diagnostics (`R` to reload). Supports full keyboard
+navigation (`0–9`, `h`/`j`/`k`/`l`, `g`/`G`, `[/]`) as well as mouse clicks
+and scroll wheel. Mutation remains owned by CLI commands.
 
 ## Who This Is For
 

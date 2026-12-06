@@ -168,8 +168,13 @@ Never blur these roles:
 # Validation & status
 govctl render all               # Render all artifacts
 govctl check                    # Validate all artifacts
+govctl check --fix              # Rewrite bare artifact IDs (W0112) into [[ID]] refs
 govctl status                   # Project overview (+ work items active in other workspaces, RFC-0010)
 govctl search <query>           # Search all governed artifacts
+govctl export -o json           # Versioned read-only JSON export for external adapters (RFC-0011)
+govctl import <changes.json>    # Apply external-facet & link changes all-or-nothing (RFC-0011)
+govctl apply <batch.json>       # Execute a transactional batch of govctl commands
+govctl <kind> rename <id> [new] # Rename an artifact ID (kind: rfc|adr|work|guard|conformance; new required for guard/conformance)
 
 # User-scoped agent integration
 govctl agent doctor all
