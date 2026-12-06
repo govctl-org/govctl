@@ -74,7 +74,7 @@ fn check_version(current: &str) -> DiagnosticResult<Diagnostics> {
         .fetch()
         .map_err(|err| self_update_error("fetch GitHub releases", err))?;
 
-    let latest = releases.first().ok_or_else(|| {
+    let latest = releases.latest().ok_or_else(|| {
         Diagnostic::new(
             DiagnosticCode::E0901IoError,
             "no releases found on GitHub",
@@ -82,7 +82,7 @@ fn check_version(current: &str) -> DiagnosticResult<Diagnostics> {
         )
     })?;
 
-    match compare_versions(current, &latest.version)? {
+    match compare_versions(current, latest.version())? {
         VersionCheck::UpToDate => {
             ui::success(format!("govctl v{current} is up to date"));
             Ok(vec![])

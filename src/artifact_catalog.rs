@@ -550,9 +550,14 @@ fn mtime_ns(metadata: &fs::Metadata) -> i64 {
 }
 
 fn sha256_hex(content: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(content.as_bytes());
-    format!("{:x}", hasher.finalize())
+    use std::fmt::Write as _;
+
+    let digest = Sha256::digest(content.as_bytes());
+    let mut out = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        let _ = write!(&mut out, "{byte:02x}");
+    }
+    out
 }
 
 #[cfg(test)]
