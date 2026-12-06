@@ -119,6 +119,7 @@ pub(crate) fn apply_with_lock(
         root: &project_root,
     };
 
+    let cli = crate::cli::Cli::command();
     let mut messages: Vec<u8> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
     let mut labels: BTreeMap<String, String> = BTreeMap::new();
@@ -133,8 +134,6 @@ pub(crate) fn apply_with_lock(
             .join(" ");
         let command = command.as_str();
         let before = staged_files(&staging_dir, &location)?;
-        // A pass record describes a clean checkout; it cannot vouch for a Work
-        // Item the batch has already changed.
         // A pass record describes a clean checkout, so the close must be the
         // batch's first operation. [[RFC-0002:C-APPLY-COMMAND]]
         if command == "work move" && operation.contains_key("evidence") && position != 1 {
@@ -145,7 +144,7 @@ pub(crate) fn apply_with_lock(
                 &location,
             ));
         }
-        let argv = operation_argv(operation, &labels, position, &location)?;
+        let argv = operation_argv(&cli, operation, &labels, position, &location)?;
         let result = child.run(&argv)?;
         if !result.status.success() {
             return Err(failed(
@@ -198,14 +197,13 @@ pub(crate) fn apply_with_lock(
         ));
     }
 
-    let files = staged_files(&staging_dir, &location)?;
+    let (files, dirs) = staged_tree(&staging_dir, &location)?;
     let changed: Vec<String> = files
         .iter()
         .filter_map(|relative| artifact_id(relative))
         .collect();
     if !op.is_preview() {
         let statuses = work_statuses(&project_root, &files);
-        let dirs = staged_dirs(&staging_dir, &location)?;
         // Take the batch's claims before writing, so a claim another
         // workspace took meanwhile stops the batch. [[RFC-0010:C-ARTIFACT-CLAIM]]
         let mut claims = crate::registry::ClaimSession::begin(config, false);
@@ -277,19 +275,13 @@ fn staging_parent(root: &Path) -> DiagnosticResult<PathBuf> {
 /// [[RFC-0002:C-APPLY-COMMAND]]: the syntax comes from the extension, or on
 /// standard input from the content (a TOML document cannot begin with `{`).
 fn read_batch(file: &Path, location: &str) -> DiagnosticResult<Value> {
-    let from_stdin = file.as_os_str() == "-";
-    let text = if from_stdin {
+    let (format, text) = if file.as_os_str() == "-" {
         let mut text = String::new();
         std::io::Read::read_to_string(&mut std::io::stdin(), &mut text)
             .map_err(|err| Diagnostic::io_error("read batch from standard input", err, location))?;
-        text
+        (detect_format(&text), text)
     } else {
-        String::new()
-    };
-    let format = if from_stdin {
-        detect_format(&text)
-    } else {
-        match file.extension().and_then(|ext| ext.to_str()) {
+        let format = match file.extension().and_then(|ext| ext.to_str()) {
             Some("toml") => BatchFormat::Toml,
             Some("json") => BatchFormat::Json,
             _ => {
@@ -298,13 +290,10 @@ fn read_batch(file: &Path, location: &str) -> DiagnosticResult<Value> {
                     location,
                 ));
             }
-        }
-    };
-    let text = if from_stdin {
-        text
-    } else {
-        std::fs::read_to_string(file)
-            .map_err(|err| Diagnostic::io_error("read batch file", err, location))?
+        };
+        let text = std::fs::read_to_string(file)
+            .map_err(|err| Diagnostic::io_error("read batch file", err, location))?;
+        (format, text)
     };
     match format {
         BatchFormat::Toml => toml::from_str::<Value>(&text)
@@ -456,6 +445,7 @@ fn find_argument<'c>(command: &'c clap::Command, key: &str) -> Option<&'c clap::
 /// `--name=value`, so values that start with `-` stay values), then `--` and
 /// the positional arguments in their declared order.
 fn operation_argv(
+    cli: &clap::Command,
     operation: &Map<String, Value>,
     labels: &BTreeMap<String, String>,
     position: usize,
@@ -467,7 +457,7 @@ fn operation_argv(
         .split_whitespace()
         .map(str::to_string)
         .collect();
-    let mut command = crate::cli::Cli::command();
+    let mut command = cli.clone();
     for word in &words {
         command = command.find_subcommand(word).cloned().ok_or_else(|| {
             invalid(
@@ -624,22 +614,19 @@ fn walk(
     Ok(())
 }
 
-/// Project-relative paths of every file in the staging directory. Any read
-/// error aborts the batch rather than committing part of it.
-fn staged_files(staging: &Path, location: &str) -> DiagnosticResult<Vec<PathBuf>> {
+/// Project-relative paths of every file and directory in the staging directory.
+/// Any read error aborts the batch rather than committing part of it.
+fn staged_tree(staging: &Path, location: &str) -> DiagnosticResult<(Vec<PathBuf>, Vec<PathBuf>)> {
     let (mut files, mut dirs) = (Vec::new(), Vec::new());
     walk(staging, staging, &mut files, &mut dirs, location)?;
     files.sort();
-    Ok(files)
+    dirs.sort();
+    Ok((files, dirs))
 }
 
-/// Project-relative paths of every directory in the staging directory, so
-/// empty ones (such as a new RFC's `clauses/`) are committed too.
-fn staged_dirs(staging: &Path, location: &str) -> DiagnosticResult<Vec<PathBuf>> {
-    let (mut files, mut dirs) = (Vec::new(), Vec::new());
-    walk(staging, staging, &mut files, &mut dirs, location)?;
-    dirs.sort();
-    Ok(dirs)
+/// Project-relative paths of every file in the staging directory.
+fn staged_files(staging: &Path, location: &str) -> DiagnosticResult<Vec<PathBuf>> {
+    staged_tree(staging, location).map(|(files, _)| files)
 }
 
 /// The ID of the artifact a `new` operation created: the new artifact file of
@@ -730,31 +717,28 @@ fn commit(
     result
 }
 
-/// Work Item status and title in the project before the commit and in staging
-/// after it, for every staged Work Item: `(id, before, after, title)`.
-fn work_statuses(
-    root: &Path,
-    files: &[PathBuf],
-) -> Vec<(String, Option<String>, Option<String>, String)> {
-    let read = |path: &Path| -> Option<(String, String)> {
+struct WorkBefore {
+    id: String,
+    status: Option<String>,
+    relative: PathBuf,
+}
+
+/// Work Item status in the project before the commit, for every staged Work Item.
+fn work_statuses(root: &Path, files: &[PathBuf]) -> Vec<WorkBefore> {
+    let read_status = |path: &Path| -> Option<String> {
         let value: toml::Value = toml::from_str(&std::fs::read_to_string(path).ok()?).ok()?;
-        let govctl = value.get("govctl")?;
-        Some((
-            govctl.get("status")?.as_str()?.to_string(),
-            govctl
-                .get("title")
-                .and_then(toml::Value::as_str)
-                .unwrap_or_default()
-                .to_string(),
-        ))
+        Some(value.get("govctl")?.get("status")?.as_str()?.to_string())
     };
     files
         .iter()
-        .filter(|relative| artifact_id(relative).is_some_and(|id| id.starts_with("WI-")))
         .filter_map(|relative| {
-            let id = artifact_id(relative)?;
-            let before = read(&root.join(relative)).map(|(status, _)| status);
-            Some((id, before, None, relative.display().to_string()))
+            let id = artifact_id(relative).filter(|id| id.starts_with("WI-"))?;
+            let status = read_status(&root.join(relative));
+            Some(WorkBefore {
+                id,
+                status,
+                relative: relative.clone(),
+            })
         })
         .collect()
 }
@@ -762,15 +746,10 @@ fn work_statuses(
 /// Publish presence for Work Items that entered or left `active`, once the
 /// batch's files are written. Reservations are written by the operations and
 /// claims are taken before the commit. [[RFC-0010:C-PRESENCE]]
-fn record_presence(
-    config: &Config,
-    root: &Path,
-    statuses: &[(String, Option<String>, Option<String>, String)],
-) {
-    let mut warnings = Vec::new();
+fn record_presence(config: &Config, root: &Path, statuses: &[WorkBefore]) {
     let mut presence = crate::registry::PresenceSession::begin(config, false);
-    for (id, before, _, relative) in statuses {
-        let Ok(text) = std::fs::read_to_string(root.join(relative)) else {
+    for work in statuses {
+        let Ok(text) = std::fs::read_to_string(root.join(&work.relative)) else {
             continue;
         };
         let Ok(value) = toml::from_str::<toml::Value>(&text) else {
@@ -784,14 +763,16 @@ fn record_presence(
             .and_then(|g| g.get("title"))
             .and_then(toml::Value::as_str)
             .unwrap_or_default();
-        match (before.as_deref() == Some("active"), after == Some("active")) {
-            (false, true) => presence.register(id, title),
-            (true, false) => presence.remove(id),
+        match (
+            work.status.as_deref() == Some("active"),
+            after == Some("active"),
+        ) {
+            (false, true) => presence.register(&work.id, title),
+            (true, false) => presence.remove(&work.id),
             _ => {}
         }
     }
-    warnings.extend(presence.into_warnings());
-    for warning in warnings {
+    for warning in presence.into_warnings() {
         eprintln!("{warning}");
     }
 }

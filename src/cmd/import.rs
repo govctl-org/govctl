@@ -121,22 +121,16 @@ pub fn import(config: &Config, file: &Path, op: WriteOp) -> DiagnosticResult<Dia
     } else {
         // All or nothing: restore every file already written if a later write
         // fails. [[RFC-0011:C-EXTERNAL-APPLY]]
-        let mut originals = Vec::new();
-        for id in &changed {
-            let path = &current[id].path;
-            let original = std::fs::read(path).map_err(|err| {
-                Diagnostic::io_error("read artifact", err, path.display().to_string())
-            })?;
-            originals.push((path.clone(), original));
-        }
-        for (written, id) in changed.iter().enumerate() {
-            if let Err(err) = write(config, id, &current[id], op) {
-                for (path, original) in originals.iter().take(written + 1) {
-                    let _ = std::fs::write(path, original);
-                }
-                return Err(err);
+        let target_refs: Vec<&Path> = changed
+            .iter()
+            .map(|id| current[id].path.as_path())
+            .collect();
+        crate::write::with_file_transaction(&target_refs, op, || {
+            for id in &changed {
+                write(config, id, &current[id], op)?;
             }
-        }
+            Ok(())
+        })?;
         for id in &changed {
             println!("Updated {id}");
         }
