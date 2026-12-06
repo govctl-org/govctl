@@ -134,7 +134,7 @@ alias r := render
 [group("release")]
 @update-deps:
     cargo update
-    nix flake update
+    PATH="$PATH:/nix/var/nix/profiles/default/bin" nix flake update
 
 # Bump version everywhere (Cargo, plugin manifests, releases, changelog)
 [group("release")]
