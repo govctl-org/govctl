@@ -20,6 +20,7 @@ pub(crate) fn count_for<K: Eq + Hash>(counts: &StatusCounts<K>, key: K) -> usize
     counts.get(&key).copied().unwrap_or(0)
 }
 
+#[cfg(any(test, feature = "tui"))]
 pub(crate) fn counts_for_keys<K, const N: usize>(
     counts: &StatusCounts<K>,
     keys: [K; N],

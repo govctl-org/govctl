@@ -124,10 +124,20 @@ pub(crate) fn wrap_bare_ids(text: &str, targets: &[String]) -> String {
             let end = start + target.len();
             let before = &result[..start];
             let after = &result[end..];
-            let joined = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == ':' || c == '_';
+            let id_char = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+            let clause_suffix = after
+                .strip_prefix(':')
+                .is_some_and(|rest| rest.starts_with("C-"));
+            let clause_prefix = before.ends_with(':')
+                && before
+                    .strip_suffix(':')
+                    .and_then(|rest| rest.chars().last())
+                    .is_some_and(id_char);
             let bracketed = before.ends_with("[[")
-                || before.chars().last().is_some_and(joined)
-                || after.chars().next().is_some_and(joined);
+                || before.chars().last().is_some_and(id_char)
+                || after.chars().next().is_some_and(id_char)
+                || clause_suffix
+                || clause_prefix;
             out.push_str(&rest[..found]);
             if bracketed {
                 out.push_str(target);
@@ -193,13 +203,21 @@ mod tests {
         let adr = format!("ADR-{}", 9001);
         let rfc = format!("RFC-{}", 9002);
         let wrapped = |id: &str| format!("[{}{id}{}]", "[", "]");
-        let text = format!("See {adr} and {}, {rfc}:C-X, {rfc}1.", wrapped(&adr));
-        let expected = format!(
-            "See {} and {}, {rfc}:C-X, {rfc}1.",
-            wrapped(&adr),
+        let text = format!(
+            "See {adr} and {}, {rfc}: summary, {rfc}:C-X, {rfc}1.",
             wrapped(&adr)
         );
+        let expected = format!(
+            "See {} and {}, {}: summary, {rfc}:C-X, {rfc}1.",
+            wrapped(&adr),
+            wrapped(&adr),
+            wrapped(&rfc)
+        );
         assert_eq!(wrap_bare_ids(&text, &[adr.clone(), rfc.clone()]), expected);
+        assert_eq!(
+            wrap_bare_ids(&format!("See {rfc}:C-X"), &["C-X".to_string()]),
+            format!("See {rfc}:C-X")
+        );
     }
 
     #[test]

@@ -93,7 +93,8 @@ pub fn sync_skills(
         }
 
         // Check if file exists and skip if not forcing
-        if path.exists() && !force {
+        let existed = path.exists();
+        if existed && !force {
             skipped += 1;
             if !op.is_preview() {
                 ui::sub_info(format!(
@@ -108,7 +109,7 @@ pub fn sync_skills(
         write_file(&path, template, op, Some(&display_path))?;
 
         if !op.is_preview() {
-            if path.exists() && force {
+            if existed {
                 ui::info(format!("Updated {}", display_path.display()));
             } else {
                 ui::created_path(&display_path);

@@ -33,6 +33,7 @@ pub(crate) struct Checkout {
 pub(crate) enum InspectError {
     NoVcs,
     Unreadable,
+    InvalidRevision,
 }
 
 /// The supplied records together satisfy the guard portion of `done`:
@@ -96,10 +97,14 @@ pub(crate) fn require_evidence(
 }
 
 fn checkout_rejection(err: InspectError, work_id: &str) -> Diagnostic {
-    if matches!(err, InspectError::Unreadable) {
-        ui::diagnostic(&unreadable_warning(work_id));
+    match err {
+        InspectError::InvalidRevision => reject("Pass record revision is invalid", work_id),
+        InspectError::NoVcs => reject("This checkout has no usable commit identifier", work_id),
+        InspectError::Unreadable => {
+            ui::diagnostic(&unreadable_warning(work_id));
+            reject("This checkout has no usable commit identifier", work_id)
+        }
     }
-    reject("This checkout has no usable commit identifier", work_id)
 }
 
 pub(crate) fn unreadable_warning(location: &str) -> Diagnostic {
@@ -314,6 +319,9 @@ fn content_matches(
 }
 
 fn git_differences(root: &Path, revision: &str) -> Result<Vec<String>, InspectError> {
+    if revision.starts_with('-') {
+        return Err(InspectError::InvalidRevision);
+    }
     // `-z` keeps the raw path. Quoted `core.quotepath` text would not match
     // the pass-record file when its name is not ASCII.
     let tracked = command_stdout(
@@ -326,6 +334,7 @@ fn git_differences(root: &Path, revision: &str) -> Result<Vec<String>, InspectEr
             "--name-only",
             "--no-renames",
             revision,
+            "--",
         ],
     )?;
     let untracked = command_stdout(
@@ -337,6 +346,9 @@ fn git_differences(root: &Path, revision: &str) -> Result<Vec<String>, InspectEr
 }
 
 fn jj_differences(root: &Path, revision: &str) -> Result<Vec<String>, InspectError> {
+    if revision.starts_with('-') {
+        return Err(InspectError::InvalidRevision);
+    }
     // `jj diff --name-only` prints each path raw, including non-ASCII names.
     let tracked = command_stdout(root, "jj", &["diff", "--from", revision, "--name-only"])?;
     Ok(line_paths(&tracked))
@@ -354,6 +366,11 @@ fn nul_paths(text: &str) -> Vec<String> {
 fn line_paths(text: &str) -> Vec<String> {
     let mut paths = Vec::new();
     for path in text.split('\n') {
+        // Windows filenames cannot contain CR, and `jj` prints CRLF lines there.
+        // Unix filenames can contain CR, so preserve it to avoid collapsing a
+        // distinct dirty path onto an allowed pass record.
+        #[cfg(windows)]
+        let path = path.trim_end_matches('\r');
         if path.is_empty() {
             continue;
         }
@@ -416,4 +433,39 @@ fn command_stdout(dir: &Path, program: &str, args: &[&str]) -> Result<String, In
         return Err(InspectError::Unreadable);
     }
     String::from_utf8(output.stdout).map_err(|_| InspectError::Unreadable)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_paths_handles_platform_line_endings_and_deduplicates() {
+        #[cfg(windows)]
+        assert_eq!(
+            line_paths("a/b.toml\r\nc/d.toml\r\na/b.toml\r\n\r\n"),
+            vec!["a/b.toml", "c/d.toml"]
+        );
+        #[cfg(not(windows))]
+        assert_eq!(
+            line_paths("a/b.toml\na/b.toml\r\na/b.toml\n\n"),
+            vec!["a/b.toml", "a/b.toml\r"]
+        );
+    }
+
+    #[test]
+    fn differences_reject_leading_dash_revisions() {
+        let root = Path::new(".");
+        assert!(matches!(
+            git_differences(root, "--output=/tmp/evil"),
+            Err(InspectError::InvalidRevision)
+        ));
+        assert!(matches!(
+            jj_differences(root, "-r"),
+            Err(InspectError::InvalidRevision)
+        ));
+        let diagnostic = checkout_rejection(InspectError::InvalidRevision, "WI-2026-01-01-001");
+        assert_eq!(diagnostic.code, DiagnosticCode::E1008PassRecordRejected);
+        assert!(diagnostic.message.contains("revision is invalid"));
+    }
 }

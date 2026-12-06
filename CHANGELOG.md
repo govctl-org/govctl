@@ -59,6 +59,8 @@ Release entries are curated summaries for readers. Work item traceability remain
 - JSON output exposes kind, id, title, path, field, score, snippet plus index and line where applicable (WI-2026-12-05-006)
 - results are ordered by BM25-style relevance with exact-ID rows ahead and lexicographic ties, plain output deduplicates artifact IDs (WI-2026-12-05-006)
 - C-LIFECYCLE-VERBS specifies coherent changelog read access (bare = current entry, indexed = any entry, all members readable; writes bare-only) (WI-2026-12-06-001)
+- remove duplicate src/assets/conformance.schema.json, deduplicate edit/tags loaders, reuse with_file_transaction in import, and clean up apply.rs (WI-2026-12-06-002)
+- cache compiled JSON Schema validators and optimize search query statement preparation and line probing (WI-2026-12-06-002)
 
 ### Removed
 
@@ -72,6 +74,13 @@ Release entries are curated summaries for readers. Work item traceability remain
 - guards run on Windows with the bash found on PATH, and a missing bash is reported as such (WI-2026-12-03-003)
 - on Windows, paths in diagnostic locations and status omit the extended-length `\\?\` prefix (WI-2026-12-03-003)
 - changelog.version and changelog.date bare reads work consistently with indexed reads; indexed writes remain rejected (WI-2026-12-06-001)
+- ensure_removal_keeps_external_values skips loading artifacts for non-tags fields and propagates tag lookup errors (WI-2026-12-06-002)
+- cargo check --no-default-features --all-targets compiles cleanly with zero warnings (WI-2026-12-06-002)
+- check --fix wraps bare IDs followed by a colon unless part of a Clause ID (WI-2026-12-06-002)
+- rename reuses artifact_kind ID grammar and updates RFC signatures structurally via toml_edit (WI-2026-12-06-002)
+- init-skills --force reports newly created files as Created rather than Updated (WI-2026-12-06-002)
+- pass_record strips CR on jj paths and guards git diff against leading-dash revisions (WI-2026-12-06-002)
+- terminal_md tests avoid unsafe concurrent std::env::set_var (WI-2026-12-06-002)
 
 ## [0.23.0] - 2026-12-02
 

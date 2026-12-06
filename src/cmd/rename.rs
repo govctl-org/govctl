@@ -17,16 +17,18 @@ fn error(code: DiagnosticCode, message: impl Into<String>, id: &str) -> Diagnost
     Diagnostic::new(code, message, id)
 }
 
-/// The ID pattern of each renamable kind, as in the bundled schemas.
-fn id_pattern(kind: ArtifactKind) -> Option<&'static str> {
-    match kind {
-        ArtifactKind::Rfc => Some(r"^RFC-\d{4}$"),
-        ArtifactKind::Adr => Some(r"^ADR-\d{4}$"),
-        ArtifactKind::Work => Some(r"^WI-\d{4}-\d{2}-\d{2}-(?:[a-f0-9]{4}(?:-\d{3})?|\d{3})$"),
-        ArtifactKind::Guard => Some(r"^GUARD-[A-Z][A-Z0-9-]*$"),
-        ArtifactKind::Conformance => Some(r"^CONF-[A-Z][A-Z0-9-]*$"),
-        ArtifactKind::Clause => None,
-    }
+/// The ID pattern of each renamable kind, derived from `artifact_kind` SSOT.
+fn id_pattern(kind: ArtifactKind) -> Option<String> {
+    use crate::model::artifact_kind::{ADR_ID, CONFORMANCE_ID, GUARD_ID, RFC_ID, WORK_ID};
+    let core = match kind {
+        ArtifactKind::Rfc => RFC_ID,
+        ArtifactKind::Adr => ADR_ID,
+        ArtifactKind::Work => WORK_ID,
+        ArtifactKind::Guard => GUARD_ID,
+        ArtifactKind::Conformance => CONFORMANCE_ID,
+        ArtifactKind::Clause => return None,
+    };
+    Some(format!("^{core}$"))
 }
 
 /// The artifact's storage: an RFC directory, or one file.
@@ -51,7 +53,7 @@ pub fn rename(
             id,
         ));
     };
-    let pattern = regex::Regex::new(pattern)
+    let pattern = regex::Regex::new(&pattern)
         .map_err(|err| error(DiagnosticCode::E0903UnexpectedError, err.to_string(), id))?;
     if !pattern.is_match(id) {
         return Err(error(
@@ -339,7 +341,18 @@ pub(crate) fn replace_id(text: &str, old: &str, new: &str) -> String {
 }
 
 fn mentions(text: &str, id: &str) -> bool {
-    replace_id(text, id, "\u{0}") != text
+    let mut offset = 0;
+    while let Some(found) = text[offset..].find(id) {
+        let start = offset + found;
+        let end = start + id.len();
+        let before = text[..start].chars().last();
+        let after = text[end..].chars().next();
+        if !before.is_some_and(is_id_char) && !after.is_some_and(is_id_char) {
+            return true;
+        }
+        offset = end;
+    }
+    false
 }
 
 /// [[RFC-0002:C-CRUD-VERBS]]: a reference in text that cannot be edited
@@ -416,14 +429,32 @@ fn reseal(config: &Config, sealed: &[String], old: &str, new: &str) -> Diagnosti
         let path = config.rfc_artifact_dir(rfc_id).join("rfc.toml");
         let text = std::fs::read_to_string(&path)
             .map_err(|err| Diagnostic::io_error("read RFC", err, path.display().to_string()))?;
-        let updated = text.replacen(
-            &format!("signature = \"{stored}\""),
-            &format!("signature = \"{fresh}\""),
-            1,
-        );
+        let updated = update_rfc_signature_toml(&text, &fresh, rfc_id)?;
         crate::write::write_file(&path, &updated, WriteOp::Execute, None)?;
     }
     Ok(())
+}
+
+fn update_rfc_signature_toml(text: &str, fresh: &str, rfc_id: &str) -> DiagnosticResult<String> {
+    let mut doc = text.parse::<toml_edit::DocumentMut>().map_err(|err| {
+        error(
+            DiagnosticCode::E0101RfcSchemaInvalid,
+            format!("Failed to parse RFC TOML while resealing: {err}"),
+            rfc_id,
+        )
+    })?;
+    let govctl = doc
+        .get_mut("govctl")
+        .and_then(toml_edit::Item::as_table_like_mut)
+        .ok_or_else(|| {
+            error(
+                DiagnosticCode::E0101RfcSchemaInvalid,
+                "RFC TOML is missing [govctl] table while resealing",
+                rfc_id,
+            )
+        })?;
+    govctl.insert("signature", toml_edit::value(fresh));
+    Ok(doc.to_string())
 }
 
 /// Source references are not rewritten; list each one, whether or not
@@ -480,6 +511,11 @@ mod tests {
         assert!(mentions("see ADR-0001.", "ADR-0001"));
         assert!(!mentions("see ADR-00011.", "ADR-0001"));
         assert_eq!(id_pattern(ArtifactKind::Clause), None);
+        let rfc_pattern = id_pattern(ArtifactKind::Rfc).ok_or("rfc pattern")?;
+        let rfc_re = regex::Regex::new(&rfc_pattern)?;
+        assert!(rfc_re.is_match("RFC-0001"));
+        assert!(!rfc_re.is_match("RFC-\u{0660}\u{0661}\u{0662}\u{0663}"));
+        assert!(!rfc_re.is_match("RFC-\u{ff10}\u{ff10}\u{ff10}\u{ff11}"));
         Ok(())
     }
 
@@ -504,5 +540,25 @@ mod tests {
             replace_id(&format!("{rfc}:C-X"), &rfc, "RFC-0042"),
             "RFC-0042:C-X"
         );
+    }
+
+    #[test]
+    fn reseal_updates_both_standard_and_inline_govctl_tables()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let standard = "[govctl]\nid = \"RFC-0001\"\nsignature = 'old'\n";
+        let updated = update_rfc_signature_toml(standard, "new-sig", "RFC-0001")?;
+        assert!(updated.contains("signature = \"new-sig\""), "{updated}");
+
+        let inline = "govctl = { id = \"RFC-0001\", signature = \"old\" }\n";
+        let updated_inline = update_rfc_signature_toml(inline, "new-sig", "RFC-0001")?;
+        assert!(
+            updated_inline.contains("govctl = {")
+                && updated_inline.contains("signature = \"new-sig\""),
+            "{updated_inline}"
+        );
+
+        assert!(update_rfc_signature_toml("not = [valid", "new-sig", "RFC-0001").is_err());
+        assert!(update_rfc_signature_toml("other = 1\n", "new-sig", "RFC-0001").is_err());
+        Ok(())
     }
 }

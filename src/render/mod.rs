@@ -25,7 +25,9 @@ use output::write_expanded_rendered_md;
 #[cfg(test)]
 pub use rfc::render_clause;
 pub use rfc::{render_clause_with_projection, render_rfc_with_projection, write_rfc};
-pub use work::{render_work_item, render_work_item_with_projection, write_work_item_md};
+#[cfg(any(test, feature = "tui"))]
+pub use work::render_work_item;
+pub use work::{render_work_item_with_projection, write_work_item_md};
 
 /// Selects whether lifecycle-obsolete body content is included in human-readable output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

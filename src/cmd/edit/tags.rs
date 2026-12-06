@@ -18,9 +18,8 @@ pub(super) fn validate_tag_edit(
         // [[RFC-0011:C-EXTERNAL-FACETS]]: an indexed set must not overwrite a
         // tracker-owned value either.
         if let edit_engine::ResolvedTarget::IndexedItem { index, .. } = target
-            && let Some(old) = usize::try_from(*index)
-                .ok()
-                .and_then(|index| current_tags(config, id).ok()?.into_iter().nth(index))
+            && let Ok(index) = usize::try_from(*index)
+            && let Some(old) = current_tags(config, id)?.into_iter().nth(index)
         {
             crate::cmd::tag::facets::ensure_locally_managed(config, &old, id)?;
         }
@@ -36,18 +35,21 @@ pub(super) fn ensure_removal_keeps_external_values(
     field: &str,
     opts: &super::matching::MatchOptions<'_>,
 ) -> DiagnosticResult<()> {
-    let current = current_tags(config, id)?;
-    let selected: Vec<String> = if let Some(index) = field
+    let indexed = field
         .strip_prefix("tags[")
-        .and_then(|rest| rest.strip_suffix(']'))
-    {
+        .and_then(|rest| rest.strip_suffix(']'));
+    if indexed.is_none() && field != "tags" {
+        return Ok(());
+    }
+    let current = current_tags(config, id)?;
+    let selected: Vec<String> = if let Some(index) = indexed {
         index
             .parse::<usize>()
             .ok()
             .and_then(|index| current.get(index).cloned())
             .into_iter()
             .collect()
-    } else if field == "tags" {
+    } else {
         let items: Vec<&str> = current.iter().map(String::as_str).collect();
         super::matching::resolve_match_indices(
             id,
@@ -58,8 +60,6 @@ pub(super) fn ensure_removal_keeps_external_values(
         )
         .map(|indices| indices.into_iter().map(|i| current[i].clone()).collect())
         .unwrap_or_default()
-    } else {
-        Vec::new()
     };
     for tag in &selected {
         crate::cmd::tag::facets::ensure_locally_managed(config, tag, id)?;
@@ -67,8 +67,10 @@ pub(super) fn ensure_removal_keeps_external_values(
     Ok(())
 }
 
-/// The current tags of artifact `id`.
-fn current_tags(config: &Config, id: &str) -> DiagnosticResult<Vec<String>> {
+fn load_tags_and_links(
+    config: &Config,
+    id: &str,
+) -> DiagnosticResult<(Vec<String>, Vec<crate::model::Link>)> {
     use crate::diagnostic::{Diagnostic, DiagnosticCode};
     use crate::model::ArtifactKind;
     let missing = || {
@@ -81,44 +83,48 @@ fn current_tags(config: &Config, id: &str) -> DiagnosticResult<Vec<String>> {
     Ok(match ArtifactKind::from_id(id) {
         Some(ArtifactKind::Rfc) => {
             let path = crate::load::find_rfc_toml(config, id).ok_or_else(missing)?;
-            crate::load::load_rfc(config, &path)
+            let rfc = crate::load::load_rfc(config, &path)
                 .map_err(Diagnostic::from)?
-                .rfc
-                .tags
+                .rfc;
+            (rfc.tags, rfc.links)
         }
         Some(ArtifactKind::Clause) => {
             let path = crate::load::find_clause_toml(config, id).ok_or_else(missing)?;
-            crate::load::load_clause(config, &path)
+            let spec = crate::load::load_clause(config, &path)
                 .map_err(Diagnostic::from)?
-                .spec
-                .tags
+                .spec;
+            (spec.tags, spec.links)
         }
         Some(ArtifactKind::Adr) => {
-            crate::artifact_catalog::load_adr_by_id(config, id)?
+            let meta = crate::artifact_catalog::load_adr_by_id(config, id)?
                 .spec
-                .govctl
-                .tags
+                .govctl;
+            (meta.tags, meta.links)
         }
         Some(ArtifactKind::Work) => {
-            crate::artifact_catalog::load_work_item_by_id(config, id)?
+            let meta = crate::artifact_catalog::load_work_item_by_id(config, id)?
                 .spec
-                .govctl
-                .tags
+                .govctl;
+            (meta.tags, meta.links)
         }
         Some(ArtifactKind::Guard) => {
-            crate::artifact_catalog::load_guard_by_id(config, id)?
+            let meta = crate::artifact_catalog::load_guard_by_id(config, id)?
                 .spec
-                .govctl
-                .tags
+                .govctl;
+            (meta.tags, meta.links)
         }
         Some(ArtifactKind::Conformance) => {
-            crate::artifact_catalog::load_conformance_by_id(config, id)?
-                .meta()
-                .tags
-                .clone()
+            let entry = crate::artifact_catalog::load_conformance_by_id(config, id)?;
+            let meta = entry.meta();
+            (meta.tags.clone(), meta.links.clone())
         }
-        None => Vec::new(),
+        None => (Vec::new(), Vec::new()),
     })
+}
+
+/// The current tags of artifact `id`.
+fn current_tags(config: &Config, id: &str) -> DiagnosticResult<Vec<String>> {
+    Ok(load_tags_and_links(config, id)?.0)
 }
 
 /// The values of `facet` that artifact `id` carries, as full `facet:value` tags.
@@ -177,54 +183,5 @@ pub(super) fn facet_values_removed_by_name(
 
 /// The current links of artifact `id`. [[RFC-0011:C-LINKS]]
 pub(super) fn links_on(config: &Config, id: &str) -> DiagnosticResult<Vec<crate::model::Link>> {
-    use crate::diagnostic::{Diagnostic, DiagnosticCode};
-    use crate::model::ArtifactKind;
-    let missing = || {
-        Diagnostic::new(
-            DiagnosticCode::E0819UnknownArtifactType,
-            format!("Artifact not found: {id}"),
-            id,
-        )
-    };
-    Ok(match ArtifactKind::from_id(id) {
-        Some(ArtifactKind::Rfc) => {
-            let path = crate::load::find_rfc_toml(config, id).ok_or_else(missing)?;
-            crate::load::load_rfc(config, &path)
-                .map_err(Diagnostic::from)?
-                .rfc
-                .links
-        }
-        Some(ArtifactKind::Clause) => {
-            let path = crate::load::find_clause_toml(config, id).ok_or_else(missing)?;
-            crate::load::load_clause(config, &path)
-                .map_err(Diagnostic::from)?
-                .spec
-                .links
-        }
-        Some(ArtifactKind::Adr) => {
-            crate::artifact_catalog::load_adr_by_id(config, id)?
-                .spec
-                .govctl
-                .links
-        }
-        Some(ArtifactKind::Work) => {
-            crate::artifact_catalog::load_work_item_by_id(config, id)?
-                .spec
-                .govctl
-                .links
-        }
-        Some(ArtifactKind::Guard) => {
-            crate::artifact_catalog::load_guard_by_id(config, id)?
-                .spec
-                .govctl
-                .links
-        }
-        Some(ArtifactKind::Conformance) => {
-            crate::artifact_catalog::load_conformance_by_id(config, id)?
-                .meta()
-                .links
-                .clone()
-        }
-        None => Vec::new(),
-    })
+    Ok(load_tags_and_links(config, id)?.1)
 }

@@ -70,6 +70,10 @@ pub fn strip_for_terminal(md: &str) -> String {
 /// When stdout is a TTY and NO_COLOR is not set, renders styled output
 /// via markdown-to-ansi. Otherwise returns cleaned plain markdown.
 pub fn render_terminal_md(md: &str) -> String {
+    render_terminal_md_with_color(md, stdout_supports_color())
+}
+
+fn render_terminal_md_with_color(md: &str, color: bool) -> String {
     let stripped = strip_for_terminal(md);
     let clean = stripped.trim();
 
@@ -77,7 +81,7 @@ pub fn render_terminal_md(md: &str) -> String {
         return String::new();
     }
 
-    if !stdout_supports_color() {
+    if !color {
         return clean.to_string();
     }
 
@@ -177,11 +181,9 @@ mod tests {
 
     #[test]
     fn test_no_color_returns_plain() {
-        // SAFETY: test runs single-threaded; no concurrent env access.
-        unsafe { std::env::set_var("NO_COLOR", "1") };
         let md = "# Hello\n\nSome **bold** text.\n";
-        let result = render_terminal_md(md);
+        let result = render_terminal_md_with_color(md, false);
         assert!(!result.contains("\x1b["));
-        unsafe { std::env::remove_var("NO_COLOR") };
+        assert_eq!(result, "# Hello\n\nSome **bold** text.");
     }
 }

@@ -4,8 +4,10 @@ use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, Diagnostics};
 use serde_json::Value;
 use std::borrow::Cow;
+use std::collections::HashMap;
 use std::io::ErrorKind;
 use std::path::Path;
+use std::sync::{Arc, Mutex, OnceLock};
 
 pub struct SchemaTemplate {
     pub filename: &'static str,
@@ -44,7 +46,7 @@ impl ArtifactSchema {
             Self::WorkItem => include_str!("../gov/schema/work.schema.json"),
             Self::Release => include_str!("../gov/schema/release.schema.json"),
             Self::Guard => include_str!("../gov/schema/guard.schema.json"),
-            Self::Conformance => include_str!("assets/conformance.schema.json"),
+            Self::Conformance => include_str!("../gov/schema/conformance.schema.json"),
         }
     }
 
@@ -119,7 +121,7 @@ pub const ARTIFACT_SCHEMA_TEMPLATES: &[SchemaTemplate] = &[
     },
     SchemaTemplate {
         filename: "conformance.schema.json",
-        content: include_str!("assets/conformance.schema.json"),
+        content: include_str!("../gov/schema/conformance.schema.json"),
     },
     SchemaTemplate {
         filename: "apply.schema.json",
@@ -216,21 +218,7 @@ fn validate_value(
         }
     };
 
-    let schema_value: Value = serde_json::from_str(&schema_text).map_err(|err| {
-        Diagnostic::new(
-            kind.diagnostic_code(),
-            format!("Invalid schema file '{}': {}", schema_display, err),
-            schema_display.clone(),
-        )
-    })?;
-
-    let compiled = jsonschema::validator_for(&schema_value).map_err(|err| {
-        Diagnostic::new(
-            kind.diagnostic_code(),
-            format!("Failed to compile schema '{}': {}", schema_display, err),
-            schema_display.clone(),
-        )
-    })?;
+    let compiled = compiled_validator(kind, &schema_text, &schema_display)?;
 
     let mut violations: Vec<String> = compiled
         .iter_errors(value)
@@ -261,9 +249,45 @@ fn validate_value(
     ))
 }
 
+fn compiled_validator(
+    kind: ArtifactSchema,
+    schema_text: &str,
+    schema_display: &str,
+) -> Result<Arc<jsonschema::Validator>, Diagnostic> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Arc<jsonschema::Validator>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some(validator) = guard.get(schema_text)
+    {
+        return Ok(Arc::clone(validator));
+    }
+
+    let schema_value: Value = serde_json::from_str(schema_text).map_err(|err| {
+        Diagnostic::new(
+            kind.diagnostic_code(),
+            format!("Invalid schema file '{schema_display}': {err}"),
+            schema_display.to_string(),
+        )
+    })?;
+
+    let compiled = Arc::new(jsonschema::validator_for(&schema_value).map_err(|err| {
+        Diagnostic::new(
+            kind.diagnostic_code(),
+            format!("Failed to compile schema '{schema_display}': {err}"),
+            schema_display.to_string(),
+        )
+    })?);
+
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(schema_text.to_string(), Arc::clone(&compiled));
+    }
+    Ok(compiled)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::normalized_text_eq;
+    use super::{ArtifactSchema, compiled_validator, normalized_text_eq};
+    use std::sync::Arc;
 
     #[test]
     fn schema_content_comparison_ignores_crlf_conversion() {
@@ -272,5 +296,25 @@ mod tests {
             "line one\r\nline two\r\n"
         ));
         assert!(!normalized_text_eq("line one\n", "line two\r\n"));
+    }
+
+    #[test]
+    fn validator_cache_reuses_compiled_validators_and_reports_invalid_schemas()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let schema = r#"{"type": "object"}"#;
+        let first = compiled_validator(ArtifactSchema::Adr, schema, "test.schema.json")?;
+        let second = compiled_validator(ArtifactSchema::Adr, schema, "test.schema.json")?;
+        assert!(Arc::ptr_eq(&first, &second));
+
+        assert!(compiled_validator(ArtifactSchema::Adr, "{bad json", "bad.schema.json").is_err());
+        assert!(
+            compiled_validator(
+                ArtifactSchema::Adr,
+                r#"{"type": 123}"#,
+                "invalid.schema.json"
+            )
+            .is_err()
+        );
+        Ok(())
     }
 }
