@@ -33,7 +33,7 @@ fn loop_state_dir(config: &Config, loop_id: &str) -> DiagnosticResult<PathBuf> {
 }
 
 pub fn loop_state_root(config: &Config) -> PathBuf {
-    project_root(config).join(".govctl").join("loops")
+    config.project_root().join(".govctl").join("loops")
 }
 
 pub fn write_loop_state_with_op(
@@ -165,12 +165,4 @@ fn write_loop_toml<T: serde::Serialize + ?Sized>(
     crate::write::create_dir_all(parent, op, Some(&display_parent))?;
     crate::write::write_file(path, &body, op, Some(&display_path))?;
     Ok(())
-}
-
-fn project_root(config: &Config) -> &Path {
-    config
-        .gov_root
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
 }

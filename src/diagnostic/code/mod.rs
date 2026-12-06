@@ -65,7 +65,11 @@ pub enum DiagnosticCode {
     E0402WorkNotFound,
     E0403WorkInvalidTransition,
     E0404WorkRefNotFound,
+    /// Retired; retained to preserve the diagnostic-code registry.
+    #[allow(dead_code)]
     E0405WorkDirNotFound,
+    /// Retired; retained to preserve the diagnostic-code registry.
+    #[allow(dead_code)]
     E0406WorkAmbiguousMatch,
     E0407WorkMissingCriteria,
     E0408WorkCriteriaMissingCategory,

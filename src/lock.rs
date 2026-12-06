@@ -20,8 +20,6 @@ pub(crate) const LOCK_FILE_NAME: &str = "gov.lock";
 /// Backoff between try_lock attempts.
 const POLL_INTERVAL_MS: u64 = 100;
 
-/// Path of the gov-root write lock: one lock per governed project, kept in
-/// workspace-local state rather than under `gov/` — [[ADR-0065]].
 /// Whether a failed `try_lock_*` means another process holds the lock.
 /// Unix reports `WouldBlock`; Windows reports `ERROR_LOCK_VIOLATION`, which
 /// `fs2::lock_contended_error` names portably.
@@ -30,10 +28,10 @@ pub(crate) fn is_lock_contended(err: &io::Error) -> bool {
         || err.raw_os_error() == fs2::lock_contended_error().raw_os_error()
 }
 
+/// Path of the gov-root write lock: one lock per governed project, kept in
+/// workspace-local state rather than under `gov/` — [[ADR-0065]].
 pub(crate) fn gov_lock_path(config: &Config) -> PathBuf {
-    crate::local_index::project_root(config)
-        .join(".govctl")
-        .join(LOCK_FILE_NAME)
+    config.project_root().join(".govctl").join(LOCK_FILE_NAME)
 }
 
 /// Guard that holds the exclusive lock; releasing on drop.
