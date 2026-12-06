@@ -43,11 +43,7 @@ pub fn sync_skills(
 ) -> DiagnosticResult<Diagnostics> {
     // Resolution: --dir flag > config agent_dir > the client's locations.
     // [[RFC-0002:C-GLOBAL-COMMANDS]] [[ADR-0061]]
-    let project_root = config
-        .gov_root
-        .parent()
-        .unwrap_or(std::path::Path::new("."))
-        .to_path_buf();
+    let project_root = config.project_root().to_path_buf();
     let explicit = match dir_override {
         Some(dir) if dir.is_relative() => Some(project_root.join(dir)),
         Some(dir) => Some(dir.to_path_buf()),

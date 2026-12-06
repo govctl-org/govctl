@@ -78,12 +78,14 @@ fn initialize_schema(connection: &Connection, path: &Path) -> DiagnosticResult<(
         )
         .map_err(|error| sqlite_diagnostic("initialize search index", error, path))?;
 
-    connection
-        .execute(
-            "INSERT OR REPLACE INTO search_meta(key, value) VALUES('search_schema_version', ?1)",
-            params![SEARCH_SCHEMA_VERSION.to_string()],
-        )
-        .map_err(|error| sqlite_diagnostic("write search schema version", error, path))?;
+    if version != Some(SEARCH_SCHEMA_VERSION) {
+        connection
+            .execute(
+                "INSERT OR REPLACE INTO search_meta(key, value) VALUES('search_schema_version', ?1)",
+                params![SEARCH_SCHEMA_VERSION.to_string()],
+            )
+            .map_err(|error| sqlite_diagnostic("write search schema version", error, path))?;
+    }
     Ok(())
 }
 
@@ -102,11 +104,6 @@ pub(super) fn sync(
     // Hold the write lock before reading the catalog or the index. Otherwise
     // a second search can commit a newer row after this sync has listed the
     // old keys and before it deletes them.
-    connection
-        .busy_timeout(std::time::Duration::from_secs(5))
-        .map_err(|error| {
-            sqlite_diagnostic("set search index lock wait", error, &database_path(config))
-        })?;
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(|error| {
@@ -210,22 +207,22 @@ fn manifest_for_kinds(
     kinds: &[ArtifactKind],
 ) -> DiagnosticResult<HashMap<(String, String), Freshness>> {
     let mut manifest = HashMap::new();
-    for kind in kinds {
-        let mut statement = connection
-            .prepare(
-                "
-                SELECT kind, id, path, mtime_ns, size, source_hash
-                FROM search_manifest
-                WHERE kind = ?1
-                ",
+    let mut statement = connection
+        .prepare(
+            "
+            SELECT kind, id, path, mtime_ns, size, source_hash
+            FROM search_manifest
+            WHERE kind = ?1
+            ",
+        )
+        .map_err(|error| {
+            sqlite_diagnostic(
+                "prepare search manifest listing",
+                error,
+                &database_path(config),
             )
-            .map_err(|error| {
-                sqlite_diagnostic(
-                    "prepare search manifest listing",
-                    error,
-                    &database_path(config),
-                )
-            })?;
+        })?;
+    for kind in kinds {
         let rows = statement
             .query_map(params![kind.as_str()], |row| {
                 let kind: String = row.get(0)?;
@@ -267,18 +264,18 @@ fn fts_keys_for_kinds(
     kinds: &[ArtifactKind],
 ) -> DiagnosticResult<HashSet<(String, String)>> {
     let mut keys = HashSet::new();
+    let mut statement = connection
+        .prepare(
+            "
+            SELECT DISTINCT kind, id
+            FROM search_fts
+            WHERE kind = ?1
+            ",
+        )
+        .map_err(|error| {
+            sqlite_diagnostic("prepare search FTS listing", error, &database_path(config))
+        })?;
     for kind in kinds {
-        let mut statement = connection
-            .prepare(
-                "
-                SELECT DISTINCT kind, id
-                FROM search_fts
-                WHERE kind = ?1
-                ",
-            )
-            .map_err(|error| {
-                sqlite_diagnostic("prepare search FTS listing", error, &database_path(config))
-            })?;
         let rows = statement
             .query_map(params![kind.as_str()], |row| {
                 Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))

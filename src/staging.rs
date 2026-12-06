@@ -105,6 +105,10 @@ pub fn read_to_string(path: &Path) -> io::Result<String> {
     std::fs::read_to_string(readable(path))
 }
 
+pub fn metadata(path: &Path) -> io::Result<std::fs::Metadata> {
+    std::fs::metadata(readable(path))
+}
+
 pub fn exists(path: &Path) -> bool {
     staged(path).is_some_and(|shadow| shadow.exists()) || path.exists()
 }

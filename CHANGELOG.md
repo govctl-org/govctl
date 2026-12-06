@@ -61,6 +61,7 @@ Release entries are curated summaries for readers. Work item traceability remain
 - C-LIFECYCLE-VERBS specifies coherent changelog read access (bare = current entry, indexed = any entry, all members readable; writes bare-only) (WI-2026-12-06-001)
 - remove duplicate src/assets/conformance.schema.json, deduplicate edit/tags loaders, reuse with_file_transaction in import, and clean up apply.rs (WI-2026-12-06-002)
 - cache compiled JSON Schema validators and optimize search query statement preparation and line probing (WI-2026-12-06-002)
+- mark retired E0405/E0406 codes, fix misplaced lock.rs doc comment, and hoist SQL prepares outside kind loops (WI-2026-12-06-003)
 
 ### Removed
 
@@ -81,6 +82,11 @@ Release entries are curated summaries for readers. Work item traceability remain
 - init-skills --force reports newly created files as Created rather than Updated (WI-2026-12-06-002)
 - pass_record strips CR on jj paths and guards git diff against leading-dash revisions (WI-2026-12-06-002)
 - terminal_md tests avoid unsafe concurrent std::env::set_var (WI-2026-12-06-002)
+- artifact_catalog reads file metadata through staging::metadata so newly staged batch artifacts work (WI-2026-12-06-003)
+- all project_root call sites reuse Config::project_root so relative gov_root never yields an empty path (WI-2026-12-06-003)
+- local_index::open_database sets busy_timeout and catalog/search schema init avoids writing meta when version already matches (WI-2026-12-06-003)
+- with_file_transaction restores raw bytes without requiring UTF-8 conversion (WI-2026-12-06-003)
+- terminate_guard_process_group skips sleep and SIGKILL when SIGTERM finds no remaining process group (WI-2026-12-06-003)
 
 ## [0.23.0] - 2026-12-02
 

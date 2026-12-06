@@ -142,11 +142,7 @@ pub fn run_guard(config: &Config, guard: &GuardEntry) -> Result<GuardRunResult, 
             guard.path.display().to_string(),
         ));
     }
-    let project_root = config
-        .gov_root
-        .parent()
-        .map(std::path::Path::to_path_buf)
-        .unwrap_or_else(|| config.gov_root.clone());
+    let project_root = config.project_root();
     let timeout = if guard.spec.check.timeout_secs == 0 {
         DEFAULT_GUARD_TIMEOUT_SECS
     } else {

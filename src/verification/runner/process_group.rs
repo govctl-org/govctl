@@ -50,18 +50,18 @@ pub(super) fn terminate_guard_process_group(process_group: Option<GuardProcessGr
         return;
     };
 
-    signal_process_group(process_group, SIGTERM);
+    if !signal_process_group(process_group, SIGTERM) {
+        return;
+    }
     std::thread::sleep(Duration::from_millis(25));
-    signal_process_group(process_group, SIGKILL);
+    let _ = signal_process_group(process_group, SIGKILL);
 }
 
 #[cfg(unix)]
-fn signal_process_group(process_group: GuardProcessGroup, signal: i32) {
+fn signal_process_group(process_group: GuardProcessGroup, signal: i32) -> bool {
     // Negative PID targets the process group. The group is captured after spawn
     // and rejected if it is not the isolated child group.
-    unsafe {
-        let _ = kill(-process_group.pgid, signal);
-    }
+    unsafe { kill(-process_group.pgid, signal) == 0 }
 }
 
 #[cfg(not(unix))]
@@ -113,6 +113,9 @@ mod tests {
         assert!(process_group.is_some());
         terminate_guard_process(&mut child, process_group);
         let _ = child.wait();
+        // Calling terminate again on the exited process group returns immediately
+        // without sleeping when SIGTERM reports no remaining processes.
+        terminate_guard_process_group(process_group);
 
         Ok(())
     }

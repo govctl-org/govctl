@@ -387,7 +387,7 @@ pub fn show_status(config: &Config, group_by: Option<&str>) -> DiagnosticResult<
     printer.section_header("Releases");
     printer.total_line(releases.releases.len());
 
-    let project_root = crate::local_index::project_root(config);
+    let project_root = config.project_root();
     let project_root =
         std::fs::canonicalize(project_root).unwrap_or_else(|_| project_root.to_path_buf());
     let state_dir = project_root.join(".govctl");

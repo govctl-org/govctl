@@ -69,7 +69,7 @@ pub fn write_file(
     let output_path = display_path.unwrap_or(path);
     match op {
         WriteOp::Execute => {
-            atomic_write_file(path, content, output_path)?;
+            atomic_write_file(path, content.as_bytes(), output_path)?;
         }
         WriteOp::Preview => {
             ui::dry_run_file_preview(output_path, content);
@@ -110,7 +110,7 @@ fn atomic_write_create_new(path: &Path, content: &str, output_path: &Path) -> Di
     ensure_staging_parent(path, output_path)?;
     // `persist_noclobber` fails on any existing entry, including a dangling
     // symlink, so the link is never written through.
-    let temporary = stage_temporary_file(path, content, None, output_path)?;
+    let temporary = stage_temporary_file(path, content.as_bytes(), None, output_path)?;
     match temporary.persist_noclobber(path) {
         Ok(_) => Ok(()),
         Err(err) if err.error.kind() == std::io::ErrorKind::AlreadyExists => Err(Diagnostic::new(
@@ -129,7 +129,7 @@ fn atomic_write_create_new(path: &Path, content: &str, output_path: &Path) -> Di
 /// Write `content` to a synced temporary file beside `target`, ready to persist.
 fn stage_temporary_file(
     target: &Path,
-    content: &str,
+    content: &[u8],
     permissions: Option<std::fs::Permissions>,
     output_path: &Path,
 ) -> DiagnosticResult<tempfile::NamedTempFile> {
@@ -155,7 +155,7 @@ fn stage_temporary_file(
             output_path.display().to_string(),
         )
     })?;
-    temporary.write_all(content.as_bytes()).map_err(|err| {
+    temporary.write_all(content).map_err(|err| {
         Diagnostic::io_error(
             "write temporary file",
             err,
@@ -187,7 +187,7 @@ fn stage_temporary_file(
 // Write and sync in the target directory before replacing the destination so
 // returned lifecycle errors can restore prior content per
 // [[RFC-0002:C-LIFECYCLE-VERBS]].
-fn atomic_write_file(path: &Path, content: &str, output_path: &Path) -> DiagnosticResult<()> {
+fn atomic_write_file(path: &Path, content: &[u8], output_path: &Path) -> DiagnosticResult<()> {
     // [[RFC-0002:C-APPLY-COMMAND]]: inside a batch, writes go to staging.
     let staged = crate::staging::write_target(path).map_err(|err| {
         Diagnostic::io_error("write file", err, output_path.display().to_string())
@@ -359,14 +359,7 @@ fn rollback_files(snapshots: Vec<FileSnapshot>) -> DiagnosticResult<()> {
                 if current.as_deref() == Some(content.as_slice()) {
                     continue;
                 }
-                let content = std::str::from_utf8(&content).map_err(|err| {
-                    Diagnostic::new(
-                        DiagnosticCode::E0903UnexpectedError,
-                        format!("Failed to restore non-UTF-8 artifact: {err}"),
-                        snapshot.path.display().to_string(),
-                    )
-                })?;
-                atomic_write_file(&snapshot.path, content, &snapshot.path)?;
+                atomic_write_file(&snapshot.path, &content, &snapshot.path)?;
             }
             None => match std::fs::remove_file(&snapshot.path) {
                 Ok(()) => {}
@@ -705,6 +698,28 @@ mod tests {
         write_file(&path, "replacement", WriteOp::Execute, None)?;
 
         assert_eq!(std::fs::read_to_string(path)?, "replacement");
+        Ok(())
+    }
+
+    #[test]
+    fn transaction_rollback_restores_non_utf8_bytes() -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("raw.bin");
+        let original: &[u8] = &[0xff, 0xfe, 0x00, 0x01];
+        std::fs::write(&path, original)?;
+
+        let result: DiagnosticResult<()> =
+            with_file_transaction(&[&path], WriteOp::Execute, || {
+                write_file(&path, "overwritten", WriteOp::Execute, None)?;
+                Err(Diagnostic::new(
+                    DiagnosticCode::E0903UnexpectedError,
+                    "simulated failure",
+                    path.display().to_string(),
+                ))
+            });
+
+        assert!(result.is_err());
+        assert_eq!(std::fs::read(&path)?, original);
         Ok(())
     }
 }

@@ -92,7 +92,7 @@ pub(crate) fn apply_with_lock(
     let location = file.display().to_string();
     let batch = read_batch(file, &location)?;
     let ops = validate_batch(&batch, &location)?;
-    let project_root = absolute(&project_root(config));
+    let project_root = absolute(config.project_root());
     let config_path = absolute(&config.config_path());
 
     // A dry run holds the lock for the whole run like a real one, so the
@@ -253,14 +253,6 @@ pub(crate) fn apply_with_lock(
 
 fn absolute(path: &Path) -> PathBuf {
     std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
-}
-
-fn project_root(config: &Config) -> PathBuf {
-    config
-        .gov_root
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| config.gov_root.clone())
 }
 
 /// Real runs stage under the project's ignored `.govctl/` directory.
