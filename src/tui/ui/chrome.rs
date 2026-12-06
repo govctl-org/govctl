@@ -67,7 +67,13 @@ fn breadcrumb(app: &App) -> String {
     }
 }
 
-fn header_status(app: &mut App) -> String {
+const SPINNER_FRAMES: &[&str] = &["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+
+pub(super) fn spinner_frame(tick: usize) -> &'static str {
+    SPINNER_FRAMES[tick % SPINNER_FRAMES.len()]
+}
+
+fn header_status(app: &mut App) -> Line<'static> {
     match app.view {
         View::Dashboard => {
             let errors = app
@@ -82,41 +88,65 @@ fn header_status(app: &mut App) -> String {
                 .iter()
                 .filter(|diag| diag.level == DiagnosticLevel::Warning)
                 .count();
-            let state = if errors > 0 {
-                "ERROR"
+            let (icon, state, color) = if app.diagnostics_loading {
+                (spinner_frame(app.spinner_tick), "CHECKING", Color::Cyan)
+            } else if errors > 0 {
+                ("✗", "ERROR", Color::Red)
             } else if warnings > 0 {
-                "WARN"
+                ("▲", "WARN", Color::Yellow)
             } else {
-                "NOMINAL"
+                ("●", "NOMINAL", Color::Green)
             };
-            format!(
-                "v{} | {} | E {} | W {}",
-                env!("CARGO_PKG_VERSION"),
-                state,
-                errors,
-                warnings
-            )
+            Line::from(vec![
+                Span::styled(
+                    format!("v{} ", env!("CARGO_PKG_VERSION")),
+                    Style::default().fg(Color::DarkGray),
+                ),
+                Span::styled("│ ", Style::default().fg(Color::DarkGray)),
+                Span::styled(format!("{icon} {state}"), Style::default().fg(color).bold()),
+                Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+                Span::styled(
+                    format!("E {errors}"),
+                    Style::default().fg(if errors > 0 {
+                        Color::Red
+                    } else {
+                        Color::DarkGray
+                    }),
+                ),
+                Span::raw(" "),
+                Span::styled(
+                    format!("W {warnings}"),
+                    Style::default().fg(if warnings > 0 {
+                        Color::Yellow
+                    } else {
+                        Color::DarkGray
+                    }),
+                ),
+            ])
         }
         view if view.is_list() => {
             let shown = app.list_len();
-            if shown > 0 {
+            let text = if shown > 0 {
                 format!("SEL {} / {}", app.selected + 1, shown)
             } else {
                 "SEL 0 / 0".to_string()
-            }
+            };
+            Line::styled(text, Style::default().fg(Color::Cyan))
         }
-        View::LoopDetail(idx) => app
-            .current_loop_state(idx)
-            .map(|state| {
-                format!(
-                    "{} | round {} | {}",
-                    state.loop_meta.state.as_str(),
-                    state.loop_meta.current_round,
-                    state.loop_meta.next_action.as_str()
-                )
-            })
-            .unwrap_or_else(|| "invalid loop state".to_string()),
-        _ => String::new(),
+        View::LoopDetail(idx) => Line::styled(
+            app.current_loop_state(idx)
+                .map(|state| {
+                    format!(
+                        "{} | round {} | {}",
+                        state.loop_meta.state.as_str(),
+                        state.loop_meta.current_round,
+                        state.loop_meta.next_action.as_str()
+                    )
+                })
+                .unwrap_or_else(|| "invalid loop state".to_string()),
+            Style::default().fg(Color::Yellow),
+        ),
+        _ => Line::default(),
     }
 }
 
@@ -233,6 +263,30 @@ pub(super) struct Header<'a> {
     app: &'a mut App,
 }
 
+const HEADER_TABS: &[(&str, &str, View)] = &[
+    ("0", "Overview", View::Dashboard),
+    ("1", "RFCs", View::RfcList),
+    ("2", "Clauses", View::ClauseList),
+    ("3", "ADRs", View::AdrList),
+    ("4", "Work", View::WorkList),
+    ("5", "Guards", View::GuardList),
+    ("6", "Search", View::Search),
+    ("7", "Loops", View::LoopList),
+    ("8", "Diag", View::DiagnosticList),
+];
+
+fn active_tab_view(view: View) -> View {
+    match view {
+        View::RfcDetail(_) => View::RfcList,
+        View::ClauseDetail(_, _) => View::ClauseList,
+        View::AdrDetail(_) => View::AdrList,
+        View::WorkDetail(_) => View::WorkList,
+        View::GuardDetail(_) => View::GuardList,
+        View::LoopDetail(_) => View::LoopList,
+        other => other,
+    }
+}
+
 impl<'a> Header<'a> {
     pub(super) fn new(app: &'a mut App) -> Self {
         Self { app }
@@ -241,6 +295,44 @@ impl<'a> Header<'a> {
     // Implements [[RFC-0003:C-NAV]]
     pub(super) fn render(self, frame: &mut Frame, area: Rect) {
         let app = self.app;
+        let status = header_status(app);
+        if area.width >= 112 {
+            let active = active_tab_view(app.view);
+            let mut spans = vec![
+                Span::styled("GOVCTL", Style::default().fg(Color::Cyan).bold()),
+                Span::styled(" │ ", Style::default().fg(Color::DarkGray)),
+            ];
+            let mut cursor_x = area.x + 1 + 9; // left border + "GOVCTL │ "
+            let tab_y = area.y + 1;
+            let right_limit = area
+                .x
+                .saturating_add(area.width)
+                .saturating_sub(status.width() as u16 + 3);
+            for (idx, (key, label, target)) in HEADER_TABS.iter().enumerate() {
+                let text = format!(" {key}:{label} ");
+                let width = text.len() as u16;
+                if cursor_x.saturating_add(width) > right_limit {
+                    break;
+                }
+                if idx > 0 {
+                    spans.push(Span::raw(" "));
+                    cursor_x = cursor_x.saturating_add(1);
+                }
+                let style = if active == *target {
+                    Style::default().bg(Color::Cyan).fg(Color::Black).bold()
+                } else {
+                    Style::default().fg(Color::DarkGray)
+                };
+                spans.push(Span::styled(text, style));
+                app.layout
+                    .tabs
+                    .push((Rect::new(cursor_x, tab_y, width, 1), *target));
+                cursor_x = cursor_x.saturating_add(width);
+            }
+            ChromeBar::new(Color::Cyan, Line::from(spans), status).render(frame, area);
+            return;
+        }
+
         let control_plane = (area.width >= 90).then_some(Span::styled(
             " // CONTROL PLANE",
             Style::default().fg(Color::DarkGray),
@@ -252,7 +344,7 @@ impl<'a> Header<'a> {
             Span::raw(breadcrumb(app).to_uppercase()),
         ]);
 
-        ChromeBar::new(Color::Cyan, left, header_status(app)).render(frame, area);
+        ChromeBar::new(Color::Cyan, left, status).render(frame, area);
     }
 }
 
@@ -281,8 +373,8 @@ fn bindings_for_view(view: View) -> &'static [&'static str] {
             "Quit",
         ],
         view if view.is_standard_list() && view.selection_opens_detail() => &[
-            "j/k", "Navigate", "Enter", "View", "Esc", "Back", "/", "Filter", "g/G", "Jump", "?",
-            "Help", "q", "Quit",
+            "j/k", "Navigate", "Enter", "View", "P", "Preview", "/", "Filter", "g/G", "Jump",
+            "Esc", "Back", "?", "Help", "q", "Quit",
         ],
         view if view.is_standard_list() => &[
             "j/k", "Navigate", "Esc", "Back", "/", "Filter", "g/G", "Jump", "?", "Help", "q",
@@ -293,6 +385,8 @@ fn bindings_for_view(view: View) -> &'static [&'static str] {
             "Edit Query",
             "Enter",
             "View",
+            "P",
+            "Preview",
             "j/k",
             "Navigate",
             "Esc",
@@ -308,6 +402,8 @@ fn bindings_for_view(view: View) -> &'static [&'static str] {
             "Navigate",
             "Enter",
             "View Clause",
+            "[/]",
+            "Prev/Next",
             "Esc",
             "Back",
             "?",
@@ -320,7 +416,20 @@ fn bindings_for_view(view: View) -> &'static [&'static str] {
         | View::GuardDetail(_)
         | View::ConformanceDetail(_)
         | View::ClauseDetail(_, _) => &[
-            "j/k", "Scroll", "^d/^u", "Page", "Esc", "Back", "?", "Help", "q", "Quit",
+            "j/k",
+            "Scroll",
+            "g/G",
+            "Top/End",
+            "^d/^u",
+            "Page",
+            "[/]",
+            "Prev/Next",
+            "Esc",
+            "Back",
+            "?",
+            "Help",
+            "q",
+            "Quit",
         ],
         _ => unreachable!("every view has a declared footer binding group"),
     }
@@ -394,7 +503,7 @@ impl<'a> Footer<'a> {
         ChromeBar::new(
             Color::DarkGray,
             keybind_line(bindings),
-            self.status.unwrap_or(""),
+            self.status.unwrap_or("").to_string(),
         )
         .left_alignment(Alignment::Center)
         .render(frame, area);
@@ -456,23 +565,23 @@ mod tests {
     -> Result<(), Box<dyn std::error::Error>> {
         let mut app = chrome_app()?;
 
-        assert!(header_status(&mut app).contains("NOMINAL"));
+        assert!(header_status(&mut app).to_string().contains("NOMINAL"));
 
         app.go_to(View::RfcList);
-        assert!(header_status(&mut app).contains("SEL 1 / 1"));
+        assert!(header_status(&mut app).to_string().contains("SEL 1 / 1"));
         app.enter_filter_mode();
         app.filter_query = "rfc".to_string();
-        assert!(header_status(&mut app).contains("SEL 1 / 1"));
+        assert!(header_status(&mut app).to_string().contains("SEL 1 / 1"));
 
         app.go_to(View::Search);
         app.search_query = "work".to_string();
         app.enter_search_mode();
-        assert!(header_status(&mut app).contains("SEL 0 / 0"));
+        assert!(header_status(&mut app).to_string().contains("SEL 0 / 0"));
 
         app.view = View::LoopDetail(0);
-        assert!(header_status(&mut app).contains("start"));
+        assert!(header_status(&mut app).to_string().contains("start"));
         app.view = View::LoopDetail(99);
-        assert_eq!(header_status(&mut app), "invalid loop state");
+        assert_eq!(header_status(&mut app).to_string(), "invalid loop state");
         Ok(())
     }
 

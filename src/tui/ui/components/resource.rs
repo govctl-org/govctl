@@ -63,12 +63,31 @@ impl ResourceTable {
                     .style(Style::default().bold().fg(self.spec.header_color))
                     .bottom_margin(1),
             )
-            .row_highlight_style(Style::default().fg(Color::Cyan).bold())
+            .row_highlight_style(Style::default().bg(Color::DarkGray).fg(Color::White).bold())
             .highlight_symbol("▌ ")
             .highlight_spacing(HighlightSpacing::Always)
             .column_spacing(2)
             .block(block);
         frame.render_stateful_widget(table, area, state);
+        if row_count == 0 && area.height >= 6 && area.width >= 24 {
+            let empty_area = Rect::new(
+                area.x + 2,
+                area.y + area.height / 2,
+                area.width.saturating_sub(4),
+                1,
+            );
+            let hint = if self.spec.title == "SEARCH" {
+                "Press / or e to search governed artifacts"
+            } else {
+                "No matching records"
+            };
+            frame.render_widget(
+                ratatui::widgets::Paragraph::new(hint)
+                    .alignment(Alignment::Center)
+                    .style(Style::default().fg(Color::DarkGray)),
+                empty_area,
+            );
+        }
         render_scrollbar(
             frame,
             area,
@@ -169,10 +188,28 @@ impl<'a> TagsCell<'a> {
     }
 
     pub(in crate::tui::ui) fn render(&self) -> Line<'static> {
-        Line::from(Span::styled(
-            self.tags.join(" "),
-            Style::default().fg(Color::Magenta),
-        ))
+        let mut spans = Vec::with_capacity(self.tags.len() * 3);
+        for (idx, tag) in self.tags.iter().enumerate() {
+            if idx > 0 {
+                spans.push(Span::raw(" "));
+            }
+            if let Some((facet, value)) = tag.split_once(':') {
+                spans.push(Span::styled(
+                    format!("{facet}:"),
+                    Style::default().fg(Color::DarkGray),
+                ));
+                spans.push(Span::styled(
+                    value.to_string(),
+                    Style::default().fg(Color::Magenta).bold(),
+                ));
+            } else {
+                spans.push(Span::styled(
+                    tag.clone(),
+                    Style::default().fg(Color::Magenta),
+                ));
+            }
+        }
+        Line::from(spans)
     }
 }
 
@@ -208,7 +245,7 @@ impl SelectableList {
                     )
                     .border_style(Style::default().fg(self.border_color)),
             )
-            .highlight_style(Style::default().fg(Color::Cyan).bold())
+            .highlight_style(Style::default().bg(Color::DarkGray).fg(Color::White).bold())
             .highlight_symbol("▌ ")
             .highlight_spacing(HighlightSpacing::Always);
 

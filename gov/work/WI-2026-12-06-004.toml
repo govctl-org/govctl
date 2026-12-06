@@ -1,0 +1,41 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-06-004"
+title = "Improve TUI performance, responsiveness, keyboard/mouse UX, and wide-screen preview"
+status = "done"
+created = "2026-12-06"
+refs = ["RFC-0007"]
+started = "2026-12-06"
+completed = "2026-12-06"
+
+[content]
+description = "Eliminate TUI lag and improve interactive ergonomics under [[RFC-0007]]: switch the terminal loop to event-driven redraws with event coalescing and mouse wheel support, cache rendered markdown detail views across scroll frames, load check diagnostics asynchronously so startup does not block, add global 0-9 view switching, detail navigation (g/G/Home/End/Space/b/[/]), search pagination with field/line attribution, R reload, and a wide-screen live detail preview split pane with narrow-screen fallback."
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "TUI event loop is event-driven with event coalescing, resize handling, and mouse wheel support (zero idle redraw)"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "detail views cache rendered ratatui Text and wrapped line counts per (view, width) so scrolling does not re-run markdown or syntax highlighting"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "check diagnostics load asynchronously in the background after opening the TUI and R reloads project state"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "keyboard UX upgrades (global 0-9 view switch, detail g/G/Home/End/Space/b/[/], h/l navigation, search paging + field/line column) reflected in footer and help"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "wide-screen live detail preview split pane on list views with automatic narrow-screen fallback and P toggle"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

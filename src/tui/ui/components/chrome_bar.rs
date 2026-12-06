@@ -8,14 +8,14 @@ pub(in crate::tui::ui) struct ChromeBar {
     border_color: Color,
     left: Line<'static>,
     left_alignment: Alignment,
-    right: String,
+    right: Line<'static>,
 }
 
 impl ChromeBar {
     pub(in crate::tui::ui) fn new(
         border_color: Color,
         left: Line<'static>,
-        right: impl Into<String>,
+        right: impl Into<Line<'static>>,
     ) -> Self {
         Self {
             border_color,
@@ -33,15 +33,16 @@ impl ChromeBar {
     pub(in crate::tui::ui) fn render(self, frame: &mut Frame, area: Rect) {
         let block = Block::default()
             .borders(Borders::ALL)
-            .border_set(border::PLAIN)
+            .border_set(border::ROUNDED)
             .border_style(Style::default().fg(self.border_color));
         let inner = block.inner(area);
         frame.render_widget(block, area);
 
-        let right_width = if self.right.is_empty() {
+        let right_text_width = self.right.width();
+        let right_width = if right_text_width == 0 {
             0
         } else {
-            let desired = Line::from(self.right.as_str()).width().saturating_add(1) as u16;
+            let desired = right_text_width.saturating_add(1) as u16;
             desired.min(inner.width.saturating_sub(16))
         };
         let chunks = Layout::default()

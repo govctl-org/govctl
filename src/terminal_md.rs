@@ -98,11 +98,11 @@ fn render_terminal_md_with_color(md: &str, color: bool) -> String {
     markdown_to_ansi::render(clean, &opts)
 }
 
-/// Render markdown to a ratatui `Text` widget via the shared pipeline.
+/// Render markdown to a ratatui `Text` widget targeted at `width` columns.
 ///
 /// markdown → strip_for_terminal → markdown-to-ansi → ansi-to-tui → Text
 #[cfg(feature = "tui")]
-pub fn render_to_tui_text(md: &str) -> ratatui::text::Text<'static> {
+pub fn render_to_tui_text_width(md: &str, width: usize) -> ratatui::text::Text<'static> {
     use ansi_to_tui::IntoText;
 
     let stripped = strip_for_terminal(md);
@@ -111,13 +111,9 @@ pub fn render_to_tui_text(md: &str) -> ratatui::text::Text<'static> {
         return ratatui::text::Text::default();
     }
 
-    let width = terminal_size::terminal_size()
-        .map(|(w, _)| w.0 as usize)
-        .unwrap_or(80);
-
     let opts = markdown_to_ansi::Options {
         syntax_highlight: true,
-        width: Some(width),
+        width: Some(width.max(20)),
         code_bg: false,
     };
 

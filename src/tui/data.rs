@@ -5,6 +5,12 @@ use crate::loop_state::{LoopState, load_loop_state, loop_state_root, validate_lo
 use crate::model::{ClauseEntry, GuardEntry, ProjectIndex, Release};
 use crate::parse::{load_guards_with_warnings, load_releases};
 use std::collections::BTreeMap;
+use std::sync::mpsc;
+
+pub struct DiagnosticsUpdate {
+    pub diagnostics: Diagnostics,
+    pub summary: CheckSummary,
+}
 
 #[derive(Debug, Clone)]
 pub struct TuiClauseEntry {
@@ -36,7 +42,8 @@ pub struct TuiSupplement {
     pub check_summary: CheckSummary,
 }
 
-pub fn load_supplement(config: &Config, index: &ProjectIndex) -> TuiSupplement {
+/// Load fast cockpit supplement data without running the full project check.
+pub fn load_fast_supplement(config: &Config, index: &ProjectIndex) -> TuiSupplement {
     let mut supplement = TuiSupplement {
         clauses: index
             .iter_clauses()
@@ -57,6 +64,33 @@ pub fn load_supplement(config: &Config, index: &ProjectIndex) -> TuiSupplement {
         supplement.releases = releases.releases;
     }
 
+    supplement.loops = load_loop_entries(config);
+    supplement
+}
+
+/// Compute project check diagnostics on a background thread so opening the TUI
+/// does not block on full validation and source scanning.
+pub fn spawn_diagnostics_loader(config: Config) -> mpsc::Receiver<DiagnosticsUpdate> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let update = match collect_diagnostics(&config) {
+            Ok((diagnostics, summary)) => DiagnosticsUpdate {
+                diagnostics,
+                summary,
+            },
+            Err(diagnostic) => DiagnosticsUpdate {
+                diagnostics: vec![diagnostic],
+                summary: CheckSummary::default(),
+            },
+        };
+        let _ = tx.send(update);
+    });
+    rx
+}
+
+#[cfg(test)]
+pub fn load_supplement(config: &Config, index: &ProjectIndex) -> TuiSupplement {
+    let mut supplement = load_fast_supplement(config, index);
     match collect_diagnostics(config) {
         Ok((diagnostics, summary)) => {
             supplement.diagnostics.extend(diagnostics);
@@ -64,8 +98,6 @@ pub fn load_supplement(config: &Config, index: &ProjectIndex) -> TuiSupplement {
         }
         Err(diagnostic) => supplement.diagnostics.push(diagnostic),
     }
-
-    supplement.loops = load_loop_entries(config);
     supplement
 }
 
@@ -294,5 +326,25 @@ mod tests {
             vec![work_id.to_string()],
             dependencies,
         )
+    }
+
+    #[test]
+    fn fast_supplement_and_async_diagnostics_loader_return_updates()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let temp_dir = tempfile::tempdir()?;
+        let gov_root = temp_dir.path().join("gov");
+        std::fs::create_dir_all(&gov_root)?;
+        let config = Config {
+            gov_root,
+            governed: true,
+            ..Config::default()
+        };
+        let supplement = load_fast_supplement(&config, &ProjectIndex::default());
+        assert!(supplement.diagnostics.is_empty());
+
+        let rx = spawn_diagnostics_loader(config);
+        let update = rx.recv_timeout(std::time::Duration::from_secs(5))?;
+        assert_eq!(update.summary.rfc_count, 0);
+        Ok(())
     }
 }
