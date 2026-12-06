@@ -235,6 +235,12 @@ fn resolve_path(path: &Path) -> Option<std::path::PathBuf> {
 fn checkout_diagnostics(err: super::pass_record::InspectError, work_id: &str) -> Diagnostics {
     let message = "This checkout has no usable commit identifier";
     match err {
+        super::pass_record::InspectError::InvalidRevision => {
+            vec![super::pass_record::reject(
+                "Pass record revision is invalid",
+                work_id,
+            )]
+        }
         super::pass_record::InspectError::NoVcs => {
             vec![super::pass_record::reject(message, work_id)]
         }

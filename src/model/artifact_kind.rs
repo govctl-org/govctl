@@ -16,9 +16,7 @@ pub const CLAUSE_SUFFIX: &str = r":C-[A-Z][A-Z0-9-]*";
 pub const ADR_ID: &str = r"ADR-[0-9]{4}";
 /// `WI-YYYY-MM-DD-NNN`, `WI-YYYY-MM-DD-hhhh`, or `WI-YYYY-MM-DD-hhhh-NNN`.
 pub const WORK_ID: &str = r"WI-[0-9]{4}-[0-9]{2}-[0-9]{2}-(?:[a-f0-9]{4}(?:-[0-9]{3})?|[0-9]{3})";
-/// `GUARD-NAME`. Guard IDs are only validated by the bundled JSON Schema;
-/// this keeps the grammar complete and the schema test checks it.
-#[cfg_attr(not(test), allow(dead_code))]
+/// `GUARD-NAME`.
 pub const GUARD_ID: &str = r"GUARD-[A-Z][A-Z0-9-]*";
 /// `CONF-NAME`.
 pub const CONFORMANCE_ID: &str = r"CONF-[A-Z][A-Z0-9-]*";

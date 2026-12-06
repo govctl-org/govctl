@@ -25,6 +25,7 @@ fn indent_continuation(text: &str) -> String {
 ///
 /// # Errors
 /// Returns an error if signature computation fails.
+#[cfg(any(test, feature = "tui"))]
 pub fn render_work_item(item: &WorkItemEntry) -> DiagnosticResult<String> {
     render_work_item_with_projection(item, RenderProjection::Archive)
 }

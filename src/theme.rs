@@ -108,6 +108,7 @@ mod tests {
     #[test]
     fn rejected_status_uses_terminal_semantics() {
         assert_eq!(status_semantic("rejected"), SemanticColor::Muted);
+        #[cfg(feature = "tui")]
         assert_eq!(status_icon("rejected"), "✗");
     }
 }

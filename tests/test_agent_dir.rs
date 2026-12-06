@@ -222,3 +222,15 @@ fn test_format_flag_is_gone() -> common::TestResult {
     );
     Ok(())
 }
+
+#[test]
+fn test_init_skills_force_reports_created_on_fresh_install() -> common::TestResult {
+    let temp_dir = init_project()?;
+    let first = run_commands(temp_dir.path(), &[&["init-skills", "--force"]])?;
+    assert!(first.contains("Created:"), "{first}");
+    assert!(!first.contains("Updated "), "{first}");
+    let second = run_commands(temp_dir.path(), &[&["init-skills", "--force"]])?;
+    assert!(second.contains("Updated "), "{second}");
+    assert!(!second.contains("Created:"), "{second}");
+    Ok(())
+}

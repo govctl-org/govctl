@@ -28,9 +28,11 @@ pub use adr::{AdrContent, AdrMeta, AdrSpec, AdrStatus, Alternative, AlternativeS
 pub use artifact_kind::ArtifactKind;
 pub use changelog::{ChangelogCategory, ChangelogEntry};
 pub use clause::{ClauseKind, ClauseSpec, ClauseStatus, ClauseWire};
+#[cfg(feature = "tui")]
+pub use conformance::ConformanceApplicability;
 pub use conformance::{
-    ConformanceApplicability, ConformanceContent, ConformanceMeta, ConformanceSpec,
-    ConformanceTraceCase, RequirementBinding, derive_conformance_trace,
+    ConformanceContent, ConformanceMeta, ConformanceSpec, ConformanceTraceCase, RequirementBinding,
+    derive_conformance_trace,
 };
 pub use guard::{GuardCheck, GuardMeta, GuardSpec};
 pub use index::{
