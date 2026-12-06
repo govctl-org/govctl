@@ -22,6 +22,21 @@ struct ShowOutputRequest<'a, T> {
     id: &'a str,
 }
 
+pub(crate) fn reject_history_on_structured(
+    history: bool,
+    output: ShowOutputFormat,
+    id: &str,
+) -> DiagnosticResult<()> {
+    if history && output.is_structured() {
+        return Err(Diagnostic::new(
+            DiagnosticCode::E0802ConflictingArgs,
+            "--history cannot be combined with structured --output; use table or plain",
+            id,
+        ));
+    }
+    Ok(())
+}
+
 fn print_show_output<T>(
     config: &Config,
     request: ShowOutputRequest<'_, T>,
@@ -30,13 +45,7 @@ fn print_show_output<T>(
 where
     T: Serialize,
 {
-    if request.history && request.output.is_structured() {
-        return Err(Diagnostic::new(
-            DiagnosticCode::E0802ConflictingArgs,
-            "--history cannot be combined with structured --output; use table or plain",
-            request.id,
-        ));
-    }
+    reject_history_on_structured(request.history, request.output, request.id)?;
 
     match request.output {
         ShowOutputFormat::Json => {

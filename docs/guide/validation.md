@@ -377,9 +377,9 @@ govctl search migration --tag cli -n 5
 govctl search cache --reindex
 ```
 
-Search is project-wide discovery across RFCs, clauses, ADRs, work items, and
-verification guards. Use repeated `--type` flags to restrict artifact kinds and
-repeated `--tag` flags to require all listed tags.
+Search is project-wide discovery across RFCs, clauses, ADRs, work items,
+verification guards, and conformance cases. Use repeated `--type` flags to
+restrict artifact kinds and repeated `--tag` flags to require all listed tags.
 
 Supported output formats are `table` (default), `json`, and `plain`. If govctl
 persists a search index, it lives under `.govctl/` as derived local state. The
@@ -469,6 +469,8 @@ govctl migrate
 This upgrades TOML artifact file formats (e.g., adding `#:schema` headers or normalizing schema metadata) with transactional safety — changes are staged, backed up, and committed atomically.
 
 Schema version 6 names each ADR, Work Item, and Guard file `{id}.toml`. Migrating from version 5 renames every file whose name differs from its ID, leaving its content unchanged. Migration stops without changing anything if a file cannot be loaded, two files declare the same ID, or the target name is already taken. `govctl migrate --dry-run` lists each planned rename. Run the migration when few branches are open: a branch that still edits a file under its old name will meet the rename at merge time.
+
+Schema version 7 adds faceted tag declarations (with a default single-value `priority` facet on new projects), artifact tracker `links`, and external adapter `export`/`import` support. Migrating from version 6 updates `gov/config.toml` and bundled schemas without changing existing artifact files.
 
 ### Files that cannot be loaded
 

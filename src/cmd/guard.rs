@@ -141,13 +141,7 @@ pub fn show_guard(
 ) -> DiagnosticResult<Diagnostics> {
     let guard = load_guard_by_id(config, id)?;
 
-    if history && output.is_structured() {
-        return Err(Diagnostic::new(
-            DiagnosticCode::E0802ConflictingArgs,
-            "--history cannot be combined with structured --output; use table or plain",
-            id,
-        ));
-    }
+    crate::cmd::render::reject_history_on_structured(history, output, id)?;
 
     match output {
         ShowOutputFormat::Json => {

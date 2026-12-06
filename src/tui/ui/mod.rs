@@ -134,52 +134,26 @@ fn draw_content(frame: &mut Frame, app: &mut App, area: Rect) -> Option<DetailVi
 
 fn draw_list_view(frame: &mut Frame, app: &mut App, area: Rect) {
     let table_area = match app.view {
-        View::RfcList => {
-            lists::draw_rfc(frame, app, area);
-            Some(area)
-        }
-        View::ClauseList => {
-            lists::draw_clause(frame, app, area);
-            Some(area)
-        }
-        View::AdrList => {
-            lists::draw_adr(frame, app, area);
-            Some(area)
-        }
-        View::WorkList => {
-            lists::draw_work(frame, app, area);
-            Some(area)
-        }
-        View::GuardList => {
-            lists::draw_guard(frame, app, area);
-            Some(area)
-        }
-        View::ConformanceList => {
-            lists::draw_conformance(frame, app, area);
-            Some(area)
-        }
-        View::ReleaseList => {
-            lists::draw_release(frame, app, area);
-            Some(area)
-        }
-        View::TagList => {
-            lists::draw_tag(frame, app, area);
-            Some(area)
-        }
         View::Search => lists::draw_search_table(frame, app, area),
-        View::LoopList => {
-            lists::draw_loop(frame, app, area);
-            Some(area)
-        }
         View::DiagnosticList => {
             lists::draw_diagnostics(frame, app, area);
-            if app.diagnostics_loading && app.supplement.diagnostics.is_empty() {
-                None
-            } else {
-                Some(area)
-            }
+            (!(app.diagnostics_loading && app.supplement.diagnostics.is_empty())).then_some(area)
         }
-        _ => None,
+        other => {
+            match other {
+                View::RfcList => lists::draw_rfc(frame, app, area),
+                View::ClauseList => lists::draw_clause(frame, app, area),
+                View::AdrList => lists::draw_adr(frame, app, area),
+                View::WorkList => lists::draw_work(frame, app, area),
+                View::GuardList => lists::draw_guard(frame, app, area),
+                View::ConformanceList => lists::draw_conformance(frame, app, area),
+                View::ReleaseList => lists::draw_release(frame, app, area),
+                View::TagList => lists::draw_tag(frame, app, area),
+                View::LoopList => lists::draw_loop(frame, app, area),
+                _ => return,
+            }
+            Some(area)
+        }
     };
     if let Some(table_area) = table_area
         && table_area.width > 2
@@ -207,67 +181,64 @@ fn wrapped_line_count(lines: &[Line], render_width: u16) -> usize {
     let max_w = render_width as usize;
     lines
         .iter()
-        .map(|line| {
-            let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
-            if text.is_empty() {
-                return 1;
-            }
-            let mut rows = 1usize;
-            let mut col = 0usize;
-            let mut chars = text.chars().peekable();
-            while chars.peek().is_some() {
-                let mut ws = String::new();
-                while let Some(&c) = chars.peek() {
-                    if !c.is_whitespace() {
-                        break;
-                    }
-                    ws.push(c);
-                    chars.next();
-                }
-                let mut word = String::new();
-                while let Some(&c) = chars.peek() {
-                    if c.is_whitespace() {
-                        break;
-                    }
-                    word.push(c);
-                    chars.next();
-                }
-                let ws_w = Span::raw(ws).width();
-                let word_w = Span::raw(word).width();
-                if word_w == 0 {
-                    // Trailing whitespace only wraps if it alone overflows on an empty line.
-                    if col == 0 && ws_w > max_w {
-                        rows += (ws_w - 1) / max_w;
-                    }
-                    break;
-                }
-                if col == 0 {
-                    if ws_w + word_w <= max_w {
-                        col = ws_w + word_w;
-                    } else if ws_w > 0 && word_w <= max_w {
-                        rows += 1;
-                        col = word_w;
-                    } else {
-                        let total = ws_w + word_w;
-                        rows += (total - 1) / max_w;
-                        col = ((total - 1) % max_w) + 1;
-                    }
-                } else if col + ws_w + word_w <= max_w {
-                    col += ws_w + word_w;
-                } else {
-                    // Wrap drops the inter-word separator whitespace.
-                    rows += 1;
-                    if word_w > max_w {
-                        rows += (word_w - 1) / max_w;
-                        col = ((word_w - 1) % max_w) + 1;
-                    } else {
-                        col = word_w;
-                    }
-                }
-            }
-            rows
-        })
+        .map(|line| wrapped_row_count_for_line(line, max_w))
         .sum()
+}
+
+fn wrapped_row_count_for_line(line: &Line, max_w: usize) -> usize {
+    let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+    if text.is_empty() {
+        return 1;
+    }
+    let mut rows = 1usize;
+    let mut col = 0usize;
+    let mut chars = text.chars().peekable();
+    while chars.peek().is_some() {
+        let ws_w = take_run_width(&mut chars, true);
+        let word_w = take_run_width(&mut chars, false);
+        if word_w == 0 {
+            if col == 0 && ws_w > max_w {
+                rows += (ws_w - 1) / max_w;
+            }
+            break;
+        }
+        if col == 0 {
+            if ws_w + word_w <= max_w {
+                col = ws_w + word_w;
+            } else if ws_w > 0 && word_w <= max_w {
+                rows += 1;
+                col = word_w;
+            } else {
+                let total = ws_w + word_w;
+                rows += (total - 1) / max_w;
+                col = ((total - 1) % max_w) + 1;
+            }
+        } else if col + ws_w + word_w <= max_w {
+            col += ws_w + word_w;
+        } else {
+            // Wrap drops the inter-word separator whitespace.
+            rows += 1;
+            if word_w > max_w {
+                rows += (word_w - 1) / max_w;
+                col = ((word_w - 1) % max_w) + 1;
+            } else {
+                col = word_w;
+            }
+        }
+    }
+    rows
+}
+
+fn take_run_width(chars: &mut std::iter::Peekable<std::str::Chars<'_>>, whitespace: bool) -> usize {
+    let mut run = String::new();
+    while let Some(&c) = chars.peek() {
+        if c.is_whitespace() != whitespace {
+            break;
+        }
+        run.push(c);
+        chars.next();
+    }
+    Span::raw(run).width()
 }
 
 fn panel_block(title: &str) -> Block<'_> {

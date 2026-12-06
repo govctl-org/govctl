@@ -11,6 +11,7 @@ use std::path::Path;
 mod changelog;
 mod show;
 pub use changelog::render_changelog;
+pub(crate) use show::reject_history_on_structured;
 pub use show::{show_adr, show_clause, show_rfc, show_work};
 
 fn display_path_string(config: &Config, path: impl AsRef<Path>) -> String {
