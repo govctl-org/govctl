@@ -39,13 +39,20 @@ fn storage(config: &Config, kind: ArtifactKind, id: &str) -> PathBuf {
     }
 }
 
-pub fn rename(
+struct RenameTarget {
+    new_id: String,
+    old_storage: PathBuf,
+    new_storage: PathBuf,
+    reservation: crate::registry::ReservationSession,
+}
+
+fn resolve_rename_target(
     config: &Config,
     kind: ArtifactKind,
     id: &str,
     new_id: Option<&str>,
     op: WriteOp,
-) -> DiagnosticResult<Diagnostics> {
+) -> DiagnosticResult<RenameTarget> {
     let Some(pattern) = id_pattern(kind) else {
         return Err(error(
             DiagnosticCode::E1604RenameNotSupported,
@@ -135,6 +142,52 @@ pub fn rename(
             &new_id,
         ));
     }
+    Ok(RenameTarget {
+        new_id,
+        old_storage,
+        new_storage,
+        reservation,
+    })
+}
+
+fn plan_rename_writes(
+    config: &Config,
+    id: &str,
+    new_id: &str,
+    old_storage: &Path,
+    new_storage: &Path,
+) -> DiagnosticResult<(BTreeMap<PathBuf, String>, Vec<PathBuf>)> {
+    let mut writes: BTreeMap<PathBuf, String> = BTreeMap::new();
+    let mut removals: Vec<PathBuf> = Vec::new();
+    for path in governed_files(config)? {
+        let text = std::fs::read_to_string(&path).map_err(|err| {
+            Diagnostic::io_error("read governed file", err, path.display().to_string())
+        })?;
+        let rewritten = replace_id(&text, id, new_id);
+        let target = relocate(&path, old_storage, new_storage);
+        if target != path {
+            removals.push(path);
+            writes.insert(target, rewritten);
+        } else if rewritten != text {
+            writes.insert(path, rewritten);
+        }
+    }
+    Ok((writes, removals))
+}
+
+pub fn rename(
+    config: &Config,
+    kind: ArtifactKind,
+    id: &str,
+    new_id: Option<&str>,
+    op: WriteOp,
+) -> DiagnosticResult<Diagnostics> {
+    let RenameTarget {
+        new_id,
+        old_storage,
+        new_storage,
+        mut reservation,
+    } = resolve_rename_target(config, kind, id, new_id, op)?;
 
     let index = crate::load::load_project(config).map_err(|mut diagnostics| {
         diagnostics.pop().unwrap_or_else(|| {
@@ -155,21 +208,7 @@ pub fn rename(
     refuse_immutable_references(config, &index, id)?;
 
     // Plan: rewritten content per final path, and paths that go away.
-    let mut writes: BTreeMap<PathBuf, String> = BTreeMap::new();
-    let mut removals: Vec<PathBuf> = Vec::new();
-    for path in governed_files(config)? {
-        let text = std::fs::read_to_string(&path).map_err(|err| {
-            Diagnostic::io_error("read governed file", err, path.display().to_string())
-        })?;
-        let rewritten = replace_id(&text, id, &new_id);
-        let target = relocate(&path, &old_storage, &new_storage);
-        if target != path {
-            removals.push(path.clone());
-            writes.insert(target, rewritten);
-        } else if rewritten != text {
-            writes.insert(path, rewritten);
-        }
-    }
+    let (writes, removals) = plan_rename_writes(config, id, &new_id, &old_storage, &new_storage)?;
 
     let changed: BTreeSet<String> = writes
         .keys()

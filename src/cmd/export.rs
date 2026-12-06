@@ -8,18 +8,29 @@ use serde_json::{Map, Value, json};
 /// Increase only when a field is removed, renamed, or changes meaning.
 pub const EXPORT_FORMAT_VERSION: u32 = 1;
 
-pub fn export(config: &Config) -> DiagnosticResult<Diagnostics> {
-    // [[RFC-0002:C-ARTIFACT-LOADING]]: every unloadable file is named and no
-    // document is written.
+/// Load the full project index and verification guards, returning all
+/// unloadable-file diagnostics together per [[RFC-0002:C-ARTIFACT-LOADING]].
+pub(crate) fn load_project_and_guards(
+    config: &Config,
+) -> Result<(crate::model::ProjectIndex, Vec<crate::model::GuardEntry>), Diagnostics> {
     let project = crate::load::load_project(config);
     let guards = crate::parse::load_guards(config);
-    let (index, guards) = match (project, guards) {
-        (Ok(index), Ok(guards)) => (index, guards),
+    match (project, guards) {
+        (Ok(index), Ok(guards)) => Ok((index, guards)),
         (project, guards) => {
             let mut diagnostics = project.err().unwrap_or_default();
             diagnostics.extend(guards.err());
-            return Ok(diagnostics);
+            Err(diagnostics)
         }
+    }
+}
+
+pub fn export(config: &Config) -> DiagnosticResult<Diagnostics> {
+    // [[RFC-0002:C-ARTIFACT-LOADING]]: every unloadable file is named and no
+    // document is written.
+    let (index, guards) = match load_project_and_guards(config) {
+        Ok(loaded) => loaded,
+        Err(diagnostics) => return Ok(diagnostics),
     };
 
     let mut artifacts = Vec::new();

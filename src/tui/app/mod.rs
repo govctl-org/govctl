@@ -246,18 +246,21 @@ pub struct App {
     pub should_quit: bool,
 }
 
+fn sort_project_index(index: &mut ProjectIndex) {
+    index.rfcs.sort_by(|a, b| a.rfc.rfc_id.cmp(&b.rfc.rfc_id));
+    index.adrs.sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
+    index
+        .work_items
+        .sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
+    index
+        .conformance_cases
+        .sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
+}
+
 impl App {
     /// Create new app with loaded project index
     pub fn new(mut index: ProjectIndex) -> Self {
-        // Sort all items by ID for consistent display
-        index.rfcs.sort_by(|a, b| a.rfc.rfc_id.cmp(&b.rfc.rfc_id));
-        index.adrs.sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
-        index
-            .work_items
-            .sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
-        index
-            .conformance_cases
-            .sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
+        sort_project_index(&mut index);
 
         Self {
             config: Config::default(),
@@ -332,14 +335,7 @@ impl App {
 
     /// Replace loaded project state after a reload while preserving detail targets by ID.
     pub fn apply_reload(&mut self, mut index: ProjectIndex, supplement: TuiSupplement) {
-        index.rfcs.sort_by(|a, b| a.rfc.rfc_id.cmp(&b.rfc.rfc_id));
-        index.adrs.sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
-        index
-            .work_items
-            .sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
-        index
-            .conformance_cases
-            .sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
+        sort_project_index(&mut index);
 
         let saved_target = self.detail_target_id();
 
@@ -765,25 +761,24 @@ impl App {
         self.search_mode = false;
     }
 
+    fn open_detail_view(&mut self, view: View) {
+        if matches!(view, View::RfcDetail(_)) {
+            self.clause_list_state = ListState::default().with_selected(Some(0));
+        }
+        self.view = view;
+        self.scroll = 0;
+        self.detail_max_scroll = u16::MAX;
+    }
+
     pub fn enter_search_result_at(&mut self, result_idx: usize) {
         if let Some(view) = self.search_result_target(result_idx) {
-            if matches!(view, View::RfcDetail(_)) {
-                self.clause_list_state = ListState::default().with_selected(Some(0));
-            }
-            self.view = view;
-            self.scroll = 0;
-            self.detail_max_scroll = u16::MAX;
+            self.open_detail_view(view);
         }
     }
 
     pub fn enter_diagnostic_target_at(&mut self, diagnostic_idx: usize) {
         if let Some(view) = self.diagnostic_target_view(diagnostic_idx) {
-            if matches!(view, View::RfcDetail(_)) {
-                self.clause_list_state = ListState::default().with_selected(Some(0));
-            }
-            self.view = view;
-            self.scroll = 0;
-            self.detail_max_scroll = u16::MAX;
+            self.open_detail_view(view);
         }
     }
 }

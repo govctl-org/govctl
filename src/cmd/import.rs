@@ -263,15 +263,9 @@ fn is_absolute_url(url: &str) -> bool {
 fn load_current(
     config: &Config,
 ) -> DiagnosticResult<Result<HashMap<String, Current>, Diagnostics>> {
-    let project = crate::load::load_project(config);
-    let guards = crate::parse::load_guards(config);
-    let (index, guards) = match (project, guards) {
-        (Ok(index), Ok(guards)) => (index, guards),
-        (project, guards) => {
-            let mut diagnostics = project.err().unwrap_or_default();
-            diagnostics.extend(guards.err());
-            return Ok(Err(diagnostics));
-        }
+    let (index, guards) = match crate::cmd::export::load_project_and_guards(config) {
+        Ok(loaded) => loaded,
+        Err(diagnostics) => return Ok(Err(diagnostics)),
     };
     let mut current = HashMap::new();
     let mut put = |id: String, kind, path: &Path, tags: &[String], links: &[Link]| {

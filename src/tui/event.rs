@@ -87,6 +87,117 @@ fn is_click_down(ev: &Event) -> bool {
     )
 }
 
+struct EventQueueState {
+    pending: VecDeque<Event>,
+    // Stays true after a view/filter change until the OS input queue actually
+    // drains empty once, so any MouseDown already queued against the previous
+    // frame (even past MAX_COALESCED_EVENTS) is rejected without starving draws.
+    ignore_ready_clicks: bool,
+}
+
+impl EventQueueState {
+    fn next_event(
+        &mut self,
+        app: &mut App,
+        diagnostics_pending: bool,
+        dirty: &mut bool,
+        poll_event: &mut impl FnMut(Duration) -> std::io::Result<bool>,
+        read_event: &mut impl FnMut() -> std::io::Result<Event>,
+    ) -> DiagnosticResult<(Option<Event>, bool)> {
+        if let Some(ev) = self.pending.pop_front() {
+            return Ok((Some(ev), true));
+        }
+        if self.ignore_ready_clicks
+            && poll_event(Duration::ZERO)
+                .map_err(|err| super::terminal_error("poll queued terminal event", err))?
+        {
+            let ev =
+                read_event().map_err(|err| super::terminal_error("read terminal event", err))?;
+            return Ok((Some(ev), true));
+        }
+        // Queue is empty: any subsequent click arrives after the new frame is visible.
+        self.ignore_ready_clicks = false;
+        if diagnostics_pending {
+            if poll_event(Duration::from_millis(80))
+                .map_err(|err| super::terminal_error("poll terminal event", err))?
+            {
+                let ev = read_event()
+                    .map_err(|err| super::terminal_error("read terminal event", err))?;
+                return Ok((Some(ev), false));
+            }
+            app.spinner_tick = app.spinner_tick.wrapping_add(1);
+            *dirty = true;
+            return Ok((None, false));
+        }
+        let ev = read_event().map_err(|err| super::terminal_error("read terminal event", err))?;
+        Ok((Some(ev), false))
+    }
+
+    fn process_burst(
+        &mut self,
+        app: &mut App,
+        first_event: Event,
+        from_ready_queue: bool,
+        dirty: &mut bool,
+        poll_event: &mut impl FnMut(Duration) -> std::io::Result<bool>,
+        read_event: &mut impl FnMut() -> std::io::Result<Event>,
+    ) -> DiagnosticResult<()> {
+        let view_before = app.view;
+        let filter_before = app.filter_query.clone();
+        if !(self.ignore_ready_clicks && from_ready_queue && is_click_down(&first_event))
+            && handle_event(app, first_event)
+        {
+            *dirty = true;
+        }
+        // Coalesce burst events (e.g. key repeat or wheel scroll) up to a
+        // fixed budget so navigation stays responsive without starving
+        // frames or diagnostics. Stop early on view/filter changes or when
+        // a preview scroll arrives for an unmeasured preview target.
+        let mut coalesced = 0usize;
+        while !app.should_quit
+            && !app.needs_reload
+            && app.view == view_before
+            && app.filter_query == filter_before
+            && coalesced < MAX_COALESCED_EVENTS
+        {
+            let queued = if let Some(next) = self.pending.pop_front() {
+                next
+            } else if poll_event(Duration::ZERO)
+                .map_err(|err| super::terminal_error("poll queued terminal event", err))?
+            {
+                read_event()
+                    .map_err(|err| super::terminal_error("read queued terminal event", err))?
+            } else {
+                self.ignore_ready_clicks = false;
+                break;
+            };
+            if self.ignore_ready_clicks && is_click_down(&queued) {
+                coalesced += 1;
+                continue;
+            }
+            if is_preview_scroll_event(app, &queued) {
+                let current_target = app.selected_preview_target();
+                if app.preview_target != current_target {
+                    self.pending.push_front(queued);
+                    break;
+                }
+            }
+            if handle_event(app, queued) {
+                *dirty = true;
+            }
+            coalesced += 1;
+        }
+        if !app.should_quit
+            && !app.needs_reload
+            && (app.view != view_before || app.filter_query != filter_before)
+        {
+            self.pending.retain(|ev| !is_click_down(ev));
+            self.ignore_ready_clicks = true;
+        }
+        Ok(())
+    }
+}
+
 fn run_event_loop_with<B: Backend>(
     terminal: &mut Terminal<B>,
     app: &mut App,
@@ -98,133 +209,45 @@ where
     B::Error: std::fmt::Display,
 {
     let mut dirty = true;
-    let mut pending_events: VecDeque<Event> = VecDeque::new();
-    // Stays true after a view/filter change until the OS input queue actually
-    // drains empty once, so any MouseDown already queued against the previous
-    // frame (even past MAX_COALESCED_EVENTS) is rejected without starving draws.
-    let mut ignore_ready_clicks = false;
+    let mut queue = EventQueueState {
+        pending: VecDeque::new(),
+        ignore_ready_clicks: false,
+    };
     loop {
         if poll_diagnostics(app, &mut diagnostics_rx) {
             dirty = true;
         }
-
         if app.needs_reload {
             reload_project(app, &mut diagnostics_rx);
             dirty = true;
         }
-
         if dirty {
             terminal
                 .draw(|frame| ui::draw(frame, app))
                 .map_err(|err| super::terminal_error("draw TUI frame", err))?;
             dirty = false;
         }
-
         if app.should_quit {
             break;
         }
 
-        // While background diagnostics are pending, wake periodically to advance
-        // the loading spinner and pick up check results; once idle, block until
-        // the next terminal event for zero idle CPU.
-        let (first_event, from_ready_queue) = if let Some(ev) = pending_events.pop_front() {
-            (Some(ev), true)
-        } else if ignore_ready_clicks
-            && poll_event(Duration::ZERO)
-                .map_err(|err| super::terminal_error("poll queued terminal event", err))?
-        {
-            (
-                Some(
-                    read_event()
-                        .map_err(|err| super::terminal_error("read terminal event", err))?,
-                ),
-                true,
-            )
-        } else {
-            // Queue is empty: any subsequent click arrives after the new frame is visible.
-            ignore_ready_clicks = false;
-            if diagnostics_rx.is_some() {
-                if poll_event(Duration::from_millis(80))
-                    .map_err(|err| super::terminal_error("poll terminal event", err))?
-                {
-                    (
-                        Some(
-                            read_event()
-                                .map_err(|err| super::terminal_error("read terminal event", err))?,
-                        ),
-                        false,
-                    )
-                } else {
-                    app.spinner_tick = app.spinner_tick.wrapping_add(1);
-                    dirty = true;
-                    (None, false)
-                }
-            } else {
-                (
-                    Some(
-                        read_event()
-                            .map_err(|err| super::terminal_error("read terminal event", err))?,
-                    ),
-                    false,
-                )
-            }
-        };
-
+        let (first_event, from_ready_queue) = queue.next_event(
+            app,
+            diagnostics_rx.is_some(),
+            &mut dirty,
+            &mut poll_event,
+            &mut read_event,
+        )?;
         if let Some(ev) = first_event {
-            let view_before = app.view;
-            let filter_before = app.filter_query.clone();
-            if !(ignore_ready_clicks && from_ready_queue && is_click_down(&ev))
-                && handle_event(app, ev)
-            {
-                dirty = true;
-            }
-            // Coalesce burst events (e.g. key repeat or wheel scroll) up to a
-            // fixed budget so navigation stays responsive without starving
-            // frames or diagnostics. Stop early on view/filter changes or when
-            // a preview scroll arrives for an unmeasured preview target.
-            let mut coalesced = 0usize;
-            while !app.should_quit
-                && !app.needs_reload
-                && app.view == view_before
-                && app.filter_query == filter_before
-                && coalesced < MAX_COALESCED_EVENTS
-            {
-                let queued = if let Some(next) = pending_events.pop_front() {
-                    next
-                } else if poll_event(Duration::ZERO)
-                    .map_err(|err| super::terminal_error("poll queued terminal event", err))?
-                {
-                    read_event()
-                        .map_err(|err| super::terminal_error("read queued terminal event", err))?
-                } else {
-                    ignore_ready_clicks = false;
-                    break;
-                };
-                if ignore_ready_clicks && is_click_down(&queued) {
-                    coalesced += 1;
-                    continue;
-                }
-                if is_preview_scroll_event(app, &queued) {
-                    let current_target = app.selected_preview_target();
-                    if app.preview_target != current_target {
-                        pending_events.push_front(queued);
-                        break;
-                    }
-                }
-                if handle_event(app, queued) {
-                    dirty = true;
-                }
-                coalesced += 1;
-            }
-            if !app.should_quit
-                && !app.needs_reload
-                && (app.view != view_before || app.filter_query != filter_before)
-            {
-                pending_events.retain(|ev| !is_click_down(ev));
-                ignore_ready_clicks = true;
-            }
+            queue.process_burst(
+                app,
+                ev,
+                from_ready_queue,
+                &mut dirty,
+                &mut poll_event,
+                &mut read_event,
+            )?;
         }
-
         if app.should_quit {
             break;
         }
