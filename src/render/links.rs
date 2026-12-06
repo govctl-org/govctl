@@ -1,4 +1,7 @@
 use crate::reference_pattern;
+use regex::Regex;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
 
 /// Generate a markdown link for an artifact reference.
 ///
@@ -57,7 +60,7 @@ pub(super) fn expand_inline_refs_with_linker<F>(text: &str, pattern: &str, linke
 where
     F: Fn(&str) -> String,
 {
-    let Ok(re) = reference_pattern::compile(pattern, crate::config::CONFIG_FILE) else {
+    let Some(re) = cached_reference_regex(pattern) else {
         return text.to_string();
     };
 
@@ -69,4 +72,19 @@ where
         }
     })
     .to_string()
+}
+
+fn cached_reference_regex(pattern: &str) -> Option<Regex> {
+    static CACHE: OnceLock<Mutex<HashMap<String, Option<Regex>>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Ok(guard) = cache.lock()
+        && let Some(cached) = guard.get(pattern)
+    {
+        return cached.clone();
+    }
+    let compiled = reference_pattern::compile(pattern, crate::config::CONFIG_FILE).ok();
+    if let Ok(mut guard) = cache.lock() {
+        guard.insert(pattern.to_string(), compiled.clone());
+    }
+    compiled
 }
