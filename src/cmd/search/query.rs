@@ -36,22 +36,22 @@ pub(super) fn query_index(
     // result rows are the union of the per-field matches.
     let mut coverage: HashMap<(String, String), HashSet<usize>> = HashMap::new();
     let mut rows_by_key: HashMap<(String, String, String, Option<i64>), SearchRow> = HashMap::new();
+    let mut statement = connection
+        .prepare(
+            "
+            SELECT kind, id, title, path, tags, status, field, element_index,
+                   snippet(search_fts, 8, '', '', '...', 18),
+                   bm25(search_fts),
+                   body
+            FROM search_fts
+            WHERE search_fts MATCH ?1
+            ",
+        )
+        .map_err(|error| {
+            sqlite_diagnostic("prepare search query", error, &database_path(config))
+        })?;
     for (term_index, term) in terms.iter().enumerate() {
         let fts_query = fts_query(std::slice::from_ref(term));
-        let mut statement = connection
-            .prepare(
-                "
-                SELECT kind, id, title, path, tags, status, field, element_index,
-                       snippet(search_fts, 8, '', '', '...', 18),
-                       bm25(search_fts),
-                       body
-                FROM search_fts
-                WHERE search_fts MATCH ?1
-                ",
-            )
-            .map_err(|error| {
-                sqlite_diagnostic("prepare search query", error, &database_path(config))
-            })?;
 
         let rows = statement
             .query_map(params![fts_query], |row| {
@@ -71,7 +71,7 @@ pub(super) fn query_index(
                             path: row.get(3)?,
                             snippet: clean_snippet(&snippet),
                             field,
-                            index: element_index.map(|index| index as usize),
+                            index: element_index.and_then(|index| usize::try_from(index).ok()),
                             line: None,
                             score: Some(score),
                             status: (!status.is_empty()).then_some(status),
@@ -184,38 +184,46 @@ impl LineProbe<'_> {
         if !body.contains('\n') {
             return Ok(None);
         }
-        self.connection
-            .execute("DELETE FROM line_probe", [])
-            .map_err(|error| {
-                sqlite_diagnostic("reset line probe", error, &database_path(self.config))
-            })?;
-        for (index, line) in body.lines().enumerate() {
-            self.connection
-                .execute(
-                    "INSERT INTO line_probe(rowid, body) VALUES (?1, ?2)",
-                    params![index as i64 + 1, line],
-                )
-                .map_err(|error| {
-                    sqlite_diagnostic("write line probe", error, &database_path(self.config))
-                })?;
-        }
         let any_term = terms
             .iter()
             .map(|term| format!("\"{}\"", term.replace('"', "\"\"")))
             .collect::<Vec<_>>()
             .join(" OR ");
+        self.probe_first_line(body, &any_term).map_err(|error| {
+            sqlite_diagnostic("probe match line", error, &database_path(self.config))
+        })
+    }
+
+    fn probe_first_line(&self, body: &str, fts_query: &str) -> rusqlite::Result<Option<usize>> {
+        self.connection.execute_batch("SAVEPOINT line_probe")?;
+        let populate = (|| -> rusqlite::Result<()> {
+            self.connection
+                .prepare_cached("DELETE FROM line_probe")?
+                .execute([])?;
+            let mut insert = self
+                .connection
+                .prepare_cached("INSERT INTO line_probe(rowid, body) VALUES (?1, ?2)")?;
+            for (index, line) in body.lines().enumerate() {
+                insert.execute(params![index as i64 + 1, line])?;
+            }
+            Ok(())
+        })();
+        if let Err(err) = populate {
+            let _ = self
+                .connection
+                .execute_batch("ROLLBACK TO SAVEPOINT line_probe; RELEASE SAVEPOINT line_probe");
+            return Err(err);
+        }
+        self.connection
+            .execute_batch("RELEASE SAVEPOINT line_probe")?;
         let line = self
             .connection
-            .query_row(
+            .prepare_cached(
                 "SELECT rowid FROM line_probe WHERE line_probe MATCH ?1 ORDER BY rowid LIMIT 1",
-                params![any_term],
-                |row| row.get::<_, i64>(0),
-            )
-            .optional()
-            .map_err(|error| {
-                sqlite_diagnostic("read line probe", error, &database_path(self.config))
-            })?;
-        Ok(line.map(|rowid| rowid as usize))
+            )?
+            .query_row(params![fts_query], |row| row.get::<_, i64>(0))
+            .optional()?;
+        Ok(line.and_then(|rowid| usize::try_from(rowid).ok()))
     }
 }
 

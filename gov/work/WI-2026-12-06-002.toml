@@ -1,0 +1,61 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-06-002"
+title = "Fix pre-release code quality, SSOT, and performance issues"
+status = "done"
+created = "2026-12-06"
+refs = ["RFC-0002", "RFC-0011", "RFC-0001"]
+started = "2026-12-06"
+completed = "2026-12-06"
+
+[content]
+description = "Pre-release quality audit before 0.24.0 identified correctness bugs (unnecessary artifact reload on non-tags removals in edit/tags.rs, --no-default-features compile failure, check --fix skipping colon-followed bare IDs, rename ID-pattern SSOT drift and fragile signature resealing, init-skills --force reporting new files as updated, pass_record CRLF/option-injection edge cases, unsafe concurrent set_var in tests), SSOT/duplication issues (duplicate conformance.schema.json in src/assets, duplicated artifact loaders in edit/tags.rs, hand-rolled rollback in import.rs, dead fields and double traversal in apply.rs), and performance hotspots (uncached JSON Schema compilation and un-prepared/un-batched FTS line probing)."
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "ensure_removal_keeps_external_values skips loading artifacts for non-tags fields and propagates tag lookup errors"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "cargo check --no-default-features --all-targets compiles cleanly with zero warnings"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "check --fix wraps bare IDs followed by a colon unless part of a Clause ID"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "rename reuses artifact_kind ID grammar and updates RFC signatures structurally via toml_edit"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "init-skills --force reports newly created files as Created rather than Updated"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "pass_record strips CR on jj paths and guards git diff against leading-dash revisions"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "terminal_md tests avoid unsafe concurrent std::env::set_var"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "remove duplicate src/assets/conformance.schema.json, deduplicate edit/tags loaders, reuse with_file_transaction in import, and clean up apply.rs"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "cache compiled JSON Schema validators and optimize search query statement preparation and line probing"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]
