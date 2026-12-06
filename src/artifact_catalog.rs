@@ -205,28 +205,19 @@ fn list_records_on(
     connection: &Connection,
     kinds: &[ArtifactKind],
 ) -> DiagnosticResult<Vec<CatalogRecord>> {
-    let mut records = Vec::new();
-    let mut statement = connection
-        .prepare(
+    let query = || -> rusqlite::Result<Vec<CatalogRecord>> {
+        let mut records = Vec::new();
+        let mut statement = connection.prepare(
             "
             SELECT kind, id, path, mtime_ns, size, source_hash
             FROM artifact_catalog
             WHERE kind = ?1
             ORDER BY id
             ",
-        )
-        .map_err(|err| {
-            sqlite_diagnostic(
-                "prepare local artifact catalog listing",
-                err,
-                &index_db_path(config),
-            )
-        })?;
-
-    for kind in kinds {
-        let requested_kind = *kind;
-        let rows = statement
-            .query_map(params![kind.as_str()], |row| {
+        )?;
+        for kind in kinds {
+            let requested_kind = *kind;
+            let rows = statement.query_map(params![kind.as_str()], |row| {
                 let kind_value: String = row.get(0)?;
                 Ok(CatalogRecord {
                     kind: ArtifactKind::parse(&kind_value).unwrap_or(requested_kind),
@@ -236,27 +227,20 @@ fn list_records_on(
                     size: row.get(4)?,
                     source_hash: row.get(5)?,
                 })
-            })
-            .map_err(|err| {
-                sqlite_diagnostic(
-                    "read local artifact catalog listing",
-                    err,
-                    &index_db_path(config),
-                )
             })?;
-
-        for row in rows {
-            records.push(row.map_err(|err| {
-                sqlite_diagnostic(
-                    "decode local artifact catalog listing",
-                    err,
-                    &index_db_path(config),
-                )
-            })?);
+            for row in rows {
+                records.push(row?);
+            }
         }
-    }
-
-    Ok(records)
+        Ok(records)
+    };
+    query().map_err(|err| {
+        sqlite_diagnostic(
+            "read local artifact catalog listing",
+            err,
+            &index_db_path(config),
+        )
+    })
 }
 
 fn open_catalog(config: &Config) -> DiagnosticResult<Connection> {
@@ -360,53 +344,37 @@ fn refresh_kind_on(
     kind: ArtifactKind,
 ) -> DiagnosticResult<()> {
     let entries = scan_kind(config, kind)?;
-    connection
-        .execute(
+    let write = || -> rusqlite::Result<()> {
+        connection.execute(
             "DELETE FROM artifact_catalog WHERE kind = ?1",
             params![kind.as_str()],
-        )
-        .map_err(|err| {
-            sqlite_diagnostic(
-                "clear local artifact catalog entries",
-                err,
-                &index_db_path(config),
-            )
-        })?;
-
-    let mut insert = connection
-        .prepare(
+        )?;
+        let mut insert = connection.prepare(
             "
             INSERT OR REPLACE INTO artifact_catalog
                 (kind, id, path, mtime_ns, size, source_hash)
             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
             ",
-        )
-        .map_err(|err| {
-            sqlite_diagnostic(
-                "prepare local artifact catalog write",
-                err,
-                &index_db_path(config),
-            )
-        })?;
-    for entry in entries {
-        insert
-            .execute(params![
+        )?;
+        for entry in entries {
+            insert.execute(params![
                 kind.as_str(),
                 entry.id,
                 entry.path,
                 entry.mtime_ns,
                 entry.size,
                 entry.source_hash
-            ])
-            .map_err(|err| {
-                sqlite_diagnostic(
-                    "write local artifact catalog entry",
-                    err,
-                    &index_db_path(config),
-                )
-            })?;
-    }
-    Ok(())
+            ])?;
+        }
+        Ok(())
+    };
+    write().map_err(|err| {
+        sqlite_diagnostic(
+            "write local artifact catalog entry",
+            err,
+            &index_db_path(config),
+        )
+    })
 }
 
 fn lookup_path(

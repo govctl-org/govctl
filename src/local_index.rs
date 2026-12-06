@@ -42,12 +42,11 @@ pub(crate) fn open_database(
     })?;
     let connection =
         Connection::open(&path).map_err(|error| sqlite_diagnostic(action, error, &path))?;
-    connection
-        .busy_timeout(BUSY_TIMEOUT)
-        .map_err(|error| sqlite_diagnostic("configure local index lock wait", error, &path))?;
-    connection
-        .execute_batch("PRAGMA journal_mode = WAL;")
-        .map_err(|error| sqlite_diagnostic("configure local index database", error, &path))?;
+    (|| -> rusqlite::Result<()> {
+        connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.execute_batch("PRAGMA journal_mode = WAL;")
+    })()
+    .map_err(|error| sqlite_diagnostic("configure local index database", error, &path))?;
     Ok((connection, path))
 }
 
