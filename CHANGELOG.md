@@ -10,88 +10,112 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-06
+
+0.24.0 introduces project schema version 7 with faceted tags, tracker links,
+and external adapter `export`/`import`, adds transactional batch `govctl apply`,
+artifact renaming (`<resource> rename`), configurable `[check.severity]` and
+`govctl check --fix`, per-field BM25-ranked `govctl search`, composable
+`--evidence` pass records, full Windows test coverage, and a major TUI
+performance, visual, mouse, and wide-screen preview overhaul.
+
+**Upgrade note:** schema version 7 is backward-compatible with schema version 6.
+Existing schema 6 projects keep working without migrating. Run `govctl migrate`
+when you want to use faceted tags or tracker links; migration updates
+`gov/config.toml` and bundled schemas without modifying existing artifact files.
+Note also that `init-skills` now takes `--client <claude|codex|agents>` instead
+of `--format`, and artifact lookup in edit/get/show/lifecycle commands requires
+exact IDs rather than partial filename matches.
+
 ### Added
 
-- CI runs the full test suite on windows-latest (WI-2026-12-03-003)
-- facet tags are declared under [tags.facets], validated by check, and rejected with a migrate hint in schema version 6 projects (WI-2026-12-03-004)
-- tag new and tag delete manage facet values, and tag list shows them with usage counts (WI-2026-12-03-004)
-- adding a value of a single-value facet replaces the old value, and tags --remove <facet> removes every value (WI-2026-12-03-004)
-- values of one facet are alternatives in tag filters (WI-2026-12-03-004)
-- new accepts --tag on every taggable resource (WI-2026-12-03-004)
-- init writes a priority facet into new projects (WI-2026-12-03-004)
-- list --sort-by and --group-by, and status --group-by, by facet and by owner (WI-2026-12-03-004)
-- every artifact kind can carry links with url, kind, and optional label, validated by check and rejected in schema version 6 projects (WI-2026-12-03-005)
-- links --add, links[N].kind and links[N].label --set, and links --remove edit links, and show displays them (WI-2026-12-03-005)
-- govctl export -o json writes format_version 1 and every artifact's governed fields without writing files or taking the lock (WI-2026-12-03-005)
-- export fails and names every unloadable file (WI-2026-12-03-005)
-- a facet declaration may set managed_by to local or external, and check rejects any other value (WI-2026-12-03-006)
-- ordinary tag edits and new --tag fail for external facets with a message that the tracker manages them (WI-2026-12-03-006)
-- govctl external apply applies an adapter change file of external facet values and links all or nothing, with --dry-run (WI-2026-12-03-006)
-- external apply rejects an unsupported format_version, unknown artifacts, non-external facets, invalid values, and results that would not validate, without writing (WI-2026-12-03-006)
-- govctl apply reads a TOML or JSON batch file, or standard input with --format, validated by a bundled JSON Schema (WI-2026-12-04-001)
-- each operation runs an existing new, edit, or lifecycle command with its arguments by name, and later operations see earlier changes (WI-2026-12-04-001)
-- labels on new operations stand for the created IDs in later operations (WI-2026-12-04-001)
-- a failing operation or a validation error leaves governed files unchanged and is reported (WI-2026-12-04-001)
-- operations that would run verification guards are rejected (WI-2026-12-04-001)
-- --dry-run writes nothing, and -o json reports created labels and changed artifacts (WI-2026-12-04-001)
-- [check.severity] in gov/config.toml raises chosen warning codes to errors, and invalid keys or values are rejected (WI-2026-12-04-002)
-- govctl check --fix rewrites bare artifact IDs reported as W0112 into [[ID]] references, all or nothing, with --dry-run (WI-2026-12-04-002)
-- govctl verify GUARD... --work WI --record records only the selected guards, rejecting guards outside the effective set (WI-2026-12-05-001)
-- govctl work move WI done accepts repeated --evidence, satisfied when the records share work_id and revision, do not overlap, and together cover the effective guard set (WI-2026-12-05-001)
-- <resource> rename <id> [<new-id>] moves the artifact to its new ID and rewrites references in governed artifacts and configuration, all or nothing, with --dry-run (WI-2026-12-05-004)
-- without a new ID, RFCs, ADRs, and Work Items get the next ID as new would; invalid or taken IDs are rejected (WI-2026-12-05-004)
-- a reference in text that cannot be edited refuses the rename; source references are reported, not rewritten (WI-2026-12-05-004)
-- --client agents installs skills into .agents/skills and says no agents were installed (WI-2026-12-05-005)
-- ADR records the changelog virtual-view exception to the edit-ops SSOT with rationale and revisit trigger (WI-2026-12-06-001)
-- keyboard UX upgrades (global 0-9 view switch, detail g/G/Home/End/Space/b/[/], h/l navigation, search paging + field/line column) reflected in footer and help (WI-2026-12-06-004)
-- wide-screen live detail preview split pane on list views with automatic narrow-screen fallback and P toggle (WI-2026-12-06-004)
+- **Project schema version 7 — faceted tags**: declare ordered facets under
+  `[tags.facets]` (with `single = true` and `managed_by = "local" | "external"`),
+  manage values via `tag new`/`tag delete`/`tag list`, tag at creation with
+  `new --tag`, filter with per-facet OR semantics, and sort/group lists and
+  `status` via `--sort-by` / `--group-by`. New projects include a default
+  `priority` facet. (WI-2026-12-03-004, WI-2026-12-03-006)
+- **Tracker links, `export`, and `import`**: attach typed `links` (`url`,
+  `kind`, optional `label`) to any artifact; export governed state as versioned
+  JSON via `govctl export -o json`; apply external-facet and link change files
+  all-or-nothing with `govctl import <file> [--dry-run]`.
+  (WI-2026-12-03-005, WI-2026-12-03-006, WI-2026-12-05-002)
+- **Transactional batch `govctl apply`**: execute a TOML or JSON batch of
+  `new`, `edit`, and lifecycle commands atomically with cross-operation labels,
+  JSON Schema validation, `--dry-run`, and `-o json` reporting.
+  (WI-2026-12-04-001)
+- **Artifact renaming (`<resource> rename`)**: rename an RFC, ADR, Work Item,
+  Guard, or Conformance Case ID and rewrite governed references all-or-nothing
+  (with `--dry-run` and automatic next-ID allocation for RFC/ADR/Work).
+  (WI-2026-12-05-004)
+- **Configurable `[check.severity]` & `govctl check --fix`**: promote selected
+  warning codes to errors in `gov/config.toml`, and rewrite bare artifact IDs
+  (`W0112`) into `[[ID]]` references atomically with `--dry-run`.
+  (WI-2026-12-04-002)
+- **Composable guard evidence**: `govctl verify GUARD... --work WI --record`
+  records a selected guard subset, and `govctl work move WI done` accepts
+  repeated `--evidence` files covering the effective guard set.
+  (WI-2026-12-05-001)
+- **TUI wide-screen live preview, mouse support, and UX upgrades**: wide list
+  views (`>= 120` cols; `>= 150` for Search) display a live split-pane preview
+  (`P` toggles, `J`/`K` or hovered wheel scrolls); full mouse click support
+  (top Tab bar, dashboard index, list rows, click outside Help); global `0–9`
+  view switching, `R` hot reload, `[/]` sibling navigation, `g`/`G`/`Home`/`End`,
+  `Space`/`b`, `h`/`l`, and a Search `Match` (`field[index]:line`) column.
+  (WI-2026-12-06-004)
+- **Windows CI**: CI runs the full test suite on `windows-latest`.
+  (WI-2026-12-03-003)
 
 ### Changed
 
-- ADR lifecycle commands and edit, get, and show commands resolve an artifact argument only when it equals the artifact's ID (WI-2026-12-02-008)
-- work move accepts an exact Work Item ID or a path to a Work Item file, and no longer matches part of a file name (WI-2026-12-02-008)
-- one helper decides whether a directory entry is an artifact file (WI-2026-12-03-002)
-- displayed governance paths use / as the separator on every platform (WI-2026-12-03-003)
-- schema version 7 is current, and schema version 6 projects keep working without migrating (WI-2026-12-03-004)
-- govctl import replaces govctl external apply with the same contract and restrictions (WI-2026-12-05-002)
-- C-GLOBAL-COMMANDS lists export, import, claim, and tui (WI-2026-12-05-002)
-- init-skills takes --client <claude|codex|agents> instead of --format (WI-2026-12-05-005)
-- --client codex installs skills into .agents/skills and agents into .codex/agents, and reports a leftover .codex/skills (WI-2026-12-05-005)
-- a match in a list field element exposes the 0-based index and the field is the edit path of the artifact (WI-2026-12-05-006)
-- JSON output exposes kind, id, title, path, field, score, snippet plus index and line where applicable (WI-2026-12-05-006)
-- results are ordered by BM25-style relevance with exact-ID rows ahead and lexicographic ties, plain output deduplicates artifact IDs (WI-2026-12-05-006)
-- C-LIFECYCLE-VERBS specifies coherent changelog read access (bare = current entry, indexed = any entry, all members readable; writes bare-only) (WI-2026-12-06-001)
-- remove duplicate src/assets/conformance.schema.json, deduplicate edit/tags loaders, reuse with_file_transaction in import, and clean up apply.rs (WI-2026-12-06-002)
-- cache compiled JSON Schema validators and optimize search query statement preparation and line probing (WI-2026-12-06-002)
-- mark retired E0405/E0406 codes, fix misplaced lock.rs doc comment, and hoist SQL prepares outside kind loops (WI-2026-12-06-003)
-- TUI event loop is event-driven with event coalescing, resize handling, and mouse wheel support (zero idle redraw) (WI-2026-12-06-004)
-- detail views cache rendered ratatui Text and wrapped line counts per (view, width) so scrolling does not re-run markdown or syntax highlighting (WI-2026-12-06-004)
-- check diagnostics load asynchronously in the background after opening the TUI and R reloads project state (WI-2026-12-06-004)
+- **Per-field BM25-ranked `govctl search`**: returns per-field matches ordered
+  by BM25 relevance (exact-ID matches first), exposing `field` as the edit path
+  plus 0-based `index` and 1-based `line` in JSON output; plain output
+  deduplicates artifact IDs. (WI-2026-12-05-006)
+- **TUI performance & visuals**: replaced the 100ms redraw loop with a
+  dirty-flagged event-driven loop with bounded burst coalescing (0% idle CPU),
+  added per-`(view, width)` detail Markdown/wrapping cache, moved full check
+  diagnostics to a background thread (with spinner + `CHECKING` status), and
+  upgraded panels to rounded borders, wide Tab bar, facet tag coloring, and
+  Dashboard work distribution bar. (WI-2026-12-06-004)
+- **Exact ID resolution**: ADR lifecycle commands and `edit`/`get`/`show`
+  resolve artifacts only by exact ID; `work move` accepts only an exact Work
+  Item ID or file path. (WI-2026-12-02-008)
+- **`init-skills --client <claude|codex|agents>`**: replaced `--format` with
+  `--client`; `codex` installs skills to `.agents/skills` and agents to
+  `.codex/agents`, and `agents` installs skills only. (WI-2026-12-05-005)
+- **Coherent RFC changelog reads**: `changelog.version` and `changelog.date`
+  bare reads work consistently alongside indexed reads (writes remain bare-only).
+  (WI-2026-12-06-001)
+- **Performance**: cached compiled JSON Schema validators (13x faster debug
+  `govctl check`), hoisted SQLite statement prepares, and cached inline-ref
+  regex compilation. (WI-2026-12-06-002, WI-2026-12-06-003)
+- **Portable display paths**: governance paths render with `/` on all platforms.
+  (WI-2026-12-03-003)
 
 ### Removed
 
-- treating any hyphenated argument as a Work Item in edit commands (WI-2026-12-02-008)
+- Treating arbitrary hyphenated arguments as Work Items in `edit` commands.
+  (WI-2026-12-02-008)
 
 ### Fixed
 
-- when the first hard link of a migration rename fails because the file system does not support or allow hard links, govctl migrate reports that cause, states that it stopped before renaming the file, and names the remedies (WI-2026-12-03-001)
-- commands that scan artifact directories ignore files whose name begins with a dot, including AppleDouble `._*.toml` files (WI-2026-12-03-002)
-- the test suite passes on Windows (WI-2026-12-03-003)
-- guards run on Windows with the bash found on PATH, and a missing bash is reported as such (WI-2026-12-03-003)
-- on Windows, paths in diagnostic locations and status omit the extended-length `\\?\` prefix (WI-2026-12-03-003)
-- changelog.version and changelog.date bare reads work consistently with indexed reads; indexed writes remain rejected (WI-2026-12-06-001)
-- ensure_removal_keeps_external_values skips loading artifacts for non-tags fields and propagates tag lookup errors (WI-2026-12-06-002)
-- cargo check --no-default-features --all-targets compiles cleanly with zero warnings (WI-2026-12-06-002)
-- check --fix wraps bare IDs followed by a colon unless part of a Clause ID (WI-2026-12-06-002)
-- rename reuses artifact_kind ID grammar and updates RFC signatures structurally via toml_edit (WI-2026-12-06-002)
-- init-skills --force reports newly created files as Created rather than Updated (WI-2026-12-06-002)
-- pass_record strips CR on jj paths and guards git diff against leading-dash revisions (WI-2026-12-06-002)
-- terminal_md tests avoid unsafe concurrent std::env::set_var (WI-2026-12-06-002)
-- artifact_catalog reads file metadata through staging::metadata so newly staged batch artifacts work (WI-2026-12-06-003)
-- all project_root call sites reuse Config::project_root so relative gov_root never yields an empty path (WI-2026-12-06-003)
-- local_index::open_database sets busy_timeout and catalog/search schema init avoids writing meta when version already matches (WI-2026-12-06-003)
-- with_file_transaction restores raw bytes without requiring UTF-8 conversion (WI-2026-12-06-003)
-- terminate_guard_process_group skips sleep and SIGKILL when SIGTERM finds no remaining process group (WI-2026-12-06-003)
+- **Windows & cross-platform**: guards execute via `bash` on `PATH` with clear
+  missing-bash errors, Windows diagnostic/status paths strip `\\?\`, and
+  artifact scans ignore dotfiles including macOS AppleDouble `._*.toml`.
+  (WI-2026-12-03-002, WI-2026-12-03-003)
+- **Migration hard-link diagnostics**: when a filesystem rejects hard links
+  during schema migration rename, `govctl migrate` reports the exact cause,
+  confirms it stopped safely, and lists remedies. (WI-2026-12-03-001)
+- **Pre-release correctness & concurrency**: fixed `--no-default-features`
+  compilation, `check --fix` colon-suffixed bare IDs, `rename` ASCII ID grammar
+  and structural `toml_edit` resealing, `init-skills --force` Created/Updated
+  reporting, Windows CRLF and leading-dash revision handling in `pass_record`,
+  `staging::metadata` for batch-created artifacts in `artifact_catalog`,
+  relative `gov_root` resolution via `Config::project_root()`, SQLite
+  `busy_timeout` and read-only meta initialization, raw-byte transaction
+  rollback, and skipping unnecessary 25ms sleep/`SIGKILL` on already-exited
+  guard process groups. (WI-2026-12-06-002, WI-2026-12-06-003)
 
 ## [0.23.0] - 2026-12-02
 
