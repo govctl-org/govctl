@@ -5,89 +5,148 @@ use ratatui::{
     widgets::{Clear, Paragraph, Wrap},
 };
 
-pub(super) fn draw_overlay(frame: &mut Frame, app: &App) {
+pub(super) fn draw_overlay(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
-    let popup = centered_rect(70, 70, area);
-    frame.render_widget(Clear, popup);
-
     let title = "COMMAND MATRIX";
     let block = panel_block(title).border_style(Style::default().fg(Color::Cyan));
 
+    let section = |name: &'static str| {
+        Line::from(Span::styled(name, Style::default().fg(Color::Cyan).bold()))
+    };
+    let entry = |key_text: &'static str, desc: &'static str| {
+        Line::from(vec![
+            Span::raw("  "),
+            Span::styled(key_text, Style::default().fg(Color::Yellow).bold()),
+            Span::raw(desc),
+        ])
+    };
+
     let mut lines = vec![
-        Line::from("Global"),
-        Line::from("  ?      Toggle help"),
-        Line::from("  q      Quit"),
+        section("Global"),
+        entry(
+            "0-9",
+            "    Jump to Dashboard / primary views (or click top tabs)",
+        ),
+        entry("R", "      Reload project from disk"),
+        entry("?", "      Toggle help"),
+        entry("q", "      Quit"),
         Line::from(""),
     ];
 
     match app.view {
         View::Dashboard => {
-            lines.push(Line::from("Dashboard"));
-            lines.push(Line::from("  r      RFC list"));
-            lines.push(Line::from("  c      Clause list"));
-            lines.push(Line::from("  a      ADR list"));
-            lines.push(Line::from("  w      Work list"));
-            lines.push(Line::from("  g      Guard list"));
-            lines.push(Line::from("  x      Conformance Case list"));
-            lines.push(Line::from("  s      Search"));
-            lines.push(Line::from("  l      Loop list"));
-            lines.push(Line::from("  d      Diagnostics"));
-            lines.push(Line::from("  9      Releases"));
-            lines.push(Line::from("  t      Tags"));
+            lines.push(section("Dashboard"));
+            lines.push(entry("r", "      RFC list"));
+            lines.push(entry("c", "      Clause list"));
+            lines.push(entry("a", "      ADR list"));
+            lines.push(entry("w", "      Work list"));
+            lines.push(entry("g", "      Guard list"));
+            lines.push(entry("x", "      Conformance Case list"));
+            lines.push(entry("s", "      Search"));
+            lines.push(entry("l", "      Loop list"));
+            lines.push(entry("d", "      Diagnostics"));
+            lines.push(entry("9", "      Releases"));
+            lines.push(entry("t", "      Tags"));
         }
         view if view.is_standard_list() && view.selection_opens_detail() => {
-            lines.push(Line::from("List"));
-            lines.push(Line::from("  j/k    Move selection"));
-            lines.push(Line::from("  Enter  View detail"));
-            lines.push(Line::from("  g/G    Top/Bottom"));
-            lines.push(Line::from("  /      Filter"));
-            lines.push(Line::from("  n/p    Next/Prev match (when filtered)"));
-            lines.push(Line::from("  Esc    Back (or clear filter in filter mode)"));
+            lines.push(section("List"));
+            lines.push(entry(
+                "j/k",
+                "    Move selection (or mouse wheel / click row)",
+            ));
+            lines.push(entry(
+                "Enter",
+                "  View detail (or l/Right / click selected row)",
+            ));
+            lines.push(entry("P", "      Toggle wide-screen preview pane"));
+            lines.push(entry(
+                "J/K",
+                "    Scroll preview pane (or wheel over preview)",
+            ));
+            lines.push(entry("g/G", "    Top/Bottom (Home/End)"));
+            lines.push(entry("/", "      Filter"));
+            lines.push(entry("n/p", "    Next/Prev match (when filtered)"));
+            lines.push(entry(
+                "Esc",
+                "    Back (or h/Left; clear filter in filter mode)",
+            ));
         }
         view if view.is_standard_list() => {
-            lines.push(Line::from("List"));
-            lines.push(Line::from("  j/k    Move selection"));
-            lines.push(Line::from("  g/G    Top/Bottom"));
-            lines.push(Line::from("  /      Filter"));
-            lines.push(Line::from("  n/p    Next/Prev match (when filtered)"));
-            lines.push(Line::from("  Esc    Back (or clear filter in filter mode)"));
+            lines.push(section("List"));
+            lines.push(entry("j/k", "    Move selection"));
+            lines.push(entry("g/G", "    Top/Bottom (Home/End)"));
+            lines.push(entry("/", "      Filter"));
+            lines.push(entry("n/p", "    Next/Prev match (when filtered)"));
+            lines.push(entry(
+                "Esc",
+                "    Back (or h/Left; clear filter in filter mode)",
+            ));
         }
         View::Search => {
-            lines.push(Line::from("Search"));
-            lines.push(Line::from("  e or / Edit query"));
-            lines.push(Line::from("  Enter  View selected result"));
-            lines.push(Line::from("  j/k    Move selection"));
-            lines.push(Line::from("  Esc    Back"));
+            lines.push(section("Search"));
+            lines.push(entry("e or /", " Edit query"));
+            lines.push(entry("Enter", "  View selected result (or l/Right)"));
+            lines.push(entry("P", "      Toggle wide-screen preview pane"));
+            lines.push(entry(
+                "J/K",
+                "    Scroll preview pane (or wheel over preview)",
+            ));
+            lines.push(entry("j/k", "    Move selection (^d/^u PgDn/Up)"));
+            lines.push(entry("Esc", "    Back (or h/Left)"));
         }
         View::LoopDetail(_) => {
-            lines.push(Line::from("Loop DAG"));
-            lines.push(Line::from("  j/k    Select work item"));
-            lines.push(Line::from("  Esc    Back"));
+            lines.push(section("Loop DAG"));
+            lines.push(entry("j/k", "    Select work item"));
+            lines.push(entry("Esc", "    Back (or h/Left)"));
         }
         View::RfcDetail(_) => {
-            lines.push(Line::from("RFC Detail"));
-            lines.push(Line::from("  j/k    Move clause selection"));
-            lines.push(Line::from("  Enter  View clause"));
-            lines.push(Line::from("  Esc    Back"));
+            lines.push(section("RFC Detail"));
+            lines.push(entry("j/k", "    Move clause selection"));
+            lines.push(entry("Enter", "  View clause (or l/Right)"));
+            lines.push(entry("[/]", "    Previous/Next RFC"));
+            lines.push(entry("Esc", "    Back (or h/Left)"));
         }
         View::AdrDetail(_)
         | View::WorkDetail(_)
         | View::GuardDetail(_)
         | View::ConformanceDetail(_)
         | View::ClauseDetail(_, _) => {
-            lines.push(Line::from("Detail"));
-            lines.push(Line::from("  j/k      Scroll line"));
-            lines.push(Line::from("  Ctrl+d/u Half-page"));
-            lines.push(Line::from("  PgDn/Up  Full page"));
-            lines.push(Line::from("  Esc      Back"));
+            lines.push(section("Detail"));
+            lines.push(entry("j/k", "      Scroll line (or mouse wheel)"));
+            lines.push(entry("g/G", "      Top/Bottom (Home/End)"));
+            lines.push(entry("Ctrl+d/u", " Half-page"));
+            lines.push(entry("Space/b", "  Full page (PgDn/Up)"));
+            lines.push(entry("[/]", "      Previous/Next sibling artifact"));
+            lines.push(entry("Esc", "      Back (or h/Left)"));
         }
         _ => unreachable!("every view has a declared help group"),
     }
 
+    // Size popup to fit all wrapped lines (including 2 border rows) on 80x24 terminals.
+    let popup_width = area.width.saturating_sub(4).min(72).max(20.min(area.width));
+    let inner_width = popup_width.saturating_sub(2);
+    let wrapped_rows = super::wrapped_line_count(&lines, inner_width) as u16;
+    let desired_height = wrapped_rows.saturating_add(2);
+    let popup = centered_sized_rect(popup_width, desired_height, area);
+    app.layout.help_popup = Some(popup);
+    frame.render_widget(Clear, popup);
     let content = Paragraph::new(lines).block(block).wrap(Wrap { trim: true });
     frame.render_widget(content, popup);
 }
 
+fn centered_sized_rect(width: u16, height: u16, area: Rect) -> Rect {
+    // Keep header (3 rows) and footer (3 rows) unobstructed when space permits.
+    let vertical_margin = if area.height >= 12 { 6 } else { 2 };
+    let clamped_h = height
+        .min(area.height.saturating_sub(vertical_margin))
+        .max(6.min(area.height));
+    let clamped_w = width.min(area.width);
+    let top_pad = area.height.saturating_sub(clamped_h) / 2;
+    let left_pad = area.width.saturating_sub(clamped_w) / 2;
+    Rect::new(area.x + left_pad, area.y + top_pad, clamped_w, clamped_h)
+}
+
+#[cfg(test)]
 fn centered_rect(percent_x: u16, percent_y: u16, area: Rect) -> Rect {
     let vertical = Layout::default()
         .direction(Direction::Vertical)

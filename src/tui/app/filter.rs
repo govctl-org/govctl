@@ -41,6 +41,8 @@ impl App {
     // Implements [[RFC-0007:C-COCKPIT-VIEWS]]: cached list indices follow view data.
     pub(super) fn invalidate_indices(&mut self) {
         self.indices_dirty = true;
+        // Displayed row positions no longer correspond to the updated list indices.
+        self.layout.list_body = None;
     }
 
     fn recompute_indices(&mut self) {

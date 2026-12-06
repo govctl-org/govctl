@@ -13,6 +13,7 @@ use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLevel, DiagnosticResult};
 use crate::load::load_project_with_warnings;
 use crossterm::{
+    event::{DisableMouseCapture, EnableMouseCapture},
     execute,
     terminal::{EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode},
 };
@@ -52,27 +53,50 @@ pub fn run(config: &Config) -> DiagnosticResult<()> {
     // Setup terminal
     enable_raw_mode().map_err(|err| terminal_error("enable raw mode", err))?;
     let mut stdout = std::io::stdout();
-    execute!(stdout, EnterAlternateScreen)
-        .map_err(|err| terminal_error("enter alternate screen", err))?;
+    if let Err(err) = execute!(stdout, EnterAlternateScreen, EnableMouseCapture) {
+        let _ = execute!(stdout, LeaveAlternateScreen, DisableMouseCapture);
+        let _ = disable_raw_mode();
+        return Err(terminal_error("enter alternate screen", err));
+    }
     let backend = CrosstermBackend::new(stdout);
-    let mut terminal =
-        Terminal::new(backend).map_err(|err| terminal_error("initialize terminal", err))?;
+    let mut terminal = match Terminal::new(backend) {
+        Ok(terminal) => terminal,
+        Err(err) => {
+            let _ = disable_raw_mode();
+            let _ = execute!(std::io::stdout(), LeaveAlternateScreen, DisableMouseCapture);
+            return Err(terminal_error("initialize terminal", err));
+        }
+    };
 
-    // Create app state
-    let mut app = App::with_project(config.clone(), index);
+    // Create app state immediately with fast supplement; run full check
+    // diagnostics asynchronously so startup does not block.
+    let mut app = App::with_project_fast(config.clone(), index);
+    let diagnostics_rx = data::spawn_diagnostics_loader(config.clone());
 
     // Run event loop
-    let result = event::run_event_loop(&mut terminal, &mut app);
+    let result = event::run_event_loop(&mut terminal, &mut app, Some(diagnostics_rx));
 
-    // Restore terminal
-    disable_raw_mode().map_err(|err| terminal_error("disable raw mode", err))?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)
-        .map_err(|err| terminal_error("leave alternate screen", err))?;
-    terminal
-        .show_cursor()
-        .map_err(|err| terminal_error("show cursor", err))?;
+    // Restore terminal regardless of event loop outcome; retain first cleanup error.
+    let mut restore_error: Option<Diagnostic> = None;
+    if let Err(err) = disable_raw_mode() {
+        restore_error.get_or_insert_with(|| terminal_error("disable raw mode", err));
+    }
+    if let Err(err) = execute!(
+        terminal.backend_mut(),
+        LeaveAlternateScreen,
+        DisableMouseCapture
+    ) {
+        restore_error.get_or_insert_with(|| terminal_error("leave alternate screen", err));
+    }
+    if let Err(err) = terminal.show_cursor() {
+        restore_error.get_or_insert_with(|| terminal_error("show cursor", err));
+    }
 
-    result
+    match (result, restore_error) {
+        (Err(loop_err), _) => Err(loop_err),
+        (Ok(()), Some(err)) => Err(err),
+        (Ok(()), None) => Ok(()),
+    }
 }
 
 #[cfg(test)]

@@ -1,11 +1,61 @@
 //! Application state for TUI.
 
-use super::data::{TuiLoopEntry, TuiSupplement, load_supplement};
+#[cfg(test)]
+use super::data::load_supplement;
+use super::data::{DiagnosticsUpdate, TuiLoopEntry, TuiSupplement, load_fast_supplement};
 use crate::cmd::search::SearchResult;
 use crate::config::Config;
 use crate::diagnostic::Diagnostic;
 use crate::model::ProjectIndex;
+use ratatui::layout::Rect;
+use ratatui::text::Text;
 use ratatui::widgets::{ListState, TableState};
+
+/// Interactive regions captured during rendering for mouse hit-testing.
+/// Pure in-memory geometry per [[RFC-0007:C-RESPONSIBILITY-BOUNDARIES]].
+#[derive(Debug, Default, Clone)]
+pub(crate) struct LayoutRegions {
+    pub(crate) tabs: Vec<(Rect, View)>,
+    pub(crate) list_body: Option<Rect>,
+    pub(crate) list_scroll_offset: usize,
+    pub(crate) preview_area: Option<Rect>,
+    pub(crate) dashboard_targets: Vec<(Rect, View)>,
+    pub(crate) help_popup: Option<Rect>,
+}
+
+impl LayoutRegions {
+    pub(crate) fn clear(&mut self) {
+        self.tabs.clear();
+        self.list_body = None;
+        self.list_scroll_offset = 0;
+        self.preview_area = None;
+        self.dashboard_targets.clear();
+        self.help_popup = None;
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct DetailCacheKey {
+    view: View,
+    width: u16,
+    generation: u64,
+}
+
+struct DetailCache {
+    key: DetailCacheKey,
+    text: Text<'static>,
+    total_lines: usize,
+}
+
+enum DetailTargetId {
+    Rfc(String),
+    Clause(String, String),
+    Adr(String),
+    Work(String),
+    Guard(String),
+    Conformance(String),
+    Loop(String),
+}
 
 mod filter;
 mod navigation;
@@ -149,6 +199,8 @@ pub struct App {
     pub clause_list_state: ListState,
     /// Scroll offset for detail views
     pub scroll: u16,
+    /// Maximum valid scroll offset for the current detail view (updated on render)
+    pub(crate) detail_max_scroll: u16,
     /// Visible content height (set during draw, used for page-scroll)
     pub content_height: u16,
     /// Active filter query for list views
@@ -168,6 +220,26 @@ pub struct App {
     pub search_skipped: Vec<Diagnostic>,
     /// Whether filter input mode is active
     pub filter_mode: bool,
+    /// Show live detail preview pane on wide list views
+    pub preview_enabled: bool,
+    /// Scroll offset for the live preview pane
+    pub preview_scroll: u16,
+    /// Maximum valid scroll offset for the live preview pane (updated on render)
+    pub(crate) preview_max_scroll: u16,
+    /// Identity of the last artifact previewed, so target changes reset preview_scroll
+    pub(crate) preview_target: Option<View>,
+    /// Whether background check diagnostics are still loading
+    pub diagnostics_loading: bool,
+    /// Animation tick for the loading spinner (advances only while loading)
+    pub spinner_tick: usize,
+    /// Interactive layout geometry captured by the last rendered frame
+    pub(crate) layout: LayoutRegions,
+    /// Set by key dispatch (`R`) for the terminal loop to reload project data
+    pub needs_reload: bool,
+    /// Monotonic generation bumped on reload to invalidate rendered detail cache
+    reload_generation: u64,
+    /// Cached rendered detail text for the active detail or preview view
+    detail_cache: Option<DetailCache>,
     /// Show help overlay
     pub show_help: bool,
     /// Should quit
@@ -197,6 +269,7 @@ impl App {
             table_state: TableState::default().with_selected(Some(0)),
             clause_list_state: ListState::default().with_selected(Some(0)),
             scroll: 0,
+            detail_max_scroll: u16::MAX,
             content_height: 0,
             filter_query: String::new(),
             cached_indices: Vec::new(),
@@ -207,17 +280,412 @@ impl App {
             search_error: None,
             search_skipped: Vec::new(),
             filter_mode: false,
+            preview_enabled: true,
+            preview_scroll: 0,
+            preview_max_scroll: u16::MAX,
+            preview_target: None,
+            diagnostics_loading: false,
+            spinner_tick: 0,
+            layout: LayoutRegions::default(),
+            needs_reload: false,
+            reload_generation: 0,
+            detail_cache: None,
             show_help: false,
             should_quit: false,
         }
     }
 
+    #[cfg(test)]
     pub fn with_project(config: Config, index: ProjectIndex) -> Self {
         let mut app = Self::new(index);
         let supplement = load_supplement(&config, &app.index);
         app.config = config;
         app.supplement = supplement;
         app
+    }
+
+    /// Create app immediately without blocking on full check diagnostics.
+    pub fn with_project_fast(config: Config, index: ProjectIndex) -> Self {
+        let mut app = Self::new(index);
+        let supplement = load_fast_supplement(&config, &app.index);
+        app.config = config;
+        app.supplement = supplement;
+        app.diagnostics_loading = true;
+        app
+    }
+
+    /// Apply diagnostics produced by the background check worker.
+    pub fn apply_diagnostics(&mut self, update: DiagnosticsUpdate) {
+        self.supplement.diagnostics = update.diagnostics;
+        self.supplement.check_summary = update.summary;
+        self.diagnostics_loading = false;
+        if self.view == View::DiagnosticList {
+            self.invalidate_indices();
+            self.ensure_selection_in_bounds();
+        }
+    }
+
+    /// Request a project reload from disk (executed by the terminal loop).
+    pub fn request_reload(&mut self) {
+        self.needs_reload = true;
+    }
+
+    /// Replace loaded project state after a reload while preserving detail targets by ID.
+    pub fn apply_reload(&mut self, mut index: ProjectIndex, supplement: TuiSupplement) {
+        index.rfcs.sort_by(|a, b| a.rfc.rfc_id.cmp(&b.rfc.rfc_id));
+        index.adrs.sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
+        index
+            .work_items
+            .sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
+        index
+            .conformance_cases
+            .sort_by(|a, b| a.meta().id.cmp(&b.meta().id));
+
+        let saved_target = self.detail_target_id();
+
+        self.index = index;
+        self.supplement = supplement;
+        self.diagnostics_loading = true;
+        self.needs_reload = false;
+        self.reload_generation = self.reload_generation.wrapping_add(1);
+        self.detail_cache = None;
+        self.detail_max_scroll = u16::MAX;
+        self.preview_scroll = 0;
+        self.preview_max_scroll = u16::MAX;
+        self.preview_target = None;
+        // Drop stale search results that may reference removed artifacts while
+        // preserving the user's query text; reload_project re-runs the query.
+        self.search_results.clear();
+        self.search_error = None;
+        self.search_skipped.clear();
+
+        if let Some(target_id) = saved_target {
+            let resolved = self.resolve_detail_target_id(&target_id);
+            if resolved != self.view {
+                self.view = resolved;
+                self.scroll = 0;
+            }
+        }
+        while !self.is_view_valid() {
+            self.view = self.view.parent().unwrap_or(View::Dashboard);
+            self.scroll = 0;
+            self.detail_max_scroll = u16::MAX;
+        }
+        self.invalidate_indices();
+        if self.view.is_list() {
+            self.ensure_selection_in_bounds();
+        }
+    }
+
+    fn detail_target_id(&self) -> Option<DetailTargetId> {
+        match self.view {
+            View::RfcDetail(idx) => self
+                .index
+                .rfcs
+                .get(idx)
+                .map(|rfc| DetailTargetId::Rfc(rfc.rfc.rfc_id.clone())),
+            View::ClauseDetail(rfc_idx, clause_idx) => {
+                self.index.rfcs.get(rfc_idx).and_then(|rfc| {
+                    rfc.clauses.get(clause_idx).map(|clause| {
+                        DetailTargetId::Clause(
+                            rfc.rfc.rfc_id.clone(),
+                            clause.spec.clause_id.clone(),
+                        )
+                    })
+                })
+            }
+            View::AdrDetail(idx) => self
+                .index
+                .adrs
+                .get(idx)
+                .map(|adr| DetailTargetId::Adr(adr.meta().id.clone())),
+            View::WorkDetail(idx) => self
+                .index
+                .work_items
+                .get(idx)
+                .map(|item| DetailTargetId::Work(item.meta().id.clone())),
+            View::GuardDetail(idx) => self
+                .supplement
+                .guards
+                .get(idx)
+                .map(|guard| DetailTargetId::Guard(guard.meta().id.clone())),
+            View::ConformanceDetail(idx) => self
+                .index
+                .conformance_cases
+                .get(idx)
+                .map(|case| DetailTargetId::Conformance(case.meta().id.clone())),
+            View::LoopDetail(idx) => self
+                .supplement
+                .loops
+                .get(idx)
+                .map(|entry| DetailTargetId::Loop(entry.id.clone())),
+            _ => None,
+        }
+    }
+
+    fn resolve_detail_target_id(&self, target: &DetailTargetId) -> View {
+        match target {
+            DetailTargetId::Rfc(id) => self
+                .index
+                .rfcs
+                .iter()
+                .position(|rfc| rfc.rfc.rfc_id == *id)
+                .map_or(View::RfcList, View::RfcDetail),
+            DetailTargetId::Clause(rfc_id, clause_id) => {
+                let Some(rfc_idx) = self
+                    .index
+                    .rfcs
+                    .iter()
+                    .position(|rfc| rfc.rfc.rfc_id == *rfc_id)
+                else {
+                    return View::RfcList;
+                };
+                self.index.rfcs[rfc_idx]
+                    .clauses
+                    .iter()
+                    .position(|clause| clause.spec.clause_id == *clause_id)
+                    .map_or(View::RfcDetail(rfc_idx), |clause_idx| {
+                        View::ClauseDetail(rfc_idx, clause_idx)
+                    })
+            }
+            DetailTargetId::Adr(id) => self
+                .index
+                .adrs
+                .iter()
+                .position(|adr| adr.meta().id == *id)
+                .map_or(View::AdrList, View::AdrDetail),
+            DetailTargetId::Work(id) => self
+                .index
+                .work_items
+                .iter()
+                .position(|item| item.meta().id == *id)
+                .map_or(View::WorkList, View::WorkDetail),
+            DetailTargetId::Guard(id) => self
+                .supplement
+                .guards
+                .iter()
+                .position(|guard| guard.meta().id == *id)
+                .map_or(View::GuardList, View::GuardDetail),
+            DetailTargetId::Conformance(id) => self
+                .index
+                .conformance_cases
+                .iter()
+                .position(|case| case.meta().id == *id)
+                .map_or(View::ConformanceList, View::ConformanceDetail),
+            DetailTargetId::Loop(id) => self
+                .supplement
+                .loops
+                .iter()
+                .position(|entry| entry.id == *id)
+                .map_or(View::LoopList, View::LoopDetail),
+        }
+    }
+
+    fn is_view_valid(&self) -> bool {
+        match self.view {
+            View::RfcDetail(idx) => idx < self.index.rfcs.len(),
+            View::ClauseDetail(rfc_idx, clause_idx) => self
+                .index
+                .rfcs
+                .get(rfc_idx)
+                .is_some_and(|rfc| clause_idx < rfc.clauses.len()),
+            View::AdrDetail(idx) => idx < self.index.adrs.len(),
+            View::WorkDetail(idx) => idx < self.index.work_items.len(),
+            View::GuardDetail(idx) => idx < self.supplement.guards.len(),
+            View::ConformanceDetail(idx) => idx < self.index.conformance_cases.len(),
+            View::LoopDetail(idx) => idx < self.supplement.loops.len(),
+            _ => true,
+        }
+    }
+
+    /// Apply diagnostics produced when reloading the project from disk fails.
+    pub fn apply_reload_error(&mut self, diagnostics: Vec<Diagnostic>) {
+        self.needs_reload = false;
+        self.diagnostics_loading = false;
+        self.supplement.diagnostics = diagnostics;
+        self.invalidate_indices();
+        if self.view.is_list() {
+            self.ensure_selection_in_bounds();
+        }
+    }
+
+    pub fn toggle_preview(&mut self) {
+        self.preview_enabled = !self.preview_enabled;
+        self.preview_scroll = 0;
+    }
+
+    /// Look up the cached rendered markdown `Text` for `(view, width)`.
+    pub(crate) fn cached_detail_get(
+        &self,
+        view: View,
+        width: u16,
+    ) -> Option<(&Text<'static>, usize)> {
+        let key = DetailCacheKey {
+            view,
+            width,
+            generation: self.reload_generation,
+        };
+        self.detail_cache
+            .as_ref()
+            .filter(|cache| cache.key == key)
+            .map(|cache| (&cache.text, cache.total_lines))
+    }
+
+    /// Store rendered markdown `Text` for `(view, width)` in the detail cache.
+    pub(crate) fn cached_detail_store(
+        &mut self,
+        view: View,
+        width: u16,
+        text: Text<'static>,
+        total_lines: usize,
+    ) {
+        self.detail_cache = Some(DetailCache {
+            key: DetailCacheKey {
+                view,
+                width,
+                generation: self.reload_generation,
+            },
+            text,
+            total_lines,
+        });
+    }
+
+    /// Resolve the detail `View` corresponding to a search result, if supported.
+    pub(crate) fn search_result_target(&self, result_idx: usize) -> Option<View> {
+        let result = self.search_results.get(result_idx)?;
+        match result.kind.as_str() {
+            "rfc" => self
+                .index
+                .rfcs
+                .iter()
+                .position(|rfc| rfc.rfc.rfc_id == result.id)
+                .map(View::RfcDetail),
+            "clause" => self
+                .index
+                .rfcs
+                .iter()
+                .enumerate()
+                .find_map(|(rfc_idx, rfc)| {
+                    rfc.clauses
+                        .iter()
+                        .position(|clause| {
+                            format!("{}:{}", rfc.rfc.rfc_id, clause.spec.clause_id) == result.id
+                        })
+                        .map(|clause_idx| View::ClauseDetail(rfc_idx, clause_idx))
+                }),
+            "adr" => self
+                .index
+                .adrs
+                .iter()
+                .position(|adr| adr.meta().id == result.id)
+                .map(View::AdrDetail),
+            "work" => self
+                .index
+                .work_items
+                .iter()
+                .position(|item| item.meta().id == result.id)
+                .map(View::WorkDetail),
+            "guard" => self
+                .supplement
+                .guards
+                .iter()
+                .position(|guard| guard.meta().id == result.id)
+                .map(View::GuardDetail),
+            "conformance" => self
+                .index
+                .conformance_cases
+                .iter()
+                .position(|case| case.meta().id == result.id)
+                .map(View::ConformanceDetail),
+            _ => None,
+        }
+    }
+
+    /// Resolve the detail `View` corresponding to a diagnostic target, if supported.
+    pub(crate) fn diagnostic_target_view(&self, diagnostic_idx: usize) -> Option<View> {
+        let diagnostic = self.supplement.diagnostics.get(diagnostic_idx)?;
+        let file = diagnostic.file.as_str();
+        self.index
+            .rfcs
+            .iter()
+            .enumerate()
+            .find(|(_, rfc)| file == self.config.display_string(&rfc.path))
+            .map(|(idx, _)| View::RfcDetail(idx))
+            .or_else(|| {
+                self.index
+                    .rfcs
+                    .iter()
+                    .enumerate()
+                    .find_map(|(rfc_idx, rfc)| {
+                        rfc.clauses
+                            .iter()
+                            .enumerate()
+                            .find(|(_, clause)| file == self.config.display_string(&clause.path))
+                            .map(|(clause_idx, _)| View::ClauseDetail(rfc_idx, clause_idx))
+                    })
+            })
+            .or_else(|| {
+                self.index
+                    .adrs
+                    .iter()
+                    .enumerate()
+                    .find(|(_, adr)| file == self.config.display_string(&adr.path))
+                    .map(|(idx, _)| View::AdrDetail(idx))
+            })
+            .or_else(|| {
+                self.index
+                    .work_items
+                    .iter()
+                    .enumerate()
+                    .find(|(_, item)| file == self.config.display_string(&item.path))
+                    .map(|(idx, _)| View::WorkDetail(idx))
+            })
+            .or_else(|| {
+                self.supplement
+                    .guards
+                    .iter()
+                    .enumerate()
+                    .find(|(_, guard)| file == self.config.display_string(&guard.path))
+                    .map(|(idx, _)| View::GuardDetail(idx))
+            })
+            .or_else(|| {
+                self.index
+                    .conformance_cases
+                    .iter()
+                    .enumerate()
+                    .find(|(_, case)| file == self.config.display_string(&case.path))
+                    .map(|(idx, _)| View::ConformanceDetail(idx))
+            })
+    }
+
+    /// Detail view for the currently selected item in a list view (used for live preview).
+    pub(crate) fn selected_preview_target(&mut self) -> Option<View> {
+        let indices = self.list_indices();
+        let real_idx = *indices.get(self.selected)?;
+        match self.view {
+            View::RfcList => Some(View::RfcDetail(real_idx)),
+            View::ClauseList => self.supplement.clauses.get(real_idx).and_then(|entry| {
+                self.index
+                    .rfcs
+                    .iter()
+                    .position(|rfc| rfc.rfc.rfc_id == entry.rfc_id)
+                    .and_then(|rfc_idx| {
+                        self.index.rfcs[rfc_idx]
+                            .clauses
+                            .iter()
+                            .position(|clause| clause.spec.clause_id == entry.clause.spec.clause_id)
+                            .map(|clause_idx| View::ClauseDetail(rfc_idx, clause_idx))
+                    })
+            }),
+            View::AdrList => Some(View::AdrDetail(real_idx)),
+            View::WorkList => Some(View::WorkDetail(real_idx)),
+            View::GuardList => Some(View::GuardDetail(real_idx)),
+            View::ConformanceList => Some(View::ConformanceDetail(real_idx)),
+            View::LoopList => Some(View::LoopDetail(real_idx)),
+            View::Search => self.search_result_target(real_idx),
+            View::DiagnosticList => self.diagnostic_target_view(real_idx),
+            _ => None,
+        }
     }
 
     pub fn loop_entries(&self) -> &[TuiLoopEntry] {
@@ -298,130 +766,24 @@ impl App {
     }
 
     pub fn enter_search_result_at(&mut self, result_idx: usize) {
-        let Some(result) = self.search_results.get(result_idx).cloned() else {
-            return;
-        };
-        self.view = match result.kind.as_str() {
-            "rfc" => self
-                .index
-                .rfcs
-                .iter()
-                .position(|rfc| rfc.rfc.rfc_id == result.id)
-                .map(|idx| {
-                    self.clause_list_state = ListState::default().with_selected(Some(0));
-                    View::RfcDetail(idx)
-                })
-                .unwrap_or(View::Search),
-            "clause" => self
-                .index
-                .rfcs
-                .iter()
-                .enumerate()
-                .find_map(|(rfc_idx, rfc)| {
-                    rfc.clauses
-                        .iter()
-                        .position(|clause| {
-                            format!("{}:{}", rfc.rfc.rfc_id, clause.spec.clause_id) == result.id
-                        })
-                        .map(|clause_idx| View::ClauseDetail(rfc_idx, clause_idx))
-                })
-                .unwrap_or(View::Search),
-            "adr" => self
-                .index
-                .adrs
-                .iter()
-                .position(|adr| adr.meta().id == result.id)
-                .map(View::AdrDetail)
-                .unwrap_or(View::Search),
-            "work" => self
-                .index
-                .work_items
-                .iter()
-                .position(|item| item.meta().id == result.id)
-                .map(View::WorkDetail)
-                .unwrap_or(View::Search),
-            "guard" => self
-                .supplement
-                .guards
-                .iter()
-                .position(|guard| guard.meta().id == result.id)
-                .map(View::GuardDetail)
-                .unwrap_or(View::Search),
-            "conformance" => self
-                .index
-                .conformance_cases
-                .iter()
-                .position(|case| case.meta().id == result.id)
-                .map(View::ConformanceDetail)
-                .unwrap_or(View::Search),
-            _ => View::Search,
-        };
-        self.scroll = 0;
-    }
-
-    pub fn enter_diagnostic_target_at(&mut self, diagnostic_idx: usize) {
-        let Some(diagnostic) = self.supplement.diagnostics.get(diagnostic_idx) else {
-            return;
-        };
-        let file = diagnostic.file.as_str();
-        let target = self
-            .index
-            .rfcs
-            .iter()
-            .enumerate()
-            .find(|(_, rfc)| file == self.config.display_string(&rfc.path))
-            .map(|(idx, _)| View::RfcDetail(idx))
-            .or_else(|| {
-                self.index
-                    .rfcs
-                    .iter()
-                    .enumerate()
-                    .find_map(|(rfc_idx, rfc)| {
-                        rfc.clauses
-                            .iter()
-                            .enumerate()
-                            .find(|(_, clause)| file == self.config.display_string(&clause.path))
-                            .map(|(clause_idx, _)| View::ClauseDetail(rfc_idx, clause_idx))
-                    })
-            })
-            .or_else(|| {
-                self.index
-                    .adrs
-                    .iter()
-                    .enumerate()
-                    .find(|(_, adr)| file == self.config.display_string(&adr.path))
-                    .map(|(idx, _)| View::AdrDetail(idx))
-            })
-            .or_else(|| {
-                self.index
-                    .work_items
-                    .iter()
-                    .enumerate()
-                    .find(|(_, item)| file == self.config.display_string(&item.path))
-                    .map(|(idx, _)| View::WorkDetail(idx))
-            })
-            .or_else(|| {
-                self.supplement
-                    .guards
-                    .iter()
-                    .enumerate()
-                    .find(|(_, guard)| file == self.config.display_string(&guard.path))
-                    .map(|(idx, _)| View::GuardDetail(idx))
-            })
-            .or_else(|| {
-                self.index
-                    .conformance_cases
-                    .iter()
-                    .enumerate()
-                    .find(|(_, case)| file == self.config.display_string(&case.path))
-                    .map(|(idx, _)| View::ConformanceDetail(idx))
-            });
-        if let Some(view) = target {
+        if let Some(view) = self.search_result_target(result_idx) {
             if matches!(view, View::RfcDetail(_)) {
                 self.clause_list_state = ListState::default().with_selected(Some(0));
             }
             self.view = view;
             self.scroll = 0;
+            self.detail_max_scroll = u16::MAX;
+        }
+    }
+
+    pub fn enter_diagnostic_target_at(&mut self, diagnostic_idx: usize) {
+        if let Some(view) = self.diagnostic_target_view(diagnostic_idx) {
+            if matches!(view, View::RfcDetail(_)) {
+                self.clause_list_state = ListState::default().with_selected(Some(0));
+            }
+            self.view = view;
+            self.scroll = 0;
+            self.detail_max_scroll = u16::MAX;
         }
     }
 }

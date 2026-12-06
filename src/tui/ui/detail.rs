@@ -1,4 +1,4 @@
-use super::super::app::App;
+use super::super::app::{App, View};
 use super::{
     components::{ClauseListRow, SelectableList, StatusText},
     panel_block, phase_style, wrapped_line_count,
@@ -8,7 +8,9 @@ use crate::render::RenderProjection;
 use crate::tui::dag::dag_lines;
 use ratatui::{
     prelude::*,
-    widgets::{List, ListItem, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState, Wrap},
+    widgets::{
+        List, ListItem, ListState, Paragraph, Scrollbar, ScrollbarOrientation, ScrollbarState, Wrap,
+    },
 };
 use std::borrow::Cow;
 
@@ -38,77 +40,61 @@ impl<'a> MetadataPanel<'a> {
     }
 }
 
-struct MarkdownPanel<'a> {
+struct MarkdownPanelSpec<'a> {
+    cache_view: View,
     title: &'a str,
     border_color: Color,
     scroll: u16,
-    text: Text<'a>,
 }
 
-impl<'a> MarkdownPanel<'a> {
-    fn new(title: &'a str, border_color: Color, scroll: u16, text: Text<'a>) -> Self {
-        Self {
-            title,
-            border_color,
-            scroll,
-            text,
-        }
+fn render_cached_markdown_panel(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    spec: MarkdownPanelSpec<'_>,
+    build_markdown: impl FnOnce(&App) -> String,
+) -> DetailViewport {
+    let block = panel_block(spec.title).border_style(Style::default().fg(spec.border_color));
+    let inner_width = block.inner(area).width;
+    if app
+        .cached_detail_get(spec.cache_view, inner_width)
+        .is_none()
+    {
+        let md = build_markdown(app);
+        let rendered = crate::terminal_md::render_to_tui_text_width(&md, inner_width as usize);
+        let total_lines = wrapped_line_count(&rendered.lines, inner_width);
+        app.cached_detail_store(spec.cache_view, inner_width, rendered, total_lines);
     }
+    let Some((text, total_lines)) = app.cached_detail_get(spec.cache_view, inner_width) else {
+        return DetailViewport::new(0);
+    };
+    let clamped_scroll = spec.scroll.min(total_lines.saturating_sub(1) as u16);
+    let content = Paragraph::new(text.clone())
+        .wrap(Wrap { trim: false })
+        .scroll((clamped_scroll, 0))
+        .block(block);
 
-    fn render(self, frame: &mut Frame, area: Rect) -> DetailViewport {
-        let block = panel_block(self.title).border_style(Style::default().fg(self.border_color));
-        let inner_width = block.inner(area).width;
-        let total_lines = wrapped_line_count(&self.text.lines, inner_width);
-        let content = Paragraph::new(self.text)
-            .wrap(Wrap { trim: false })
-            .scroll((self.scroll, 0))
-            .block(block);
-
-        frame.render_widget(content, area);
-        let viewport_length = area.height.saturating_sub(2) as usize;
-        if total_lines > viewport_length && area.height >= 3 {
-            let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
-                .begin_symbol(None)
-                .end_symbol(None)
-                .thumb_style(Style::default().fg(Color::Cyan))
-                .track_style(Style::default().fg(Color::DarkGray));
-            let mut scrollbar_state = ScrollbarState::new(total_lines)
-                .position(self.scroll as usize)
-                .viewport_content_length(viewport_length);
-            frame.render_stateful_widget(
-                scrollbar,
-                area.inner(Margin {
-                    vertical: 1,
-                    horizontal: 0,
-                }),
-                &mut scrollbar_state,
-            );
-        }
-        DetailViewport::new(total_lines)
+    frame.render_widget(content, area);
+    let viewport_length = area.height.saturating_sub(2) as usize;
+    if total_lines > viewport_length && area.height >= 3 {
+        let scrollbar = Scrollbar::new(ScrollbarOrientation::VerticalRight)
+            .begin_symbol(None)
+            .end_symbol(None)
+            .thumb_style(Style::default().fg(Color::Cyan))
+            .track_style(Style::default().fg(Color::DarkGray));
+        let mut scrollbar_state = ScrollbarState::new(total_lines)
+            .position(clamped_scroll as usize)
+            .viewport_content_length(viewport_length);
+        frame.render_stateful_widget(
+            scrollbar,
+            area.inner(Margin {
+                vertical: 1,
+                horizontal: 0,
+            }),
+            &mut scrollbar_state,
+        );
     }
-}
-
-struct MarkdownDetailPanel<'a> {
-    title: &'a str,
-    border_color: Color,
-    scroll: u16,
-    markdown: &'a str,
-}
-
-impl<'a> MarkdownDetailPanel<'a> {
-    fn new(title: &'a str, border_color: Color, scroll: u16, markdown: &'a str) -> Self {
-        Self {
-            title,
-            border_color,
-            scroll,
-            markdown,
-        }
-    }
-
-    fn render(self, frame: &mut Frame, area: Rect) -> DetailViewport {
-        let text = crate::terminal_md::render_to_tui_text(self.markdown);
-        MarkdownPanel::new(self.title, self.border_color, self.scroll, text).render(frame, area)
-    }
+    DetailViewport::new(total_lines)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,8 +107,12 @@ impl DetailViewport {
         Self { total_lines }
     }
 
+    pub(super) fn max_scroll(self) -> u16 {
+        self.total_lines.saturating_sub(1) as u16
+    }
+
     pub(super) fn footer_status(self, scroll: &mut u16) -> String {
-        let max_scroll = self.total_lines.saturating_sub(1) as u16;
+        let max_scroll = self.max_scroll();
         if *scroll > max_scroll {
             *scroll = max_scroll;
         }
@@ -193,8 +183,28 @@ impl<'a> MetadataLine<'a> {
 }
 
 pub(super) fn draw_rfc(frame: &mut Frame, app: &mut App, area: Rect, idx: usize) {
+    draw_rfc_inner(frame, app, area, idx, None);
+}
+
+fn draw_rfc_preview(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    idx: usize,
+    scroll: u16,
+) -> DetailViewport {
+    draw_rfc_inner(frame, app, area, idx, Some(scroll))
+}
+
+fn draw_rfc_inner(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    idx: usize,
+    preview_scroll: Option<u16>,
+) -> DetailViewport {
     let Some(rfc) = app.index.rfcs.get(idx) else {
-        return;
+        return DetailViewport::new(0);
     };
 
     let status = rfc.rfc.status.as_ref();
@@ -247,7 +257,7 @@ pub(super) fn draw_rfc(frame: &mut Frame, app: &mut App, area: Rect, idx: usize)
 
     if suppress_clauses {
         header_panel.render(frame, area);
-        return;
+        return DetailViewport::new(1);
     }
 
     let chunks = Layout::default()
@@ -257,6 +267,7 @@ pub(super) fn draw_rfc(frame: &mut Frame, app: &mut App, area: Rect, idx: usize)
 
     header_panel.render(frame, chunks[0]);
 
+    let clause_count = rfc.clauses.len();
     let clause_items = rfc
         .clauses
         .iter()
@@ -271,22 +282,67 @@ pub(super) fn draw_rfc(frame: &mut Frame, app: &mut App, area: Rect, idx: usize)
         })
         .collect();
 
-    SelectableList::new("CLAUSE INDEX", Color::Cyan, clause_items).render(
-        frame,
-        chunks[1],
-        &mut app.clause_list_state,
-    );
+    let border_color = if preview_scroll.is_some() {
+        Color::DarkGray
+    } else {
+        Color::Cyan
+    };
+    if let Some(scroll) = preview_scroll {
+        let clamped = (scroll as usize).min(clause_count.saturating_sub(1));
+        let mut preview_state = ListState::default()
+            .with_offset(clamped)
+            .with_selected(Some(clamped));
+        SelectableList::new("CLAUSE INDEX", border_color, clause_items).render(
+            frame,
+            chunks[1],
+            &mut preview_state,
+        );
+    } else {
+        SelectableList::new("CLAUSE INDEX", border_color, clause_items).render(
+            frame,
+            chunks[1],
+            &mut app.clause_list_state,
+        );
+    }
+    DetailViewport::new(clause_count.max(1))
 }
 
 pub(super) fn draw_adr(frame: &mut Frame, app: &mut App, area: Rect, idx: usize) -> DetailViewport {
-    let Some(adr) = app.index.adrs.get(idx) else {
+    draw_adr_with_scroll(frame, app, area, idx, app.scroll, Color::Green)
+}
+
+fn draw_adr_with_scroll(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    idx: usize,
+    scroll: u16,
+    border_color: Color,
+) -> DetailViewport {
+    let Some(id) = app.index.adrs.get(idx).map(|adr| adr.meta().id.clone()) else {
         return DetailViewport::new(0);
     };
-
-    let markdown = crate::render::render_adr_with_projection(adr, RenderProjection::Current)
-        .unwrap_or_default();
-    let title = format!("ADR // {}", adr.meta().id);
-    MarkdownDetailPanel::new(&title, Color::Green, app.scroll, &markdown).render(frame, area)
+    let title = format!("ADR // {id}");
+    render_cached_markdown_panel(
+        frame,
+        app,
+        area,
+        MarkdownPanelSpec {
+            cache_view: View::AdrDetail(idx),
+            title: &title,
+            border_color,
+            scroll,
+        },
+        |app| {
+            app.index
+                .adrs
+                .get(idx)
+                .and_then(|adr| {
+                    crate::render::render_adr_with_projection(adr, RenderProjection::Current).ok()
+                })
+                .unwrap_or_default()
+        },
+    )
 }
 
 pub(super) fn draw_work(
@@ -295,13 +351,44 @@ pub(super) fn draw_work(
     area: Rect,
     idx: usize,
 ) -> DetailViewport {
-    let Some(item) = app.index.work_items.get(idx) else {
+    draw_work_with_scroll(frame, app, area, idx, app.scroll, Color::Yellow)
+}
+
+fn draw_work_with_scroll(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    idx: usize,
+    scroll: u16,
+    border_color: Color,
+) -> DetailViewport {
+    let Some(id) = app
+        .index
+        .work_items
+        .get(idx)
+        .map(|item| item.meta().id.clone())
+    else {
         return DetailViewport::new(0);
     };
-
-    let markdown = crate::render::render_work_item(item).unwrap_or_default();
-    let title = format!("WI // {}", item.meta().id);
-    MarkdownDetailPanel::new(&title, Color::Yellow, app.scroll, &markdown).render(frame, area)
+    let title = format!("WI // {id}");
+    render_cached_markdown_panel(
+        frame,
+        app,
+        area,
+        MarkdownPanelSpec {
+            cache_view: View::WorkDetail(idx),
+            title: &title,
+            border_color,
+            scroll,
+        },
+        |app| {
+            app.index
+                .work_items
+                .get(idx)
+                .and_then(|item| crate::render::render_work_item(item).ok())
+                .unwrap_or_default()
+        },
+    )
 }
 
 // Implements [[RFC-0007:C-COCKPIT-VIEWS]]: guard artifacts are browsable read-only.
@@ -311,25 +398,57 @@ pub(super) fn draw_guard(
     area: Rect,
     idx: usize,
 ) -> DetailViewport {
-    let Some(guard) = app.supplement.guards.get(idx) else {
+    draw_guard_with_scroll(frame, app, area, idx, app.scroll, Color::LightBlue)
+}
+
+fn draw_guard_with_scroll(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    idx: usize,
+    scroll: u16,
+    border_color: Color,
+) -> DetailViewport {
+    let Some(id) = app
+        .supplement
+        .guards
+        .get(idx)
+        .map(|guard| guard.meta().id.clone())
+    else {
         return DetailViewport::new(0);
     };
-    let meta = guard.meta();
-    let mut markdown = format!(
-        "# {}\n\n**ID:** {}\n\n**Command:** `{}`\n\n**Timeout:** {} seconds\n",
-        meta.title, meta.id, guard.spec.check.command, guard.spec.check.timeout_secs
-    );
-    if let Some(pattern) = &guard.spec.check.pattern {
-        markdown.push_str(&format!("\n**Pattern:** `{pattern}`\n"));
-    }
-    if !meta.refs.is_empty() {
-        markdown.push_str(&format!("\n**References:** {}\n", meta.refs.join(", ")));
-    }
-    if !meta.tags.is_empty() {
-        markdown.push_str(&format!("\n**Tags:** `{}`\n", meta.tags.join("`, `")));
-    }
-    let title = format!("GUARD // {}", meta.id);
-    MarkdownDetailPanel::new(&title, Color::LightBlue, app.scroll, &markdown).render(frame, area)
+    let title = format!("GUARD // {id}");
+    render_cached_markdown_panel(
+        frame,
+        app,
+        area,
+        MarkdownPanelSpec {
+            cache_view: View::GuardDetail(idx),
+            title: &title,
+            border_color,
+            scroll,
+        },
+        |app| {
+            let Some(guard) = app.supplement.guards.get(idx) else {
+                return String::new();
+            };
+            let meta = guard.meta();
+            let mut markdown = format!(
+                "# {}\n\n**ID:** {}\n\n**Command:** `{}`\n\n**Timeout:** {} seconds\n",
+                meta.title, meta.id, guard.spec.check.command, guard.spec.check.timeout_secs
+            );
+            if let Some(pattern) = &guard.spec.check.pattern {
+                markdown.push_str(&format!("\n**Pattern:** `{pattern}`\n"));
+            }
+            if !meta.refs.is_empty() {
+                markdown.push_str(&format!("\n**References:** {}\n", meta.refs.join(", ")));
+            }
+            if !meta.tags.is_empty() {
+                markdown.push_str(&format!("\n**Tags:** `{}`\n", meta.tags.join("`, `")));
+            }
+            markdown
+        },
+    )
 }
 
 // Implements [[RFC-0007:C-CONFORMANCE-VIEWS]] without implying execution evidence.
@@ -339,42 +458,90 @@ pub(super) fn draw_conformance(
     area: Rect,
     idx: usize,
 ) -> DetailViewport {
-    let Some(entry) = app.index.conformance_cases.get(idx) else {
+    draw_conformance_with_scroll(frame, app, area, idx, app.scroll, Color::LightMagenta)
+}
+
+fn draw_conformance_with_scroll(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    idx: usize,
+    scroll: u16,
+    border_color: Color,
+) -> DetailViewport {
+    let Some(id) = app
+        .index
+        .conformance_cases
+        .get(idx)
+        .map(|entry| entry.meta().id.clone())
+    else {
         return DetailViewport::new(0);
     };
-    let case = crate::model::derive_conformance_trace(entry, &app.index);
-    let mut markdown = format!(
-        "# {}\n\n**ID:** {}\n\n**Requirement applicability:** {}\n\n\
-         **Scenario path:** `{}`\n\n**Selector:** `{}`\n",
-        case.title, case.id, case.requirement_applicability, case.path, case.selector
-    );
-    if !case.tags.is_empty() {
-        markdown.push_str(&format!("\n**Tags:** `{}`\n", case.tags.join("`, `")));
-    }
-    markdown.push_str("\n## Requirements\n");
-    for requirement in &case.requirements {
-        markdown.push_str(&format!(
-            "\n- `{}` at `{}`: **{}**\n",
-            requirement.clause_ref, requirement.version, requirement.requirement_applicability
-        ));
-    }
-    markdown.push_str("\n## Verification Guards\n");
-    if case.guards.is_empty() {
-        markdown.push_str("\nNone declared.\n");
-    } else {
-        for guard in &case.guards {
-            markdown.push_str(&format!("\n- `{guard}`\n"));
-        }
-    }
-
-    let title = format!("CASE // {}", case.id);
-    MarkdownDetailPanel::new(&title, Color::LightMagenta, app.scroll, &markdown).render(frame, area)
+    let title = format!("CASE // {id}");
+    render_cached_markdown_panel(
+        frame,
+        app,
+        area,
+        MarkdownPanelSpec {
+            cache_view: View::ConformanceDetail(idx),
+            title: &title,
+            border_color,
+            scroll,
+        },
+        |app| {
+            let Some(entry) = app.index.conformance_cases.get(idx) else {
+                return String::new();
+            };
+            let case = crate::model::derive_conformance_trace(entry, &app.index);
+            let mut markdown = format!(
+                "# {}\n\n**ID:** {}\n\n**Requirement applicability:** {}\n\n\
+                 **Scenario path:** `{}`\n\n**Selector:** `{}`\n",
+                case.title, case.id, case.requirement_applicability, case.path, case.selector
+            );
+            if !case.tags.is_empty() {
+                markdown.push_str(&format!("\n**Tags:** `{}`\n", case.tags.join("`, `")));
+            }
+            markdown.push_str("\n## Requirements\n");
+            for requirement in &case.requirements {
+                markdown.push_str(&format!(
+                    "\n- `{}` at `{}`: **{}**\n",
+                    requirement.clause_ref,
+                    requirement.version,
+                    requirement.requirement_applicability
+                ));
+            }
+            markdown.push_str("\n## Verification Guards\n");
+            if case.guards.is_empty() {
+                markdown.push_str("\nNone declared.\n");
+            } else {
+                for guard in &case.guards {
+                    markdown.push_str(&format!("\n- `{guard}`\n"));
+                }
+            }
+            markdown
+        },
+    )
 }
 
 // Implements [[RFC-0007:C-LOOP-VIEWS]] and [[RFC-0007:C-LOOP-DAG]].
-pub(super) fn draw_loop(frame: &mut Frame, app: &mut App, area: Rect, idx: usize) {
+pub(super) fn draw_loop(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    idx: usize,
+) -> DetailViewport {
+    draw_loop_inner(frame, app, area, idx, app.scroll)
+}
+
+fn draw_loop_inner(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    idx: usize,
+    scroll: u16,
+) -> DetailViewport {
     let Some(entry) = app.supplement.loops.get(idx) else {
-        return;
+        return DetailViewport::new(0);
     };
     let Some(state) = entry.state.as_ref() else {
         let message = entry
@@ -388,7 +555,7 @@ pub(super) fn draw_loop(frame: &mut Frame, app: &mut App, area: Rect, idx: usize
                 .block(panel_block("LOOP CONTROL").border_style(Style::default().fg(Color::Red))),
             area,
         );
-        return;
+        return DetailViewport::new(1);
     };
 
     let selected = app.selected_loop_work_id(idx);
@@ -434,13 +601,20 @@ pub(super) fn draw_loop(frame: &mut Frame, app: &mut App, area: Rect, idx: usize
         .block(panel_block("DEPENDENCY DAG").border_style(Style::default().fg(Color::Yellow)));
     frame.render_widget(dag, chunks[0]);
 
+    let inspector_block =
+        panel_block("SELECTED WORK").border_style(Style::default().fg(Color::Cyan));
+    let inspector_inner_width = inspector_block.inner(chunks[1]).width;
     let inspector = loop_inspector_lines(state, selected.as_deref());
+    let inspector_rows = wrapped_line_count(&inspector, inspector_inner_width).max(1);
+    let clamped_scroll = scroll.min(inspector_rows.saturating_sub(1) as u16);
     frame.render_widget(
         Paragraph::new(inspector)
             .wrap(Wrap { trim: false })
-            .block(panel_block("SELECTED WORK").border_style(Style::default().fg(Color::Cyan))),
+            .scroll((clamped_scroll, 0))
+            .block(inspector_block),
         chunks[1],
     );
+    DetailViewport::new(inspector_rows)
 }
 
 // Implements [[RFC-0007:C-LOOP-VIEWS]]: selected loop work inspector.
@@ -523,24 +697,118 @@ pub(super) fn draw_clause(
     rfc_idx: usize,
     clause_idx: usize,
 ) -> DetailViewport {
-    let Some(rfc) = app.index.rfcs.get(rfc_idx) else {
+    draw_clause_with_scroll(
+        frame,
+        app,
+        area,
+        rfc_idx,
+        clause_idx,
+        app.scroll,
+        Color::Magenta,
+    )
+}
+
+fn draw_clause_with_scroll(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    rfc_idx: usize,
+    clause_idx: usize,
+    scroll: u16,
+    border_color: Color,
+) -> DetailViewport {
+    let Some(clause_id) = app
+        .index
+        .rfcs
+        .get(rfc_idx)
+        .and_then(|rfc| rfc.clauses.get(clause_idx))
+        .map(|clause| clause.spec.clause_id.clone())
+    else {
         return DetailViewport::new(0);
     };
+    let title = format!("CLAUSE // {clause_id}");
+    render_cached_markdown_panel(
+        frame,
+        app,
+        area,
+        MarkdownPanelSpec {
+            cache_view: View::ClauseDetail(rfc_idx, clause_idx),
+            title: &title,
+            border_color,
+            scroll,
+        },
+        |app| {
+            let Some(rfc) = app.index.rfcs.get(rfc_idx) else {
+                return String::new();
+            };
+            let Some(clause) = rfc.clauses.get(clause_idx) else {
+                return String::new();
+            };
+            let mut raw = String::new();
+            crate::render::render_clause_with_projection(
+                &mut raw,
+                &rfc.rfc.rfc_id,
+                clause,
+                RenderProjection::Current,
+            );
+            raw
+        },
+    )
+}
 
-    let Some(clause) = rfc.clauses.get(clause_idx) else {
-        return DetailViewport::new(0);
+/// Render a live read-only preview of `target` in the right split pane of a wide list view.
+pub(super) fn draw_preview(frame: &mut Frame, app: &mut App, area: Rect, target: Option<View>) {
+    if app.preview_target != target {
+        app.preview_scroll = 0;
+        app.preview_max_scroll = u16::MAX;
+        app.preview_target = target;
+    }
+    let scroll = app.preview_scroll;
+    // Preview uses muted secondary border so the active list pane holds visual focus.
+    let preview_border = Color::DarkGray;
+    let viewport = match target {
+        Some(View::RfcDetail(idx)) => draw_rfc_preview(frame, app, area, idx, scroll),
+        Some(View::ClauseDetail(rfc_idx, clause_idx)) => draw_clause_with_scroll(
+            frame,
+            app,
+            area,
+            rfc_idx,
+            clause_idx,
+            scroll,
+            preview_border,
+        ),
+        Some(View::AdrDetail(idx)) => {
+            draw_adr_with_scroll(frame, app, area, idx, scroll, preview_border)
+        }
+        Some(View::WorkDetail(idx)) => {
+            draw_work_with_scroll(frame, app, area, idx, scroll, preview_border)
+        }
+        Some(View::GuardDetail(idx)) => {
+            draw_guard_with_scroll(frame, app, area, idx, scroll, preview_border)
+        }
+        Some(View::ConformanceDetail(idx)) => {
+            draw_conformance_with_scroll(frame, app, area, idx, scroll, preview_border)
+        }
+        Some(View::LoopDetail(idx)) => draw_loop_inner(frame, app, area, idx, scroll),
+        _ => {
+            app.preview_max_scroll = 0;
+            frame.render_widget(
+                Paragraph::new("Select an item to preview.")
+                    .alignment(Alignment::Center)
+                    .style(Style::default().fg(Color::DarkGray))
+                    .block(
+                        panel_block("PREVIEW").border_style(Style::default().fg(preview_border)),
+                    ),
+                area,
+            );
+            return;
+        }
     };
-
-    let mut raw = String::new();
-    crate::render::render_clause_with_projection(
-        &mut raw,
-        &rfc.rfc.rfc_id,
-        clause,
-        RenderProjection::Current,
-    );
-
-    let title = format!("CLAUSE // {}", clause.spec.clause_id);
-    MarkdownDetailPanel::new(&title, Color::Magenta, app.scroll, &raw).render(frame, area)
+    let max_scroll = viewport.max_scroll();
+    app.preview_max_scroll = max_scroll;
+    if app.preview_scroll > max_scroll {
+        app.preview_scroll = max_scroll;
+    }
 }
 
 #[cfg(test)]

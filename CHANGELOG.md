@@ -43,6 +43,8 @@ Release entries are curated summaries for readers. Work item traceability remain
 - a reference in text that cannot be edited refuses the rename; source references are reported, not rewritten (WI-2026-12-05-004)
 - --client agents installs skills into .agents/skills and says no agents were installed (WI-2026-12-05-005)
 - ADR records the changelog virtual-view exception to the edit-ops SSOT with rationale and revisit trigger (WI-2026-12-06-001)
+- keyboard UX upgrades (global 0-9 view switch, detail g/G/Home/End/Space/b/[/], h/l navigation, search paging + field/line column) reflected in footer and help (WI-2026-12-06-004)
+- wide-screen live detail preview split pane on list views with automatic narrow-screen fallback and P toggle (WI-2026-12-06-004)
 
 ### Changed
 
@@ -62,6 +64,9 @@ Release entries are curated summaries for readers. Work item traceability remain
 - remove duplicate src/assets/conformance.schema.json, deduplicate edit/tags loaders, reuse with_file_transaction in import, and clean up apply.rs (WI-2026-12-06-002)
 - cache compiled JSON Schema validators and optimize search query statement preparation and line probing (WI-2026-12-06-002)
 - mark retired E0405/E0406 codes, fix misplaced lock.rs doc comment, and hoist SQL prepares outside kind loops (WI-2026-12-06-003)
+- TUI event loop is event-driven with event coalescing, resize handling, and mouse wheel support (zero idle redraw) (WI-2026-12-06-004)
+- detail views cache rendered ratatui Text and wrapped line counts per (view, width) so scrolling does not re-run markdown or syntax highlighting (WI-2026-12-06-004)
+- check diagnostics load asynchronously in the background after opening the TUI and R reloads project state (WI-2026-12-06-004)
 
 ### Removed
 

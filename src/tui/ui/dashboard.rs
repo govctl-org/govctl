@@ -1,4 +1,5 @@
-use super::super::app::App;
+use super::super::app::{App, View};
+use super::chrome::spinner_frame;
 use crate::diagnostic::DiagnosticLevel;
 use crate::status_counts::{count_by, counts_for_keys};
 use crate::theme::{phase_semantic, status_icon, status_semantic};
@@ -14,6 +15,8 @@ struct DashboardCounts {
     phase: [usize; 4],
     errors: usize,
     warnings: usize,
+    checking: bool,
+    spinner_tick: usize,
 }
 
 impl DashboardCounts {
@@ -40,21 +43,28 @@ impl DashboardCounts {
                 .iter()
                 .filter(|diag| diag.level == DiagnosticLevel::Warning)
                 .count(),
+            checking: app.diagnostics_loading,
+            spinner_tick: app.spinner_tick,
         }
     }
 
-    fn system_state(&self) -> (&'static str, Color) {
-        if self.errors > 0 {
-            ("ERROR", Color::Red)
+    fn system_state(&self) -> (String, Color) {
+        if self.checking {
+            (
+                format!("{} CHECKING", spinner_frame(self.spinner_tick)),
+                Color::Cyan,
+            )
+        } else if self.errors > 0 {
+            ("✗ ERROR".to_string(), Color::Red)
         } else if self.warnings > 0 {
-            ("WARN", Color::Yellow)
+            ("▲ WARN".to_string(), Color::Yellow)
         } else {
-            ("NOMINAL", Color::Green)
+            ("● NOMINAL".to_string(), Color::Green)
         }
     }
 }
 
-pub(super) fn draw(frame: &mut Frame, app: &App, area: Rect) {
+pub(super) fn draw(frame: &mut Frame, app: &mut App, area: Rect) {
     let counts = DashboardCounts::from_app(app);
     if area.width < 100 {
         draw_compact(frame, app, area, &counts);
@@ -63,10 +73,10 @@ pub(super) fn draw(frame: &mut Frame, app: &App, area: Rect) {
     }
 }
 
-fn draw_wide(frame: &mut Frame, app: &App, area: Rect, counts: &DashboardCounts) {
+fn draw_wide(frame: &mut Frame, app: &mut App, area: Rect, counts: &DashboardCounts) {
     let rows = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Length(9), Constraint::Min(7)])
+        .constraints([Constraint::Length(10), Constraint::Min(7)])
         .split(area);
     let top = Layout::default()
         .direction(Direction::Horizontal)
@@ -80,10 +90,11 @@ fn draw_wide(frame: &mut Frame, app: &App, area: Rect, counts: &DashboardCounts)
     frame.render_widget(lifecycle_matrix(counts, false), top[0]);
     frame.render_widget(execution_panel(app), control[0]);
     frame.render_widget(health_panel(counts, false), control[1]);
+    record_dashboard_targets(app, rows[1], false);
     frame.render_widget(governance_index(app, false), rows[1]);
 }
 
-fn draw_compact(frame: &mut Frame, app: &App, area: Rect, counts: &DashboardCounts) {
+fn draw_compact(frame: &mut Frame, app: &mut App, area: Rect, counts: &DashboardCounts) {
     let rows = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
@@ -100,7 +111,96 @@ fn draw_compact(frame: &mut Frame, app: &App, area: Rect, counts: &DashboardCoun
     frame.render_widget(lifecycle_matrix(counts, true), rows[0]);
     frame.render_widget(execution_panel(app), control[0]);
     frame.render_widget(health_panel(counts, true), control[1]);
+    record_dashboard_targets(app, rows[2], true);
     frame.render_widget(governance_index(app, true), rows[2]);
+}
+
+const INDEX_COLUMN_SPACING: u16 = 2;
+const COMPACT_LEFT_WIDTHS: &[u16] = &[3, 20, 5];
+const WIDE_LEFT_WIDTHS: &[u16] = &[3, 14, 6, 14];
+
+fn index_left_span(compact: bool) -> u16 {
+    let cols = if compact {
+        COMPACT_LEFT_WIDTHS
+    } else {
+        WIDE_LEFT_WIDTHS
+    };
+    let sum: u16 = cols.iter().sum();
+    // Each left-group column is separated by INDEX_COLUMN_SPACING, plus one
+    // gap before the right-group columns start.
+    sum + (cols.len() as u16) * INDEX_COLUMN_SPACING
+}
+
+const INDEX_VIEW_GRID: &[(View, Option<View>)] = &[
+    (View::RfcList, Some(View::ClauseList)),
+    (View::AdrList, Some(View::WorkList)),
+    (View::GuardList, Some(View::ReleaseList)),
+    (View::TagList, Some(View::ConformanceList)),
+    (View::LoopList, Some(View::DiagnosticList)),
+    (View::Search, None),
+];
+
+fn record_dashboard_targets(app: &mut App, area: Rect, compact: bool) {
+    if area.width < 10 || area.height < 3 {
+        return;
+    }
+    let inner_x = area.x + 1;
+    let inner_y = area.y + 1;
+    let inner_w = area.width.saturating_sub(2);
+    let inner_h = area.height.saturating_sub(2);
+    let left_w = index_left_span(compact).min(inner_w);
+    let right_w = inner_w.saturating_sub(left_w);
+    for (row_idx, (left_view, right_view)) in INDEX_VIEW_GRID.iter().enumerate() {
+        let row_y = inner_y.saturating_add(row_idx as u16);
+        if row_y >= inner_y.saturating_add(inner_h) {
+            break;
+        }
+        app.layout
+            .dashboard_targets
+            .push((Rect::new(inner_x, row_y, left_w, 1), *left_view));
+        if let Some(right_view) = right_view
+            && right_w > 0
+        {
+            app.layout.dashboard_targets.push((
+                Rect::new(inner_x.saturating_add(left_w), row_y, right_w, 1),
+                *right_view,
+            ));
+        }
+    }
+}
+
+/// Build a proportional horizontal bar using Unicode blocks for a set of `(count, color)` segments.
+fn ratio_bar(segments: &[(usize, Color)], width: usize) -> Vec<Span<'static>> {
+    let total: usize = segments.iter().map(|(count, _)| *count).sum();
+    if total == 0 || width == 0 {
+        return vec![Span::styled(
+            "─".repeat(width),
+            Style::default().fg(Color::DarkGray),
+        )];
+    }
+    let mut spans = Vec::new();
+    let mut used = 0usize;
+    let non_zero: Vec<(usize, Color)> = segments.iter().copied().filter(|(c, _)| *c > 0).collect();
+    for (idx, (count, color)) in non_zero.iter().enumerate() {
+        let len = if idx + 1 == non_zero.len() {
+            width.saturating_sub(used)
+        } else {
+            ((count * width) / total)
+                .max(1)
+                .min(width.saturating_sub(used))
+        };
+        if len > 0 {
+            spans.push(Span::styled("━".repeat(len), Style::default().fg(*color)));
+            used += len;
+        }
+    }
+    if used < width {
+        spans.push(Span::styled(
+            "─".repeat(width - used),
+            Style::default().fg(Color::DarkGray),
+        ));
+    }
+    spans
 }
 
 fn lifecycle_matrix(counts: &DashboardCounts, compact: bool) -> Table<'static> {
@@ -150,7 +250,20 @@ fn lifecycle_matrix(counts: &DashboardCounts, compact: bool) -> Table<'static> {
             Some(("cancelled", counts.work[3])),
         ),
     ];
+    let work_bar = ratio_bar(
+        &[
+            (counts.work[2], Color::Green),
+            (counts.work[1], Color::Cyan),
+            (counts.work[0], Color::Yellow),
+            (counts.work[3], Color::DarkGray),
+        ],
+        14,
+    );
+    let mut bottom_left = vec![Span::styled(" WORK ", Style::default().fg(Color::DarkGray))];
+    bottom_left.extend(work_bar);
+    bottom_left.push(Span::raw(" "));
     let block = super::panel_block("LIFECYCLE MATRIX")
+        .title_bottom(Line::from(bottom_left))
         .title_bottom(phase_summary(counts))
         .border_style(Style::default().fg(Color::Cyan));
 
@@ -339,14 +452,11 @@ fn governance_index(app: &App, compact: bool) -> Table<'static> {
             .collect();
         (
             rows,
-            vec![
-                Constraint::Length(3),
-                Constraint::Length(20),
-                Constraint::Length(5),
-                Constraint::Length(3),
-                Constraint::Length(20),
-                Constraint::Length(5),
-            ],
+            COMPACT_LEFT_WIDTHS
+                .iter()
+                .chain(COMPACT_LEFT_WIDTHS.iter())
+                .map(|&w| Constraint::Length(w))
+                .collect::<Vec<_>>(),
         )
     } else {
         let rows: Vec<Row<'static>> = entries
@@ -355,22 +465,20 @@ fn governance_index(app: &App, compact: bool) -> Table<'static> {
             .collect();
         (
             rows,
-            vec![
-                Constraint::Length(3),
-                Constraint::Length(14),
-                Constraint::Length(6),
-                Constraint::Length(14),
-                Constraint::Length(3),
-                Constraint::Length(14),
-                Constraint::Length(6),
-                Constraint::Length(14),
-            ],
+            WIDE_LEFT_WIDTHS
+                .iter()
+                .chain(WIDE_LEFT_WIDTHS.iter())
+                .map(|&w| Constraint::Length(w))
+                .collect::<Vec<_>>(),
         )
     };
 
-    Table::new(rows, widths).column_spacing(2).block(
-        super::panel_block("GOVERNANCE INDEX").border_style(Style::default().fg(Color::DarkGray)),
-    )
+    Table::new(rows, widths)
+        .column_spacing(INDEX_COLUMN_SPACING)
+        .block(
+            super::panel_block("GOVERNANCE INDEX")
+                .border_style(Style::default().fg(Color::DarkGray)),
+        )
 }
 
 fn compact_index_row(left: IndexEntry, right: Option<IndexEntry>) -> Row<'static> {

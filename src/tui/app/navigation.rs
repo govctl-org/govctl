@@ -6,11 +6,13 @@ impl App {
     pub fn select_prev(&mut self) {
         if self.list_len() == 0 {
             self.selected = 0;
+            self.preview_scroll = 0;
             self.table_state.select(None);
             return;
         }
         if self.selected > 0 {
             self.selected -= 1;
+            self.preview_scroll = 0;
         }
         self.table_state.select(Some(self.selected));
     }
@@ -20,11 +22,13 @@ impl App {
         let len = self.list_len();
         if len == 0 {
             self.selected = 0;
+            self.preview_scroll = 0;
             self.table_state.select(None);
             return;
         }
         if self.selected < len - 1 {
             self.selected += 1;
+            self.preview_scroll = 0;
         }
         self.table_state.select(Some(self.selected));
     }
@@ -36,7 +40,20 @@ impl App {
             return;
         }
         self.selected = 0;
+        self.preview_scroll = 0;
         self.table_state.select(Some(self.selected));
+    }
+
+    /// Select a specific row index in the current list view.
+    pub fn select_index(&mut self, idx: usize) {
+        let len = self.list_len();
+        if idx < len {
+            if self.selected != idx {
+                self.selected = idx;
+                self.preview_scroll = 0;
+            }
+            self.table_state.select(Some(idx));
+        }
     }
 
     /// Jump to last item in list
@@ -47,6 +64,7 @@ impl App {
             return;
         }
         self.selected = len - 1;
+        self.preview_scroll = 0;
         self.table_state.select(Some(self.selected));
     }
 
@@ -105,6 +123,7 @@ impl App {
             _ => return,
         };
         self.scroll = 0;
+        self.detail_max_scroll = u16::MAX;
     }
 
     /// Go back to previous view
@@ -114,9 +133,13 @@ impl App {
             View::Dashboard
         });
         self.scroll = 0;
+        self.detail_max_scroll = u16::MAX;
         if self.view == View::Dashboard {
             self.filter_mode = false;
             self.clear_filter();
+        } else if self.view.is_list() {
+            self.invalidate_indices();
+            self.ensure_selection_in_bounds();
         }
     }
 
@@ -124,8 +147,12 @@ impl App {
     pub fn go_to(&mut self, view: View) {
         self.view = view;
         self.selected = 0;
+        self.preview_scroll = 0;
+        self.preview_max_scroll = u16::MAX;
+        self.preview_target = None;
         self.table_state = TableState::default().with_selected(Some(0));
         self.scroll = 0;
+        self.detail_max_scroll = u16::MAX;
         self.invalidate_indices();
         if self.view.is_list() {
             self.filter_mode = false;
@@ -137,7 +164,7 @@ impl App {
 
     /// Scroll down in detail view
     pub fn scroll_down(&mut self) {
-        self.scroll = self.scroll.saturating_add(1);
+        self.scroll = self.scroll.saturating_add(1).min(self.detail_max_scroll);
     }
 
     /// Scroll up in detail view
@@ -145,10 +172,122 @@ impl App {
         self.scroll = self.scroll.saturating_sub(1);
     }
 
+    /// Scroll down by `lines` rows in detail view
+    pub fn scroll_down_by(&mut self, lines: u16) {
+        self.scroll = self
+            .scroll
+            .saturating_add(lines)
+            .min(self.detail_max_scroll);
+    }
+
+    /// Scroll up by `lines` rows in detail view
+    pub fn scroll_up_by(&mut self, lines: u16) {
+        self.scroll = self.scroll.saturating_sub(lines);
+    }
+
+    /// Jump to top of detail view
+    pub fn scroll_top(&mut self) {
+        self.scroll = 0;
+    }
+
+    /// Jump to bottom of detail view (clamped to actual content height on draw)
+    pub fn scroll_bottom(&mut self) {
+        self.scroll = self.detail_max_scroll;
+    }
+
+    /// Synchronize the preview target with the current list selection before
+    /// applying scroll input, resetting scroll offset and bound when it changes.
+    fn sync_preview_target(&mut self) {
+        if !self.view.is_list() {
+            return;
+        }
+        let target = self.selected_preview_target();
+        if self.preview_target != target {
+            self.preview_scroll = 0;
+            self.preview_max_scroll = u16::MAX;
+            self.preview_target = target;
+        }
+    }
+
+    /// Scroll live preview pane down
+    pub fn preview_scroll_down(&mut self) {
+        self.sync_preview_target();
+        self.preview_scroll = self
+            .preview_scroll
+            .saturating_add(3)
+            .min(self.preview_max_scroll);
+    }
+
+    /// Scroll live preview pane up
+    pub fn preview_scroll_up(&mut self) {
+        self.sync_preview_target();
+        self.preview_scroll = self.preview_scroll.saturating_sub(3);
+    }
+
+    /// Step to the next sibling artifact while staying in a detail view.
+    pub fn detail_next(&mut self) {
+        let next = match self.view {
+            View::AdrDetail(idx) if idx + 1 < self.index.adrs.len() => {
+                Some(View::AdrDetail(idx + 1))
+            }
+            View::WorkDetail(idx) if idx + 1 < self.index.work_items.len() => {
+                Some(View::WorkDetail(idx + 1))
+            }
+            View::GuardDetail(idx) if idx + 1 < self.supplement.guards.len() => {
+                Some(View::GuardDetail(idx + 1))
+            }
+            View::ConformanceDetail(idx) if idx + 1 < self.index.conformance_cases.len() => {
+                Some(View::ConformanceDetail(idx + 1))
+            }
+            View::ClauseDetail(rfc_idx, clause_idx)
+                if self
+                    .index
+                    .rfcs
+                    .get(rfc_idx)
+                    .is_some_and(|rfc| clause_idx + 1 < rfc.clauses.len()) =>
+            {
+                Some(View::ClauseDetail(rfc_idx, clause_idx + 1))
+            }
+            View::RfcDetail(idx) if idx + 1 < self.index.rfcs.len() => {
+                self.clause_list_state = ListState::default().with_selected(Some(0));
+                Some(View::RfcDetail(idx + 1))
+            }
+            _ => None,
+        };
+        if let Some(view) = next {
+            self.view = view;
+            self.scroll = 0;
+            self.detail_max_scroll = u16::MAX;
+        }
+    }
+
+    /// Step to the previous sibling artifact while staying in a detail view.
+    pub fn detail_prev(&mut self) {
+        let prev = match self.view {
+            View::AdrDetail(idx) if idx > 0 => Some(View::AdrDetail(idx - 1)),
+            View::WorkDetail(idx) if idx > 0 => Some(View::WorkDetail(idx - 1)),
+            View::GuardDetail(idx) if idx > 0 => Some(View::GuardDetail(idx - 1)),
+            View::ConformanceDetail(idx) if idx > 0 => Some(View::ConformanceDetail(idx - 1)),
+            View::ClauseDetail(rfc_idx, clause_idx) if clause_idx > 0 => {
+                Some(View::ClauseDetail(rfc_idx, clause_idx - 1))
+            }
+            View::RfcDetail(idx) if idx > 0 => {
+                self.clause_list_state = ListState::default().with_selected(Some(0));
+                Some(View::RfcDetail(idx - 1))
+            }
+            _ => None,
+        };
+        if let Some(view) = prev {
+            self.view = view;
+            self.scroll = 0;
+            self.detail_max_scroll = u16::MAX;
+        }
+    }
+
     /// Scroll down by half a page
     pub fn scroll_half_page_down(&mut self) {
         let half = (self.content_height / 2).max(1);
-        self.scroll = self.scroll.saturating_add(half);
+        self.scroll = self.scroll.saturating_add(half).min(self.detail_max_scroll);
     }
 
     /// Scroll up by half a page
@@ -160,7 +299,7 @@ impl App {
     /// Scroll down by a full page
     pub fn scroll_page_down(&mut self) {
         let page = self.content_height.max(1);
-        self.scroll = self.scroll.saturating_add(page);
+        self.scroll = self.scroll.saturating_add(page).min(self.detail_max_scroll);
     }
 
     /// Scroll up by a full page
@@ -175,6 +314,7 @@ impl App {
         let len = self.list_len();
         if len > 0 {
             self.selected = (self.selected + half).min(len - 1);
+            self.preview_scroll = 0;
             self.table_state.select(Some(self.selected));
         }
     }
@@ -183,11 +323,13 @@ impl App {
     pub fn select_half_page_up(&mut self) {
         if self.list_len() == 0 {
             self.selected = 0;
+            self.preview_scroll = 0;
             self.table_state.select(None);
             return;
         }
         let half = (self.content_height / 2).max(1) as usize;
         self.selected = self.selected.saturating_sub(half);
+        self.preview_scroll = 0;
         self.table_state.select(Some(self.selected));
     }
 
@@ -229,6 +371,7 @@ impl App {
             if clause_idx < self.clause_count() {
                 self.view = View::ClauseDetail(rfc_idx, clause_idx);
                 self.scroll = 0;
+                self.detail_max_scroll = u16::MAX;
             }
         }
     }

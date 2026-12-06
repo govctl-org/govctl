@@ -421,7 +421,12 @@ fn split_search_areas(area: Rect, skipped_count: usize) -> Option<(Rect, Rect, u
     Some((results_area, skipped_area, shown))
 }
 
+#[cfg(test)]
 pub(super) fn draw_search(frame: &mut Frame, app: &mut App, area: Rect) {
+    let _ = draw_search_table(frame, app, area);
+}
+
+pub(super) fn draw_search_table(frame: &mut Frame, app: &mut App, area: Rect) -> Option<Rect> {
     if let Some(diagnostic) = &app.search_error {
         let message = Text::from(vec![
             Line::from(vec![
@@ -444,7 +449,7 @@ pub(super) fn draw_search(frame: &mut Frame, app: &mut App, area: Rect) {
                 .block(panel_block("SEARCH").border_style(Style::default().fg(Color::Red))),
             area,
         );
-        return;
+        return None;
     }
 
     // Keep one healthy result row. The table uses two border rows, a header,
@@ -497,34 +502,64 @@ pub(super) fn draw_search(frame: &mut Frame, app: &mut App, area: Rect) {
             widths: vec![
                 Constraint::Length(8),
                 Constraint::Length(18),
-                Constraint::Min(28),
-                Constraint::Min(36),
+                Constraint::Length(20),
+                Constraint::Min(22),
+                Constraint::Min(30),
             ],
             compact_widths: vec![
                 Constraint::Length(7),
                 Constraint::Length(16),
-                Constraint::Min(20),
+                Constraint::Length(14),
+                Constraint::Min(16),
                 Constraint::Length(0),
             ],
-            headers: &["Kind", "ID", "Title", "Snippet"],
+            headers: &["Kind", "ID", "Match", "Title", "Snippet"],
             header_color: Color::Green,
             title: "SEARCH",
             border_color: Color::Green,
         },
         |result| {
+            let location = format_search_location(result);
             Row::new(vec![
                 Line::from(result.kind.clone()),
                 Line::from(result.id.clone()),
+                Line::from(Span::styled(location, Style::default().fg(Color::Cyan))),
                 Line::from(result.title.clone()),
                 Line::from(result.snippet.clone()),
             ])
         },
     )
     .render(frame, area, &mut app.table_state);
+    Some(area)
+}
+
+fn format_search_location(result: &crate::cmd::search::SearchResult) -> String {
+    let mut loc = result.field.clone();
+    if let Some(index) = result.index {
+        loc.push_str(&format!("[{index}]"));
+    }
+    if let Some(line) = result.line {
+        loc.push_str(&format!(":{line}"));
+    }
+    loc
 }
 
 // Implements [[RFC-0007:C-DIAGNOSTICS]]: check diagnostics view.
 pub(super) fn draw_diagnostics(frame: &mut Frame, app: &mut App, area: Rect) {
+    if app.diagnostics_loading && app.supplement.diagnostics.is_empty() {
+        let spinner = super::chrome::spinner_frame(app.spinner_tick);
+        frame.render_widget(
+            Paragraph::new(format!("{spinner} Checking project diagnostics..."))
+                .alignment(Alignment::Center)
+                .style(Style::default().fg(Color::Cyan))
+                .block(
+                    panel_block("DIAGNOSTICS // CHECKING")
+                        .border_style(Style::default().fg(Color::Cyan)),
+                ),
+            area,
+        );
+        return;
+    }
     let indices = app.list_indices();
     ResourceTable::from_indexed_items(
         &app.supplement.diagnostics,
