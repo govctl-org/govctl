@@ -1,7 +1,7 @@
 use crate::config::Config;
 use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 pub(crate) use crate::local_index::database_path as index_db_path;
-use crate::local_index::{project_root, sqlite_diagnostic};
+use crate::local_index::sqlite_diagnostic;
 use crate::model::{AdrEntry, ArtifactKind, ConformanceEntry, GuardEntry, WorkItemEntry};
 use crate::parse::{
     load_adr, load_adrs, load_conformance_case, load_conformance_cases, load_guard, load_guards,
@@ -33,7 +33,7 @@ struct MissingArtifact {
 
 impl CatalogRecord {
     pub(crate) fn absolute_path(&self, config: &Config) -> PathBuf {
-        project_root(config).join(&self.path)
+        config.project_root().join(&self.path)
     }
 }
 
@@ -206,25 +206,25 @@ fn list_records_on(
     kinds: &[ArtifactKind],
 ) -> DiagnosticResult<Vec<CatalogRecord>> {
     let mut records = Vec::new();
+    let mut statement = connection
+        .prepare(
+            "
+            SELECT kind, id, path, mtime_ns, size, source_hash
+            FROM artifact_catalog
+            WHERE kind = ?1
+            ORDER BY id
+            ",
+        )
+        .map_err(|err| {
+            sqlite_diagnostic(
+                "prepare local artifact catalog listing",
+                err,
+                &index_db_path(config),
+            )
+        })?;
 
     for kind in kinds {
         let requested_kind = *kind;
-        let mut statement = connection
-            .prepare(
-                "
-                SELECT kind, id, path, mtime_ns, size, source_hash
-                FROM artifact_catalog
-                WHERE kind = ?1
-                ORDER BY id
-                ",
-            )
-            .map_err(|err| {
-                sqlite_diagnostic(
-                    "prepare local artifact catalog listing",
-                    err,
-                    &index_db_path(config),
-                )
-            })?;
         let rows = statement
             .query_map(params![kind.as_str()], |row| {
                 let kind_value: String = row.get(0)?;
@@ -321,14 +321,13 @@ fn initialize_schema(connection: &Connection, path: &Path) -> DiagnosticResult<(
                 ",
             )
             .map_err(|err| sqlite_diagnostic("reset local artifact catalog", err, path))?;
+        connection
+            .execute(
+                "INSERT OR REPLACE INTO catalog_meta(key, value) VALUES('catalog_schema_version', ?1)",
+                params![CATALOG_SCHEMA_VERSION.to_string()],
+            )
+            .map_err(|err| sqlite_diagnostic("write local artifact catalog version", err, path))?;
     }
-
-    connection
-        .execute(
-            "INSERT OR REPLACE INTO catalog_meta(key, value) VALUES('catalog_schema_version', ?1)",
-            params![CATALOG_SCHEMA_VERSION.to_string()],
-        )
-        .map_err(|err| sqlite_diagnostic("write local artifact catalog version", err, path))?;
     Ok(())
 }
 
@@ -374,23 +373,31 @@ fn refresh_kind_on(
             )
         })?;
 
-    for entry in entries {
-        connection
-            .execute(
-                "
-                INSERT OR REPLACE INTO artifact_catalog
-                    (kind, id, path, mtime_ns, size, source_hash)
-                VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-                ",
-                params![
-                    kind.as_str(),
-                    entry.id,
-                    entry.path,
-                    entry.mtime_ns,
-                    entry.size,
-                    entry.source_hash
-                ],
+    let mut insert = connection
+        .prepare(
+            "
+            INSERT OR REPLACE INTO artifact_catalog
+                (kind, id, path, mtime_ns, size, source_hash)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            ",
+        )
+        .map_err(|err| {
+            sqlite_diagnostic(
+                "prepare local artifact catalog write",
+                err,
+                &index_db_path(config),
             )
+        })?;
+    for entry in entries {
+        insert
+            .execute(params![
+                kind.as_str(),
+                entry.id,
+                entry.path,
+                entry.mtime_ns,
+                entry.size,
+                entry.source_hash
+            ])
             .map_err(|err| {
                 sqlite_diagnostic(
                     "write local artifact catalog entry",
@@ -422,7 +429,7 @@ fn lookup_path(
                 &index_db_path(config),
             )
         })?;
-    Ok(path.map(|path| project_root(config).join(path)))
+    Ok(path.map(|path| config.project_root().join(path)))
 }
 
 #[derive(Debug)]
@@ -553,7 +560,7 @@ fn read_catalog_entry(config: &Config, path: &Path) -> DiagnosticResult<Option<C
         return Ok(None);
     };
 
-    let metadata = fs::metadata(path).map_err(|err| {
+    let metadata = crate::staging::metadata(path).map_err(|err| {
         Diagnostic::io_error("read artifact metadata", err, path.display().to_string())
     })?;
     Ok(Some(CatalogEntry {
