@@ -1,0 +1,46 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-06-003"
+title = "Harden core storage, catalog, concurrency, and process-group handling"
+status = "done"
+created = "2026-12-06"
+refs = ["RFC-0002", "RFC-0004"]
+started = "2026-12-06"
+completed = "2026-12-06"
+
+[content]
+description = "Full-codebase pre-release audit identified five core infrastructure bugs (artifact_catalog bypassing staging for metadata, empty-path gov_root.parent() bug across five duplicated project_root helpers, missing SQLite busy_timeout and unconditional write transactions on index.db open, non-UTF-8 rollback failure in with_file_transaction, unconditional 25ms sleep after normal guard exit in process_group) plus three minor cleanups (unmarked retired diagnostic codes, misplaced lock.rs doc comment, and per-iteration SQL statement prepare in search/catalog loops)."
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "artifact_catalog reads file metadata through staging::metadata so newly staged batch artifacts work"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "all project_root call sites reuse Config::project_root so relative gov_root never yields an empty path"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "local_index::open_database sets busy_timeout and catalog/search schema init avoids writing meta when version already matches"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "with_file_transaction restores raw bytes without requiring UTF-8 conversion"
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "terminate_guard_process_group skips sleep and SIGKILL when SIGTERM finds no remaining process group"
+
+[[content.acceptance_criteria]]
+category = "changed"
+status = "done"
+text = "mark retired E0405/E0406 codes, fix misplaced lock.rs doc comment, and hoist SQL prepares outside kind loops"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

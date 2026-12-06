@@ -3,17 +3,12 @@ use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
 use rusqlite::Connection;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
-pub(crate) fn project_root(config: &Config) -> &Path {
-    config
-        .gov_root
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."))
-}
+const BUSY_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub(crate) fn database_path(config: &Config) -> PathBuf {
-    project_root(config).join(".govctl").join("index.db")
+    config.project_root().join(".govctl").join("index.db")
 }
 
 pub(crate) fn open_database(
@@ -47,9 +42,11 @@ pub(crate) fn open_database(
     })?;
     let connection =
         Connection::open(&path).map_err(|error| sqlite_diagnostic(action, error, &path))?;
-    connection
-        .execute_batch("PRAGMA journal_mode = WAL;")
-        .map_err(|error| sqlite_diagnostic("configure local index database", error, &path))?;
+    (|| -> rusqlite::Result<()> {
+        connection.busy_timeout(BUSY_TIMEOUT)?;
+        connection.execute_batch("PRAGMA journal_mode = WAL;")
+    })()
+    .map_err(|error| sqlite_diagnostic("configure local index database", error, &path))?;
     Ok((connection, path))
 }
 
