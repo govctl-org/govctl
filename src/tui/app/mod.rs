@@ -307,7 +307,10 @@ impl App {
                 .rfcs
                 .iter()
                 .position(|rfc| rfc.rfc.rfc_id == result.id)
-                .map(View::RfcDetail)
+                .map(|idx| {
+                    self.clause_list_state = ListState::default().with_selected(Some(0));
+                    View::RfcDetail(idx)
+                })
                 .unwrap_or(View::Search),
             "clause" => self
                 .index
@@ -361,70 +364,64 @@ impl App {
             return;
         };
         let file = diagnostic.file.as_str();
-        if let Some((idx, _)) = self
+        let target = self
             .index
             .rfcs
             .iter()
             .enumerate()
             .find(|(_, rfc)| file == self.config.display_string(&rfc.path))
-        {
-            self.view = View::RfcDetail(idx);
-            return;
-        }
-        if let Some((rfc_idx, clause_idx)) =
-            self.index
-                .rfcs
-                .iter()
-                .enumerate()
-                .find_map(|(rfc_idx, rfc)| {
-                    rfc.clauses
-                        .iter()
-                        .enumerate()
-                        .find(|(_, clause)| file == self.config.display_string(&clause.path))
-                        .map(|(clause_idx, _)| (rfc_idx, clause_idx))
-                })
-        {
-            self.view = View::ClauseDetail(rfc_idx, clause_idx);
-            return;
-        }
-        if let Some((idx, _)) = self
-            .index
-            .adrs
-            .iter()
-            .enumerate()
-            .find(|(_, adr)| file == self.config.display_string(&adr.path))
-        {
-            self.view = View::AdrDetail(idx);
-            return;
-        }
-        if let Some((idx, _)) = self
-            .index
-            .work_items
-            .iter()
-            .enumerate()
-            .find(|(_, item)| file == self.config.display_string(&item.path))
-        {
-            self.view = View::WorkDetail(idx);
-            return;
-        }
-        if let Some((idx, _)) = self
-            .supplement
-            .guards
-            .iter()
-            .enumerate()
-            .find(|(_, guard)| file == self.config.display_string(&guard.path))
-        {
-            self.view = View::GuardDetail(idx);
-            return;
-        }
-        if let Some((idx, _)) = self
-            .index
-            .conformance_cases
-            .iter()
-            .enumerate()
-            .find(|(_, case)| file == self.config.display_string(&case.path))
-        {
-            self.view = View::ConformanceDetail(idx);
+            .map(|(idx, _)| View::RfcDetail(idx))
+            .or_else(|| {
+                self.index
+                    .rfcs
+                    .iter()
+                    .enumerate()
+                    .find_map(|(rfc_idx, rfc)| {
+                        rfc.clauses
+                            .iter()
+                            .enumerate()
+                            .find(|(_, clause)| file == self.config.display_string(&clause.path))
+                            .map(|(clause_idx, _)| View::ClauseDetail(rfc_idx, clause_idx))
+                    })
+            })
+            .or_else(|| {
+                self.index
+                    .adrs
+                    .iter()
+                    .enumerate()
+                    .find(|(_, adr)| file == self.config.display_string(&adr.path))
+                    .map(|(idx, _)| View::AdrDetail(idx))
+            })
+            .or_else(|| {
+                self.index
+                    .work_items
+                    .iter()
+                    .enumerate()
+                    .find(|(_, item)| file == self.config.display_string(&item.path))
+                    .map(|(idx, _)| View::WorkDetail(idx))
+            })
+            .or_else(|| {
+                self.supplement
+                    .guards
+                    .iter()
+                    .enumerate()
+                    .find(|(_, guard)| file == self.config.display_string(&guard.path))
+                    .map(|(idx, _)| View::GuardDetail(idx))
+            })
+            .or_else(|| {
+                self.index
+                    .conformance_cases
+                    .iter()
+                    .enumerate()
+                    .find(|(_, case)| file == self.config.display_string(&case.path))
+                    .map(|(idx, _)| View::ConformanceDetail(idx))
+            });
+        if let Some(view) = target {
+            if matches!(view, View::RfcDetail(_)) {
+                self.clause_list_state = ListState::default().with_selected(Some(0));
+            }
+            self.view = view;
+            self.scroll = 0;
         }
     }
 }
@@ -571,6 +568,63 @@ mod tests {
         app.enter_search_result_at(0);
 
         assert_eq!(app.view, View::RfcDetail(0));
+    }
+
+    #[test]
+    fn jumping_to_rfc_detail_resets_clause_selection_and_guards_bounds() {
+        let mut app = App::new(project_index());
+        app.view = View::Search;
+        app.scroll = 12;
+        app.clause_list_state.select(Some(9));
+        app.search_results.push(SearchResult {
+            kind: "rfc".to_string(),
+            id: "RFC-0001".to_string(),
+            title: "TUI cockpit".to_string(),
+            path: "gov/rfc/RFC-0001/rfc.toml".to_string(),
+            snippet: "TUI cockpit".to_string(),
+            field: "title".to_string(),
+            index: None,
+            line: None,
+            score: None,
+            status: Some("normative".to_string()),
+            scenario_path: None,
+        });
+
+        app.enter_search_result_at(0);
+        assert_eq!(app.view, View::RfcDetail(0));
+        assert_eq!(app.scroll, 0);
+        assert_eq!(app.clause_list_state.selected(), Some(0));
+
+        // Out-of-bounds clause selection must not enter an invalid ClauseDetail.
+        app.clause_list_state.select(Some(9));
+        app.enter_clause_detail();
+        assert_eq!(app.view, View::RfcDetail(0));
+
+        // Diagnostic jump to an RFC also resets scroll and clause selection.
+        app.view = View::DiagnosticList;
+        app.scroll = 7;
+        app.clause_list_state.select(Some(9));
+        app.supplement.diagnostics.push(Diagnostic::new(
+            DiagnosticCode::E0901IoError,
+            "rfc diagnostic",
+            "gov/rfc/RFC-0001/rfc.toml",
+        ));
+        app.enter_diagnostic_target_at(0);
+        assert_eq!(app.view, View::RfcDetail(0));
+        assert_eq!(app.scroll, 0);
+        assert_eq!(app.clause_list_state.selected(), Some(0));
+    }
+
+    #[test]
+    fn empty_list_navigation_keeps_selection_none() {
+        let mut app = App::new(ProjectIndex::default());
+        app.go_to(View::WorkList);
+        app.select_next();
+        assert_eq!(app.table_state.selected(), None);
+        app.select_prev();
+        assert_eq!(app.table_state.selected(), None);
+        app.select_half_page_up();
+        assert_eq!(app.table_state.selected(), None);
     }
 
     #[test]

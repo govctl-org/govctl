@@ -144,3 +144,20 @@ fn test_expand_inline_refs_work_item_mixed() {
         )
     );
 }
+
+#[test]
+fn test_expand_inline_refs_caches_pattern_and_preserves_text_on_invalid_pattern() {
+    let pattern = default_pattern();
+    assert_eq!(
+        expand_inline_refs("See [[RFC-0000]].", &pattern),
+        "See [RFC-0000](../rfc/RFC-0000.md)."
+    );
+    assert_eq!(
+        expand_inline_refs("Again [[ADR-0001]].", &pattern),
+        "Again [ADR-0001](../adr/ADR-0001.md)."
+    );
+    assert_eq!(
+        expand_inline_refs("Keep [[RFC-0000]] untouched.", "[unclosed"),
+        "Keep [[RFC-0000]] untouched."
+    );
+}

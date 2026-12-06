@@ -4,6 +4,11 @@ use ratatui::widgets::{ListState, TableState};
 impl App {
     /// Move selection up
     pub fn select_prev(&mut self) {
+        if self.list_len() == 0 {
+            self.selected = 0;
+            self.table_state.select(None);
+            return;
+        }
         if self.selected > 0 {
             self.selected -= 1;
         }
@@ -13,7 +18,12 @@ impl App {
     /// Move selection down
     pub fn select_next(&mut self) {
         let len = self.list_len();
-        if len > 0 && self.selected < len - 1 {
+        if len == 0 {
+            self.selected = 0;
+            self.table_state.select(None);
+            return;
+        }
+        if self.selected < len - 1 {
             self.selected += 1;
         }
         self.table_state.select(Some(self.selected));
@@ -171,6 +181,11 @@ impl App {
 
     /// Jump list selection up by half a page
     pub fn select_half_page_up(&mut self) {
+        if self.list_len() == 0 {
+            self.selected = 0;
+            self.table_state.select(None);
+            return;
+        }
         let half = (self.content_height / 2).max(1) as usize;
         self.selected = self.selected.saturating_sub(half);
         self.table_state.select(Some(self.selected));
@@ -211,7 +226,7 @@ impl App {
     pub fn enter_clause_detail(&mut self) {
         if let View::RfcDetail(rfc_idx) = self.view {
             let clause_idx = self.clause_list_state.selected().unwrap_or(0);
-            if self.clause_count() > 0 {
+            if clause_idx < self.clause_count() {
                 self.view = View::ClauseDetail(rfc_idx, clause_idx);
                 self.scroll = 0;
             }
