@@ -1,0 +1,37 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-DECLARATION"
+title = "Peer Project Declarations and Resolution"
+kind = "normative"
+status = "active"
+since = "0.1.0"
+
+[content]
+text = """
+A project MAY declare peer `govctl` projects in `gov/config.toml` under `[projects.<alias>]`, where `<alias>` MUST match `^[a-z][a-z0-9_-]*$`. Each declaration MAY specify:
+
+- `path`: a relative or absolute filesystem path to a peer project root (typically an in-repository relative path for monorepos or submodules);
+- `snapshot`: a relative or absolute path to a JSON document produced by `govctl export -o json` per [[RFC-0011:C-EXPORT]];
+- `docs_url`: an absolute `http://` or `https://` base URL for rendered peer documentation links; and
+- `missing`: policy when neither a usable `path` nor `snapshot` is available, one of `warn` (default), `error`, or `ignore`.
+
+A workspace MAY override a declared peer's `path` without modifying version-controlled files via:
+
+1. environment variable `GOVCTL_PROJECT_<ALIAS>` (where `<ALIAS>` is `<alias>` uppercased with `-` replaced by `_`); or
+2. a per-workspace gitignored `.govctl/local.toml` file containing `[projects.<alias>]` with `path`.
+
+If a set and non-empty `GOVCTL_PROJECT_<ALIAS>` environment variable matches more than one declared alias (for example both `foo-bar` and `foo_bar`), implementations MUST report a configuration error and MUST NOT apply that ambiguous variable to either peer. When the environment variable is unset, distinct aliases with the same normalized variable name MAY remain independently configured via `path`, `snapshot`, or `.govctl/local.toml`.
+
+When resolving a declared peer's read-only catalog, implementations MUST apply this precedence:
+
+1. `GOVCTL_PROJECT_<ALIAS>` environment override, if set, non-empty, and unambiguous;
+2. `.govctl/local.toml` `projects.<alias>.path`, if present;
+3. `gov/config.toml` `projects.<alias>.path`, if present and pointing to an existing governance root;
+4. `gov/config.toml` `projects.<alias>.snapshot`, if present;
+5. otherwise, the peer is unresolved and handled according to `missing`.
+
+Peer resolution MUST remain completely offline and read-only: implementations MUST NOT perform network requests, acquire peer write locks, or modify files inside a peer project. Relative paths in `gov/config.toml` and `.govctl/local.toml` MUST resolve against the local project root.
+
+**Rationale:**
+Separating versioned declarations (`gov/config.toml`) from per-workspace overrides (`.govctl/local.toml` and environment variables) keeps independent repositories portable across machines and isolates parallel Git worktrees and Jujutsu workspaces from interfering with one another. Reusing [[RFC-0011:C-EXPORT]] snapshots allows single-repository CI to validate cross-project references deterministically without checking out peer repositories."""

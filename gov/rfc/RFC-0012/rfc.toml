@@ -1,0 +1,35 @@
+#:schema ../../schema/rfc.schema.json
+
+[govctl]
+id = "RFC-0012"
+title = "Cross-project governance references"
+version = "0.1.1"
+status = "normative"
+phase = "impl"
+owners = ["@govctl-org"]
+created = "2026-12-09"
+updated = "2026-12-09"
+signature = "7a5974c8926669a8b5b8853c1107331924404bff6281bdebe3537e2c5bd5146e"
+
+[[sections]]
+title = "Summary"
+clauses = ["clauses/C-SUMMARY.toml"]
+
+[[sections]]
+title = "Specification"
+clauses = [
+    "clauses/C-SYNTAX.toml",
+    "clauses/C-DECLARATION.toml",
+    "clauses/C-VALIDATION.toml",
+    "clauses/C-RENDER.toml",
+]
+
+[[changelog]]
+version = "0.1.1"
+date = "2026-12-09"
+notes = "Specify error on ambiguous GOVCTL_PROJECT_<ALIAS> environment override"
+
+[[changelog]]
+version = "0.1.0"
+date = "2026-12-09"
+notes = "Initial draft"
