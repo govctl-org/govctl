@@ -7,74 +7,26 @@ argument-hint: <artifact-maintenance-task>
 
 # Specification Maintenance
 
-Maintain governance artifacts for `$ARGUMENTS` without writing code or creating
-execution work.
+Maintain RFC/ADR artifacts for `$ARGUMENTS` without writing code or creating Work Items.
 
-## Discovery
-
-```bash
-govctl status
-govctl search <topic>
-govctl rfc list
-govctl adr list
-```
-
-Read artifacts with `show`; add `--history` only when obsolete content matters.
-Use `govctl <resource> --help` for current syntax.
+Discover with `govctl status`, `govctl search <topic>`, `govctl rfc list`, `govctl adr list`, and `show` (`--history` only when needed).
 
 ## Hard Stops
 
-- Do not write code, create Work Items, or advance an RFC beyond `spec`.
-- RFCs own obligations, ADRs own design rationale, and Work Items own execution
-  scope. Keep implementation plans out of RFCs and ADRs.
-- Do not edit `gov/` files directly; use govctl commands. Clause operations use
-  the root `govctl clause` namespace.
-- Ask the user before any lifecycle or destructive artifact operation (accept,
-  reject, finalize, advance, bump, deprecate, supersede, delete) unless the
-  request already authorizes it.
-- Stop a lifecycle mutation when you cannot establish the phase, sealed
-  baseline, or recovery path it depends on.
-- Hand off to `discuss` or `gov` when a "clarification" changes behavior, the
-  design is unresolved, or code is required.
+- No code, no Work Items, no advancing an RFC beyond `spec`.
+- Never edit `gov/` files directly; use govctl commands (root `govctl clause` for Clauses).
+- Ask before any lifecycle or destructive verb unless already authorized; stop if phase, sealed baseline, or recovery path is unclear.
+- Hand off to `discuss` for unresolved design, or `gov` when behavior changes require code.
 
-## Classify The Change
+## Maintenance & Lifecycle
 
-| Change                                     | Path                                   |
-| ------------------------------------------ | -------------------------------------- |
-| Clarify an obligation, behavior unchanged  | Edit and review the RFC                |
-| Add, change, deprecate, or remove behavior | Amend the RFC, then hand code to `gov` |
-| Refine rationale or alternatives           | Edit and review the ADR                |
-| Open design question                       | Hand off to `discuss`                  |
-| Metadata or reference fix                  | Edit the owning artifact               |
+Follow `rfc-writer` / `adr-writer` and run `rfc-reviewer` / `adr-reviewer` before transitioning substantively changed content.
 
-Follow `rfc-writer` or `adr-writer`. Before a lifecycle transition on
-substantively changed content, run `rfc-reviewer`, `adr-reviewer`, or
-`wi-reviewer` as appropriate.
+Per [[RFC-0000:C-PHASE-LIFECYCLE]] and [[RFC-0002:C-LIFECYCLE-VERBS]]:
 
-## RFC Lifecycle
+- Draft RFCs are finalized, never bumped.
+- Normative RFCs in `spec` edit freely; do not bump an open `spec` candidate.
+- Post-`spec` content edits require an authorized version bump; missing sealed baselines require migration/VCS restore, not an inferred bump.
+- Never edit or bump deprecated RFCs; Clause `since` is lifecycle-owned.
 
-Read the RFC's phase and the rules in [[RFC-0000:C-PHASE-LIFECYCLE]] and
-[[RFC-0002:C-LIFECYCLE-VERBS]] before editing:
-
-- A draft RFC is finalized, never bumped.
-- A normative RFC in `spec` is still its open candidate; do not bump it just to
-  retarget that candidate.
-- Content edits after `spec` need an authorized version bump before further
-  phase progression.
-- A post-`spec` RFC with no trustworthy sealed baseline needs migration or a
-  restore from version control, not an inferred bump.
-- Do not edit or bump deprecated RFCs.
-- Clause `since` is lifecycle-owned; use Clause lifecycle commands.
-  Current-version changelog corrections use the changelog edit path and do not
-  replace an amendment or bump.
-
-## Done When
-
-- each artifact stays within its authority and its lifecycle state is explicit;
-- its reviewer has no unresolved critical finding;
-- `govctl check` passes and affected projections are rendered; and
-- the final response names changed artifacts, lifecycle state, review result,
-  and the next workflow: `discuss` for open design, `gov` for code, `quick` for
-  unrelated non-behavioral cleanup, or `commit` for VCS.
-
-Leave unapproved artifacts in their current draft or proposed state.
+Done when authority and lifecycle state are clear, reviewers have no critical findings, `govctl check` passes, projections are rendered, and the user gets the next workflow (`discuss`, `gov`, `quick`, or `commit`). Leave unapproved artifacts `draft`/`proposed`.

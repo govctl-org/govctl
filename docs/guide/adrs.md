@@ -1,173 +1,46 @@
 # Working with ADRs
 
-ADRs (Architectural Decision Records) document significant design choices. They explain _why_ things are built a certain way.
+ADRs (Architectural Decision Records) live in `gov/adr/ADR-NNNN.toml` and record _why_ a design direction was chosen over alternatives.
 
-## Creating ADRs
+## Creating & Editing ADRs
 
 ```bash
 govctl adr new "Use Redis for caching"
-```
-
-This creates a TOML file in `gov/adr/` with the decision context.
-
-## ADR Structure
-
-ADRs are TOML files with `#:schema` headers:
-
-```toml
-#:schema ../schema/adr.schema.json
-
-[govctl]
-id = "ADR-0003"
-title = "Use Redis for caching"
-status = "proposed"
-date = "2026-03-17"
-refs = ["RFC-0001"]
-
-[content]
-context = "We need a caching layer for..."
-decision = "We will use Redis because..."
-consequences = "Positive: faster reads. Negative: operational complexity."
-
-[[content.alternatives]]
-text = "Memcached"
-pros = ["Simpler"]
-cons = ["No persistence"]
-rejection_reason = "Persistence is required for our use case"
-```
-
-ADRs contain:
-
-- **Context** — The situation requiring a decision
-- **Decision** — What was decided
-- **Consequences** — Expected outcomes (positive and negative)
-- **Alternatives** — Options considered with pros, cons, and rejection reasons (per [[ADR-0027]])
-- **Status** — `proposed`, `accepted`, `rejected`, or `superseded`
-
-## Editing ADRs
-
-Use govctl to get/set fields:
-
-```bash
-# Get specific field
-govctl adr get ADR-0003 status
-
-# Set content field value
-govctl adr edit ADR-0003 decision --set "We will use Redis because..."
-
-# Set multi-line content from stdin
-govctl adr edit ADR-0003 context --set --stdin <<'EOF'
-We need a caching layer that can handle
-10k requests per second with sub-millisecond latency.
-EOF
-```
-
-### Canonical Edit Paths
-
-All ADR fields are accessible through a unified path-based edit interface:
-
-```bash
-# Scalar fields
-govctl adr edit ADR-0003 decision --set "We will use Redis"
-govctl adr edit ADR-0003 context --set --stdin < context.md
-
-# Array fields — add, remove, tick
-govctl adr edit ADR-0003 refs --add RFC-0010
-govctl adr edit ADR-0003 "refs[0]" --remove
-
-# Nested alternatives
-govctl adr edit ADR-0003 alternatives --add "Option C: Use etcd"
-govctl adr edit ADR-0003 "alternatives[0].pros" --add "Fast reads"
-govctl adr edit ADR-0003 "alternatives[0].cons" --add "Operational cost"
-govctl adr edit ADR-0003 "alternatives[0]" --tick accepted
-govctl adr edit ADR-0003 "alternatives[0].rejection_reason" --set "Too complex"
-
-# Tick alternative status
-govctl adr edit ADR-0003 "alternatives[0]" --tick accepted
-```
-
-Edit paths use logical field names:
-
-| Field            | Path                               |
-| ---------------- | ---------------------------------- |
-| Decision         | `decision`                         |
-| Context          | `context`                          |
-| Consequences     | `consequences`                     |
-| Alternatives     | `alternatives`                     |
-| Alternative pros | `alternatives[i].pros`             |
-| Alternative cons | `alternatives[i].cons`             |
-| Rejection reason | `alternatives[i].rejection_reason` |
-
-### Tagging ADRs
-
-Once tags are registered in the project vocabulary, apply them to ADRs:
-
-```bash
+govctl adr edit ADR-0003 refs --add RFC-0001
 govctl adr edit ADR-0003 tags --add caching
-govctl adr edit ADR-0003 tags --add performance
+govctl adr edit ADR-0003 context --set --stdin <<'EOF'
+We need sub-millisecond reads with persistence.
+EOF
+govctl adr edit ADR-0003 decision --set "Use Redis."
+govctl adr edit ADR-0003 consequences --set "Faster reads; adds operational dependency."
 ```
 
-Filter lists by tag:
+Manage structured alternatives with dot/bracket paths (quote bracketed paths in shells):
 
 ```bash
-govctl adr list --tag caching
-govctl adr list --tag caching,performance
+govctl adr edit ADR-0003 alternatives --add "Redis"
+govctl adr edit ADR-0003 "alternatives[0].pros" --add "Sub-ms reads, persistence"
+govctl adr edit ADR-0003 "alternatives[0].cons" --add "Extra service to operate"
+govctl adr edit ADR-0003 "alternatives[0]" --tick accepted
+govctl adr edit ADR-0003 alternatives --add "Memcached"
+govctl adr edit ADR-0003 "alternatives[1]" --tick rejected
+govctl adr edit ADR-0003 "alternatives[1].rejection_reason" --set "No persistence"
 ```
 
 ## Status Lifecycle
 
+```text
+proposed -> accepted -> superseded
+         \-> rejected
 ```
-proposed → accepted → superseded
-         ↘ rejected
-```
-
-### Accept a Decision
-
-Before accepting, the ADR must have at least 1 accepted alternative per [[ADR-0063]]; when 2 or more alternatives exist, at least 1 must also be rejected. Record only options that were really considered: when only one viable direction exists, a single accepted alternative is enough, and the ADR should say the decision was uncontested rather than invent rejected options:
 
 ```bash
-govctl adr edit ADR-0003 "alternatives[0]" --tick accepted
-govctl adr edit ADR-0003 "alternatives[1]" --tick rejected
-
-govctl adr accept ADR-0003
-```
-
-Use `--force` for historical backfills where alternatives cannot be reconstructed:
-
-```bash
-govctl adr accept ADR-0003 --force
-```
-
-When consensus is reached:
-
-```bash
-govctl adr accept ADR-0003
-```
-
-### Reject a Proposal
-
-When a proposed ADR should not proceed:
-
-```bash
+govctl adr accept ADR-0003              # Requires >=1 accepted alternative (and >=1 rejected if >=2 exist)
+govctl adr accept ADR-0003 --force      # Historical backfill when alternatives cannot be recovered
 govctl adr reject ADR-0003
-```
-
-Accepted ADRs are not deprecated. When a newer decision replaces an accepted ADR, supersede it instead.
-
-### Supersede
-
-When a new decision replaces an old one:
-
-```bash
 govctl adr supersede ADR-0001 --by ADR-0005
+govctl adr list [accepted|--tag caching]
+govctl adr show ADR-0003 [--history]
 ```
 
-This marks ADR-0001 as superseded and records ADR-0005 as its replacement.
-
-## Listing and Viewing
-
-```bash
-govctl adr list
-govctl adr list accepted    # Filter by status
-govctl adr show ADR-0003    # Styled markdown to stdout
-```
+Record only options actually considered (an uncontested decision needs only one accepted alternative). Accepted ADRs are superseded, not deprecated.

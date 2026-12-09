@@ -7,70 +7,23 @@ argument-hint: <topic-or-question>
 
 # Design Discussion
 
-Understand `$ARGUMENTS`, relate it to existing governance, and draft only the
-artifacts the discussion justifies.
+Explore `$ARGUMENTS` against existing governance and draft only the artifacts the discussion justifies.
 
-## Discovery
-
-```bash
-govctl status
-govctl search <topic>
-govctl rfc list
-govctl adr list
-```
-
-Read relevant artifacts with `show`; add `--history` only when prior content
-matters. Use `govctl <resource> --help` for current syntax.
+Inspect context with `govctl status`, `govctl search <topic>`, `govctl rfc list`, `govctl adr list`, and `show` (`--history` only when prior versions matter).
 
 ## Hard Stops
 
-- Do not write code or create Work Items.
-- Do not perform lifecycle or destructive operations (accept, reject, finalize,
-  advance, bump, deprecate, supersede, delete); they belong to `spec` or `gov`.
-- Do not issue raw VCS commands; use `commit`.
-- RFCs own obligations, ADRs own design rationale, and Work Items own execution
-  scope. Do not use one to fill gaps in another.
-- Ask when requirements conflict, a breaking consequence is unacknowledged, or
-  evidence cannot resolve a material ambiguity.
+- No code, no Work Items, no lifecycle/destructive verbs (`spec`/`gov` own those), and no raw VCS commands (use `commit`).
+- Keep artifact boundaries strict: RFC = obligations, ADR = design rationale, Work Item = execution scope.
+- Ask when requirements conflict, breaking impacts are unacknowledged, or ambiguity cannot be resolved from evidence.
 
-## Classify The Outcome
+## Outcome Routing
 
-| Question answered                        | Result                               |
-| ---------------------------------------- | ------------------------------------ |
-| What behavior or invariant must be true? | RFC or RFC amendment                 |
-| Why was one design chosen over others?   | ADR                                  |
-| What does an existing artifact mean?     | Clarify in conversation              |
-| What work should be done now?            | Hand off to `gov`; no Work Item here |
+- New/changed obligations → draft **RFC** or amendment (`rfc-writer`)
+- Design trade-off rationale → draft **ADR** (`adr-writer`, alternatives before conclusion)
+- Meaning of existing spec → clarify in conversation (not every discussion needs an artifact)
+- Ready to implement → hand off to `gov`
 
-Not every discussion needs an artifact.
+Use `decision-analysis` for high-risk trade-offs. Use root `govctl clause` commands and `[[artifact-id]]` links; omit non-contract implementation details better settled during coding. Run `govctl check` and the matching reviewer (`rfc-reviewer` / `adr-reviewer`) before calling a draft ready.
 
-## Explore And Draft
-
-Start from constraints in existing RFCs and ADRs, then compare plausible
-options. Ask only questions whose answers change the design. Use
-`decision-analysis` for high-risk trade-offs.
-
-When drafting:
-
-- follow `rfc-writer` for Clauses and `adr-writer` for decisions, with
-  alternatives before the conclusion;
-- use root `govctl clause` commands and `[[artifact-id]]` references;
-- leave out implementation details that are not an external contract; and
-- separate choices that must be settled now from those coding can settle
-  better, and leave the latter out of RFC and ADR drafts.
-
-Run `govctl check` after edits and the matching reviewer (`rfc-reviewer`,
-`adr-reviewer`) before calling a draft ready. Resolve critical findings first.
-
-## Done When
-
-The final response covers:
-
-- the problem, constraints, options, and recommendation;
-- drafts created or changed, with their status;
-- open questions, risks, and validation and review results; and
-- the handoff: keep discussing, `spec` for clarifications, `gov` for
-  behavior-changing amendments, or `commit`.
-
-Leave artifacts in draft or proposed state until the user authorizes a
-transition.
+Report problem, options, recommendation, drafts (left in `draft`/`proposed` until approved), open risks, validation/review results, and next workflow (`spec`, `gov`, or `commit`).
