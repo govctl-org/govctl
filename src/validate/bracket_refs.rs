@@ -2,11 +2,12 @@ use super::ValidationResult;
 use super::reference_hierarchy::{ReferenceSurface, check_ref_hierarchy};
 use crate::artifact_index::artifact_ref_ids;
 use crate::config::Config;
+use crate::cross_refs::{self, CrossRefCheck, ResolvedPeer};
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 use crate::model::{AdrStatus, ProjectIndex, RfcStatus, WorkItemStatus};
 use crate::reference_pattern;
 use regex::Regex;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Known artifact IDs written without `[[...]]`.
 fn bare_artifact_id_pattern() -> String {
@@ -37,15 +38,18 @@ struct ScanPolicy {
 struct GovernedTextSource<'a> {
     text: &'a str,
     owner_id: &'a str,
+    owner_is_normative_rfc: bool,
     path: String,
     field: String,
     policy: ScanPolicy,
 }
 
-/// Validate inline references in governed prose per [[RFC-0000:C-REFERENCE-HIERARCHY]].
+/// Validate inline references in governed prose per [[RFC-0000:C-REFERENCE-HIERARCHY]]
+/// and [[RFC-0012:C-VALIDATION]].
 pub(super) fn validate_bracket_reference_hierarchy(
     index: &ProjectIndex,
     config: &Config,
+    peers: &HashMap<String, ResolvedPeer>,
     result: &mut ValidationResult,
 ) {
     let bracket_re =
@@ -74,17 +78,7 @@ pub(super) fn validate_bracket_reference_hierarchy(
     };
 
     for source in governed_text_sources(index, config) {
-        scan_reference_hierarchy(
-            &scanner,
-            source.text,
-            source.owner_id,
-            TextSource {
-                path: &source.path,
-                field: &source.field,
-            },
-            source.policy,
-            result,
-        );
+        scan_reference_hierarchy(&scanner, peers, &source, result);
     }
 }
 
@@ -107,11 +101,13 @@ fn collect_rfc_text_sources<'a>(
     for rfc in &index.rfcs {
         let rfc_path = config.display_string(&rfc.path);
         let rid = rfc.rfc.rfc_id.as_str();
+        let owner_is_normative_rfc = rfc.rfc.status == RfcStatus::Normative;
         let warn_on_bare_text = rfc.rfc.status == RfcStatus::Draft;
         for clause in &rfc.clauses {
             sources.push(GovernedTextSource {
                 text: &clause.spec.text,
                 owner_id: rid,
+                owner_is_normative_rfc,
                 path: config.display_string(&clause.path),
                 field: format!("{} content.text", clause.spec.clause_id),
                 policy: ScanPolicy {
@@ -125,6 +121,7 @@ fn collect_rfc_text_sources<'a>(
                 sources.push(GovernedTextSource {
                     text: notes,
                     owner_id: rid,
+                    owner_is_normative_rfc,
                     path: rfc_path.clone(),
                     field: format!("changelog[{entry_index}].notes"),
                     policy: ScanPolicy {
@@ -146,6 +143,7 @@ fn collect_rfc_text_sources<'a>(
                     sources.push(GovernedTextSource {
                         text: line,
                         owner_id: rid,
+                        owner_is_normative_rfc,
                         path: rfc_path.clone(),
                         field: format!("changelog[{entry_index}].{section}[{line_index}]"),
                         policy: ScanPolicy {
@@ -177,6 +175,7 @@ fn collect_adr_text_sources<'a>(
             GovernedTextSource {
                 text: &c.context,
                 owner_id: aid,
+                owner_is_normative_rfc: false,
                 path: adr_path.clone(),
                 field: "content.context".to_string(),
                 policy,
@@ -184,6 +183,7 @@ fn collect_adr_text_sources<'a>(
             GovernedTextSource {
                 text: &c.decision,
                 owner_id: aid,
+                owner_is_normative_rfc: false,
                 path: adr_path.clone(),
                 field: "content.decision".to_string(),
                 policy,
@@ -191,6 +191,7 @@ fn collect_adr_text_sources<'a>(
             GovernedTextSource {
                 text: &c.consequences,
                 owner_id: aid,
+                owner_is_normative_rfc: false,
                 path: adr_path.clone(),
                 field: "content.consequences".to_string(),
                 policy,
@@ -200,6 +201,7 @@ fn collect_adr_text_sources<'a>(
             sources.push(GovernedTextSource {
                 text: &alt.text,
                 owner_id: aid,
+                owner_is_normative_rfc: false,
                 path: adr_path.clone(),
                 field: format!("content.alternatives[{alt_index}].text"),
                 policy,
@@ -208,6 +210,7 @@ fn collect_adr_text_sources<'a>(
                 sources.push(GovernedTextSource {
                     text: p,
                     owner_id: aid,
+                    owner_is_normative_rfc: false,
                     path: adr_path.clone(),
                     field: format!("content.alternatives[{alt_index}].pros[{pro_index}]"),
                     policy,
@@ -217,6 +220,7 @@ fn collect_adr_text_sources<'a>(
                 sources.push(GovernedTextSource {
                     text: cons,
                     owner_id: aid,
+                    owner_is_normative_rfc: false,
                     path: adr_path.clone(),
                     field: format!("content.alternatives[{alt_index}].cons[{con_index}]"),
                     policy,
@@ -226,6 +230,7 @@ fn collect_adr_text_sources<'a>(
                 sources.push(GovernedTextSource {
                     text: rr,
                     owner_id: aid,
+                    owner_is_normative_rfc: false,
                     path: adr_path.clone(),
                     field: format!("content.alternatives[{alt_index}].rejection_reason"),
                     policy,
@@ -251,6 +256,7 @@ fn collect_work_text_sources<'a>(
         sources.push(GovernedTextSource {
             text: &content.description,
             owner_id: wid,
+            owner_is_normative_rfc: false,
             path: work_path.clone(),
             field: "content.description".to_string(),
             policy,
@@ -259,6 +265,7 @@ fn collect_work_text_sources<'a>(
             sources.push(GovernedTextSource {
                 text: &criterion.text,
                 owner_id: wid,
+                owner_is_normative_rfc: false,
                 path: work_path.clone(),
                 field: format!("content.acceptance_criteria[{criterion_index}].text"),
                 policy,
@@ -268,6 +275,7 @@ fn collect_work_text_sources<'a>(
             sources.push(GovernedTextSource {
                 text: note,
                 owner_id: wid,
+                owner_is_normative_rfc: false,
                 path: work_path.clone(),
                 field: format!("content.notes[{note_index}]"),
                 policy,
@@ -278,12 +286,18 @@ fn collect_work_text_sources<'a>(
 
 fn scan_reference_hierarchy(
     scanner: &ReferenceScanner,
-    text: &str,
-    owner_id: &str,
-    source: TextSource<'_>,
-    policy: ScanPolicy,
+    peers: &HashMap<String, ResolvedPeer>,
+    item: &GovernedTextSource<'_>,
     result: &mut ValidationResult,
 ) {
+    let text = item.text;
+    let owner_id = item.owner_id;
+    let owner_is_normative_rfc = item.owner_is_normative_rfc;
+    let policy = item.policy;
+    let source = TextSource {
+        path: &item.path,
+        field: &item.field,
+    };
     let mut bracket_ranges = Vec::new();
     for caps in scanner.bracket_re.captures_iter(text) {
         let match_start = caps.get(0).map(|full| {
@@ -308,6 +322,20 @@ fn scan_reference_hierarchy(
             }
         };
         let target = m.as_str();
+        if cross_refs::parse_cross_ref(target).is_some() {
+            result
+                .diagnostics
+                .extend(cross_refs::validate_cross_ref(&CrossRefCheck {
+                    peers,
+                    owner_id: Some(owner_id),
+                    owner_is_normative_rfc,
+                    raw_ref: target,
+                    diagnostic_path: source.path,
+                    surface: ReferenceSurface::BracketLink,
+                    check_outdated: policy.warn_on_bare_text,
+                }));
+            continue;
+        }
         if let Err(diagnostic) =
             check_ref_hierarchy(owner_id, target, source.path, ReferenceSurface::BracketLink)
         {
@@ -427,26 +455,38 @@ mod tests {
         })
     }
 
+    fn test_source<'a>(
+        text: &'a str,
+        owner_id: &'a str,
+        field: &str,
+        policy: ScanPolicy,
+    ) -> GovernedTextSource<'a> {
+        GovernedTextSource {
+            text,
+            owner_id,
+            owner_is_normative_rfc: false,
+            path: "f".to_string(),
+            field: field.to_string(),
+            policy,
+        }
+    }
+
     #[test]
     fn bare_known_adr_in_rfc_text_violates_hierarchy() -> DiagnosticResult<()> {
         let mut known_ids = HashSet::new();
         known_ids.insert("ADR-0001".to_string());
         let mut result = ValidationResult::default();
-
-        scan_reference_hierarchy(
-            &scanner(known_ids)?,
+        let src = test_source(
             "This mentions ADR-0001 without brackets.",
             "RFC-0001",
-            TextSource {
-                path: "f",
-                field: "content.text",
-            },
+            "content.text",
             ScanPolicy {
                 scan_bare_text: true,
                 warn_on_bare_text: true,
             },
-            &mut result,
         );
+
+        scan_reference_hierarchy(&scanner(known_ids)?, &HashMap::new(), &src, &mut result);
 
         assert_eq!(result.diagnostics.len(), 1);
         assert_eq!(
@@ -460,21 +500,17 @@ mod tests {
     fn bare_unknown_artifact_shape_in_rfc_text_is_not_a_reference() -> DiagnosticResult<()> {
         let known_ids = HashSet::new();
         let mut result = ValidationResult::default();
-
-        scan_reference_hierarchy(
-            &scanner(known_ids)?,
+        let src = test_source(
             "This mentions ADR-0001 only as an example shape.",
             "RFC-0001",
-            TextSource {
-                path: "f",
-                field: "content.text",
-            },
+            "content.text",
             ScanPolicy {
                 scan_bare_text: true,
                 warn_on_bare_text: true,
             },
-            &mut result,
         );
+
+        scan_reference_hierarchy(&scanner(known_ids)?, &HashMap::new(), &src, &mut result);
 
         assert!(result.diagnostics.is_empty());
         Ok(())
@@ -485,21 +521,17 @@ mod tests {
         let mut known_ids = HashSet::new();
         known_ids.insert("RFC-0001".to_string());
         let mut result = ValidationResult::default();
-
-        scan_reference_hierarchy(
-            &scanner(known_ids)?,
+        let src = test_source(
             "Intro line.\nThis follows RFC-0001.",
             "ADR-0001",
-            TextSource {
-                path: "f",
-                field: "content.decision",
-            },
+            "content.decision",
             ScanPolicy {
                 scan_bare_text: true,
                 warn_on_bare_text: true,
             },
-            &mut result,
         );
+
+        scan_reference_hierarchy(&scanner(known_ids)?, &HashMap::new(), &src, &mut result);
 
         assert_eq!(result.diagnostics.len(), 1);
         assert_eq!(
@@ -528,21 +560,17 @@ mod tests {
         let mut known_ids = HashSet::new();
         known_ids.insert("RFC-0001".to_string());
         let mut result = ValidationResult::default();
-
-        scan_reference_hierarchy(
-            &scanner(known_ids)?,
+        let src = test_source(
             "This follows [[RFC-0001]].",
             "ADR-0001",
-            TextSource {
-                path: "f",
-                field: "content.decision",
-            },
+            "content.decision",
             ScanPolicy {
                 scan_bare_text: true,
                 warn_on_bare_text: true,
             },
-            &mut result,
         );
+
+        scan_reference_hierarchy(&scanner(known_ids)?, &HashMap::new(), &src, &mut result);
 
         assert!(result.diagnostics.is_empty());
         Ok(())
@@ -563,21 +591,17 @@ mod tests {
             known_ids: HashSet::new(),
         };
         let mut result = ValidationResult::default();
-
-        scan_reference_hierarchy(
-            &scanner,
+        let src = test_source(
             "[[]] and [[]]",
             "RFC-0001",
-            TextSource {
-                path: "f",
-                field: "content.text",
-            },
+            "content.text",
             ScanPolicy {
                 scan_bare_text: false,
                 warn_on_bare_text: false,
             },
-            &mut result,
         );
+
+        scan_reference_hierarchy(&scanner, &HashMap::new(), &src, &mut result);
 
         assert_eq!(result.diagnostics.len(), 2);
         assert!(

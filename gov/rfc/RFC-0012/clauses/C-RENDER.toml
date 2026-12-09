@@ -1,0 +1,23 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-RENDER"
+title = "Cross-Project Reference Rendering"
+kind = "normative"
+status = "active"
+since = "0.1.0"
+
+[content]
+text = """
+When rendering Markdown projections (`govctl render` and `govctl show`), cross-project references MUST be formatted as follows:
+
+- If `[projects.<alias>]` declares `docs_url`, a cross-project reference to a renderable artifact kind (`RFC`, `Clause`, `ADR`, or `Work Item`) MUST render as a Markdown hyperlink targeting `<docs_url>` (with any trailing `/` stripped):
+  - `RFC-NNNN` -> `[<alias>::RFC-NNNN](<docs_url>/rfc/RFC-NNNN.html)`
+  - `RFC-NNNN:C-NAME` -> `[<alias>::RFC-NNNN:C-NAME](<docs_url>/rfc/RFC-NNNN.html#rfc-nnnnc-name)`
+  - `ADR-NNNN` -> `[<alias>::ADR-NNNN](<docs_url>/adr/ADR-NNNN.html)`
+  - `WI-...` -> `[<alias>::WI-...](<docs_url>/work/WI-....html)`
+- If `docs_url` is not declared (or the target kind has no rendered page, such as a Guard), the reference MUST render as plain `<alias>::<artifact-id>` without inventing a broken relative path.
+- `govctl export -o json` MUST preserve `<alias>::<artifact-id>` entries in exported `refs` arrays without changing `format_version`.
+
+**Rationale:**
+Cross-project links target published peer documentation sites rather than repository-relative `.md` paths that do not exist inside the local repository."""

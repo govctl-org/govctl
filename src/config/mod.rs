@@ -50,6 +50,9 @@ pub struct Config {
     pub check: CheckPolicyConfig,
     #[serde(default)]
     pub workspace: WorkspaceConfig,
+    /// Peer govctl projects for cross-project references. [[RFC-0012:C-DECLARATION]]
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub projects: std::collections::BTreeMap<String, PeerProjectConfig>,
 }
 
 impl Default for Config {
@@ -68,8 +71,26 @@ impl Default for Config {
             tags: TagsConfig::default(),
             check: CheckPolicyConfig::default(),
             workspace: WorkspaceConfig::default(),
+            projects: std::collections::BTreeMap::new(),
         }
     }
+}
+
+/// One peer project declaration under `[projects.<alias>]`. [[RFC-0012:C-DECLARATION]]
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
+pub struct PeerProjectConfig {
+    /// Relative or absolute path to the peer project root (typically for monorepos/submodules).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<PathBuf>,
+    /// Path to a `govctl export -o json` snapshot file for offline CI validation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snapshot: Option<PathBuf>,
+    /// Absolute `http://` or `https://` base URL for rendered cross-project links.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub docs_url: Option<String>,
+    /// Policy when neither a usable `path` nor `snapshot` is available: `warn` (default), `error`, or `ignore`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<String>,
 }
 
 /// Workspace coordination configuration.
@@ -295,15 +316,16 @@ fn default_scan_include() -> Vec<String> {
 }
 
 fn default_scan_pattern() -> String {
-    // Matches double-bracket references:
+    // Matches double-bracket references (with optional peer alias prefix per [[RFC-0012:C-SYNTAX]]):
     // - [[RFC-NNNN]] or [[RFC-NNNN:C-CLAUSE]]
     // - [[ADR-NNNN]]
     // - [[WI-YYYY-MM-DD-NNN]] (sequential)
     // - [[WI-YYYY-MM-DD-HHHH-NNN]] (author-hash)
     // - [[WI-YYYY-MM-DD-HHHH]] (random)
     // - [[CONF-<NAME>]] (conformance case)
+    // - [[<alias>::<artifact-id>]] (cross-project reference)
     format!(
-        r"\[\[({})\]\]",
+        r"\[\[([^\]\s:<>]+::(?:RFC|ADR|WI|GUARD|CONF)-[^\]\s]*|{})\]\]",
         crate::model::artifact_kind::referenceable_id_alternation()
     )
 }

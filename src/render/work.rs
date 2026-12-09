@@ -1,8 +1,9 @@
-use super::{RenderProjection, render_refs, write_expanded_rendered_md};
-use crate::config::Config;
+use super::{RenderProjection, render_refs_with_projects, write_expanded_rendered_md};
+use crate::config::{Config, PeerProjectConfig};
 use crate::diagnostic::DiagnosticResult;
 use crate::model::{ChecklistStatus, WorkItemEntry};
 use crate::signature::{compute_work_item_signature, format_signature_header};
+use std::collections::BTreeMap;
 use std::fmt::Write as FmtWrite;
 
 /// Indent continuation lines in multi-line text to preserve markdown list structure.
@@ -37,9 +38,22 @@ pub fn render_work_item(item: &WorkItemEntry) -> DiagnosticResult<String> {
 ///
 /// # Errors
 /// Returns an error if signature computation fails.
+#[cfg(any(test, feature = "tui"))]
 pub fn render_work_item_with_projection(
     item: &WorkItemEntry,
+    projection: RenderProjection,
+) -> DiagnosticResult<String> {
+    render_work_item_with_projects(item, projection, &BTreeMap::new())
+}
+
+/// Render a Work Item with peer project config for cross-project `refs` links per [[RFC-0012:C-RENDER]].
+///
+/// # Errors
+/// Returns an error if signature computation fails.
+pub fn render_work_item_with_projects(
+    item: &WorkItemEntry,
     _projection: RenderProjection,
+    projects: &BTreeMap<String, PeerProjectConfig>,
 ) -> DiagnosticResult<String> {
     let meta = item.meta();
     let content = &item.spec.content;
@@ -88,13 +102,21 @@ pub fn render_work_item_with_projection(
 
     // References (expanded to markdown links)
     if !meta.refs.is_empty() {
-        let _ = writeln!(out, "**References:** {}", render_refs(&meta.refs));
+        let _ = writeln!(
+            out,
+            "**References:** {}",
+            render_refs_with_projects(&meta.refs, projects)
+        );
         let _ = writeln!(out);
     }
 
     // Work item dependencies (expanded to markdown links)
     if !meta.depends_on.is_empty() {
-        let _ = writeln!(out, "**Depends On:** {}", render_refs(&meta.depends_on));
+        let _ = writeln!(
+            out,
+            "**Depends On:** {}",
+            render_refs_with_projects(&meta.depends_on, projects)
+        );
         let _ = writeln!(out);
     }
 
@@ -145,6 +167,6 @@ pub fn write_work_item_md(
     let meta = item.meta();
     let output_path = config.work_output().join(format!("{}.md", meta.id));
 
-    let raw = render_work_item_with_projection(item, RenderProjection::Archive)?;
+    let raw = render_work_item_with_projects(item, RenderProjection::Archive, &config.projects)?;
     write_expanded_rendered_md(config, &output_path, &raw, dry_run, check, 15)
 }

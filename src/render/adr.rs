@@ -1,14 +1,16 @@
-use super::{RenderProjection, render_refs, write_expanded_rendered_md};
-use crate::config::Config;
+use super::{RenderProjection, render_refs_with_projects, write_expanded_rendered_md};
+use crate::config::{Config, PeerProjectConfig};
 use crate::diagnostic::DiagnosticResult;
 use crate::model::{AdrEntry, AdrStatus, AlternativeStatus};
 use crate::signature::{compute_adr_signature, format_signature_header};
+use std::collections::BTreeMap;
 use std::fmt::Write as FmtWrite;
 
 /// Render an ADR to Markdown
 ///
 /// # Errors
 /// Returns an error if signature computation fails.
+#[cfg(test)]
 pub fn render_adr(adr: &AdrEntry) -> DiagnosticResult<String> {
     render_adr_with_projection(adr, RenderProjection::Archive)
 }
@@ -17,9 +19,23 @@ pub fn render_adr(adr: &AdrEntry) -> DiagnosticResult<String> {
 ///
 /// # Errors
 /// Returns an error if signature computation fails.
+#[cfg(any(test, feature = "tui"))]
 pub fn render_adr_with_projection(
     adr: &AdrEntry,
     projection: RenderProjection,
+) -> DiagnosticResult<String> {
+    render_adr_with_projects(adr, projection, &BTreeMap::new())
+}
+
+/// Render an ADR using the selected lifecycle projection and peer project config
+/// for cross-project `refs` links per [[RFC-0012:C-RENDER]].
+///
+/// # Errors
+/// Returns an error if signature computation fails.
+pub fn render_adr_with_projects(
+    adr: &AdrEntry,
+    projection: RenderProjection,
+    projects: &BTreeMap<String, PeerProjectConfig>,
 ) -> DiagnosticResult<String> {
     let meta = adr.meta();
     let content = &adr.spec.content;
@@ -60,7 +76,11 @@ pub fn render_adr_with_projection(
 
     // References (expanded to markdown links)
     if !meta.refs.is_empty() {
-        let _ = writeln!(out, "**References:** {}", render_refs(&meta.refs));
+        let _ = writeln!(
+            out,
+            "**References:** {}",
+            render_refs_with_projects(&meta.refs, projects)
+        );
         let _ = writeln!(out);
     }
 
@@ -134,6 +154,6 @@ pub fn write_adr_md(
     let meta = adr.meta();
     let output_path = config.adr_output().join(format!("{}.md", meta.id));
 
-    let raw = render_adr(adr)?;
+    let raw = render_adr_with_projects(adr, RenderProjection::Archive, &config.projects)?;
     write_expanded_rendered_md(config, &output_path, &raw, dry_run, check, 15)
 }

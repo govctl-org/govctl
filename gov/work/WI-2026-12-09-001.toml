@@ -1,0 +1,41 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-09-001"
+title = "Implement cross-project governance references (RFC-0012)"
+status = "done"
+created = "2026-12-09"
+started = "2026-12-09"
+refs = ["RFC-0012"]
+completed = "2026-12-09"
+
+[content]
+description = "Implement [[RFC-0012]] cross-project governance references (alias::ID) for govctl check, refs editing, source scanning, and Markdown rendering, supporting [projects.<alias>] declarations in gov/config.toml, per-workspace .govctl/local.toml and GOVCTL_PROJECT_<ALIAS> overrides, [[RFC-0011]] export JSON snapshots, local-vs-snapshot drift warnings, and docs_url hyperlinks (GitHub issue #102)."
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "`[projects.<alias>]` config parsing, `.govctl/local.toml` and `GOVCTL_PROJECT_<ALIAS>` overrides, and updated `refs` JSON schemas + default scan pattern support `alias::ID`"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "read-only peer catalog loader supports local path and [[RFC-0011]] export JSON snapshots with strict precedence and offline/read-only isolation"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "govctl check, refs edit, inline bracket validation, and source scanning validate cross-project declarations, authority hierarchy, existence, deprecated/draft status, missing policy, and local-vs-snapshot drift warnings"
+
+[[content.acceptance_criteria]]
+category = "added"
+status = "done"
+text = "`govctl render` and `show` format cross-project `refs` and `[[<alias>::<ID>]]` as `docs_url` hyperlinks when configured or plain `<alias>::<ID>` otherwise, while `export` preserves `<alias>::<ID>`"
+
+[[content.acceptance_criteria]]
+category = "chore"
+status = "done"
+text = "comprehensive unit and integration tests cover syntax, precedence, worktree local overrides, snapshot validation, drift warnings, hierarchy enforcement, and rendering"
+
+[verification]
+required_guards = ["GUARD-CARGO-TEST"]

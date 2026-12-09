@@ -1,7 +1,7 @@
 use crate::diagnostic::{Diagnostic, DiagnosticCode};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum ReferenceSurface {
+pub(crate) enum ReferenceSurface {
     StructuredRef,
     BracketLink,
     BareText,
@@ -11,6 +11,18 @@ pub(super) enum ReferenceSurface {
 pub(super) fn check_ref_hierarchy(
     owner_id: &str,
     target_id: &str,
+    diagnostic_path: &str,
+    surface: ReferenceSurface,
+) -> Result<(), Diagnostic> {
+    check_ref_hierarchy_qualified(owner_id, target_id, target_id, diagnostic_path, surface)
+}
+
+/// Enforce [[RFC-0000:C-REFERENCE-HIERARCHY]] where `target_id` is the unqualified artifact ID
+/// and `display_target` is how it appears in diagnostics (e.g. `alias::ADR-0001`).
+pub(crate) fn check_ref_hierarchy_qualified(
+    owner_id: &str,
+    target_id: &str,
+    display_target: &str,
     diagnostic_path: &str,
     surface: ReferenceSurface,
 ) -> Result<(), Diagnostic> {
@@ -32,7 +44,7 @@ pub(super) fn check_ref_hierarchy(
         return Err(Diagnostic::new(
             code,
             format!(
-                "{kind} '{owner_id}' cannot reference current-only Conformance Case '{target_id}'"
+                "{kind} '{owner_id}' cannot reference current-only Conformance Case '{display_target}'"
             ),
             diagnostic_path,
         ));
@@ -44,14 +56,14 @@ pub(super) fn check_ref_hierarchy(
     if owner_is_rfc && matches!(target, Some(ArtifactKind::Adr | ArtifactKind::Work)) {
         return Err(Diagnostic::new(
             DiagnosticCode::E0112RfcReferenceHierarchy,
-            hierarchy_message("RFC", owner_id, target_id, surface),
+            hierarchy_message("RFC", owner_id, display_target, surface),
             diagnostic_path,
         ));
     }
     if owner_is_adr && target == Some(ArtifactKind::Work) {
         return Err(Diagnostic::new(
             DiagnosticCode::E0306AdrReferenceHierarchy,
-            hierarchy_message("ADR", owner_id, target_id, surface),
+            hierarchy_message("ADR", owner_id, display_target, surface),
             diagnostic_path,
         ));
     }

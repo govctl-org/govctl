@@ -4,7 +4,7 @@ use crate::ui;
 use std::io::{self, Write};
 use std::path::Path;
 
-use super::expand_inline_refs;
+use super::expand_inline_refs_with_projects;
 
 /// Write rendered markdown to file with common formatting.
 ///
@@ -69,7 +69,11 @@ pub(super) fn write_expanded_rendered_md(
     check: bool,
     preview_lines: usize,
 ) -> DiagnosticResult<()> {
-    let expanded = expand_inline_refs(raw_markdown, &config.source_scan.pattern);
+    let expanded = expand_inline_refs_with_projects(
+        raw_markdown,
+        &config.source_scan.pattern,
+        &config.projects,
+    );
     write_rendered_md(
         config,
         output_path,

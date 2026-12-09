@@ -1,0 +1,25 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-VALIDATION"
+title = "Cross-Project Reference Validation"
+kind = "normative"
+status = "active"
+since = "0.1.0"
+
+[content]
+text = """
+During project validation (`govctl check`) and `refs` editing, cross-project references MUST be validated as follows:
+
+1. **Declaration check:** a reference naming an `<alias>` not declared under `[projects]` MUST produce an error.
+2. **Authority hierarchy:** [[RFC-0000:C-REFERENCE-HIERARCHY]] MUST be enforced statically on `<artifact-id>` regardless of whether the peer catalog is resolved (for example, a local RFC MUST NOT reference `<alias>::ADR-NNNN` or `<alias>::WI-...`, a local ADR MUST NOT reference `<alias>::WI-...`, and no governed RFC, ADR, or Work Item may reference `<alias>::CONF-...`).
+3. **Catalog validation:** when a peer catalog is resolved from a local `path` or `snapshot`:
+   - an unknown `<artifact-id>` MUST produce an error;
+   - a referenced target whose status is `deprecated` or `superseded` in reviewable artifacts or scanned source files SHOULD produce a warning naming `superseded_by` when present; and
+   - a local normative RFC referencing a peer RFC whose status is `draft` MUST produce an error.
+4. **Unresolved peer policy:** when neither a usable local `path` nor a valid `snapshot` is available for a referenced declared peer, validation MUST emit a warning when `missing = "warn"`, an error when `missing = "error"`, and no diagnostic when `missing = "ignore"`.
+5. **Local-vs-snapshot drift warning:** when both a resolved local `path` and a configured `snapshot` exist for a peer, validation MUST use the local `path` as authoritative and MUST emit a warning for any referenced `<alias>::<artifact-id>` whose presence or lifecycle status in `snapshot` conflicts with the local `path`.
+6. **Configuration validation:** invalid `[projects.<alias>]` names, invalid `missing` values, non-HTTP(S) `docs_url` values, or unreadable/invalid `snapshot` JSON (including unsupported `format_version`) MUST produce an error.
+
+**Rationale:**
+Static hierarchy checks prevent authority inversions even when peer checkouts are unavailable. Local-vs-snapshot drift warnings surface stale snapshots before a commit reaches single-repository CI."""

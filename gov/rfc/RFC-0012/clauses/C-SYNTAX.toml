@@ -1,0 +1,28 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-SYNTAX"
+title = "Cross-Project Reference Syntax"
+kind = "normative"
+status = "active"
+since = "0.1.0"
+
+[content]
+text = """
+A cross-project reference MUST have the form `<alias>::<artifact-id>`, where:
+
+- `<alias>` MUST match `^[a-z][a-z0-9_-]*$`; and
+- `<artifact-id>` MUST match a referenceable artifact identifier (`RFC-NNNN`, `RFC-NNNN:C-NAME`, `ADR-NNNN`, or a valid Work Item ID; `GUARD-*` and `CONF-*` are recognized in inline and source scans for hierarchy and syntax validation).
+
+Unqualified references without `::` MUST continue to resolve exclusively within the local project.
+
+Cross-project references MUST be accepted in:
+
+1. structured `refs` lists of RFCs, ADRs, Work Items, and Guards;
+2. inline `[[<alias>::<artifact-id>]]` references in governed prose; and
+3. source-code reference scans under [[RFC-0009]] using the default reference pattern.
+
+Cross-project references MUST NOT cause mutating commands (including `rename`, `apply`, `check --fix` target rewrites in peer repositories, claims, or locks) to write to or lock a peer project.
+
+**Rationale:**
+The `::` delimiter does not collide with RFC-to-clause (`:`), version pinning (`@`), file paths (`/`), or URL fragments (`#`). Lowercase aliases remain visually and syntactically distinct from uppercase artifact prefixes."""

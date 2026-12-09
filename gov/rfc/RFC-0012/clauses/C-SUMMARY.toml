@@ -1,0 +1,14 @@
+#:schema ../../../schema/clause.schema.json
+
+[govctl]
+id = "C-SUMMARY"
+title = "Cross-Project Reference Scope"
+kind = "informative"
+status = "active"
+since = "0.1.0"
+
+[content]
+text = """
+Projects governed by `govctl` frequently participate in a group of collaborating repositories or in a monorepo with multiple governance roots. This specification defines a qualified cross-project reference syntax for validation (`govctl check`) and rendered documentation (`govctl render` and `govctl show`).
+
+Cross-project references are strictly read-only across project boundaries. Cross-project Conformance Case requirement bindings, cross-repository write operations, and network retrieval of peer repositories are outside the scope of this specification."""

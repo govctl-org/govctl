@@ -2,14 +2,16 @@ use super::ValidationResult;
 use super::reference_hierarchy::{ReferenceSurface, check_ref_hierarchy};
 use crate::artifact_index::artifact_ref_ids;
 use crate::config::Config;
-use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticResult};
-use crate::model::ProjectIndex;
-use std::collections::HashSet;
+use crate::cross_refs::{self, CrossRefCheck, ResolvedPeer};
+use crate::diagnostic::{Diagnostic, DiagnosticCode, DiagnosticLevel, DiagnosticResult};
+use crate::model::{AdrStatus, ProjectIndex, RfcStatus, WorkItemStatus};
+use std::collections::{HashMap, HashSet};
 
 /// Validate refs fields in RFCs, ADRs and Work Items
 pub(super) fn validate_artifact_refs(
     index: &ProjectIndex,
     config: &Config,
+    peers: &HashMap<String, ResolvedPeer>,
     result: &mut ValidationResult,
 ) {
     let known_ids = artifact_ref_ids(index);
@@ -19,7 +21,10 @@ pub(super) fn validate_artifact_refs(
         let rfc_path_display = config.display_string(&rfc.path);
         let rfc_ref_check = RefCheck {
             known_ids: &known_ids,
+            peers,
             owner_id: &rfc.rfc.rfc_id,
+            owner_is_normative_rfc: rfc.rfc.status == RfcStatus::Normative,
+            check_outdated: rfc.rfc.status == RfcStatus::Draft,
             path_display: &rfc_path_display,
             unknown_code: DiagnosticCode::E0105RfcRefNotFound,
             check_hierarchy: true,
@@ -31,11 +36,14 @@ pub(super) fn validate_artifact_refs(
             )
         });
 
-        // Validate supersedes field
+        // Validate supersedes field (always local to the repository)
         if let Some(ref supersedes) = rfc.rfc.supersedes {
             let supersedes_check = RefCheck {
                 known_ids: &known_ids,
+                peers,
                 owner_id: &rfc.rfc.rfc_id,
+                owner_is_normative_rfc: rfc.rfc.status == RfcStatus::Normative,
+                check_outdated: false,
                 path_display: &rfc_path_display,
                 unknown_code: DiagnosticCode::E0106RfcSupersedesNotFound,
                 check_hierarchy: true,
@@ -59,7 +67,10 @@ pub(super) fn validate_artifact_refs(
         let adr_path_display = config.display_string(&adr.path);
         let adr_ref_check = RefCheck {
             known_ids: &known_ids,
+            peers,
             owner_id: &adr.meta().id,
+            owner_is_normative_rfc: false,
+            check_outdated: adr.meta().status == AdrStatus::Proposed,
             path_display: &adr_path_display,
             unknown_code: DiagnosticCode::E0304AdrRefNotFound,
             check_hierarchy: true,
@@ -78,7 +89,10 @@ pub(super) fn validate_artifact_refs(
         let work_path_display = config.display_string(&work.path);
         let work_ref_check = RefCheck {
             known_ids: &known_ids,
+            peers,
             owner_id: &work.meta().id,
+            owner_is_normative_rfc: false,
+            check_outdated: work.meta().status != WorkItemStatus::Done,
             path_display: &work_path_display,
             unknown_code: DiagnosticCode::E0404WorkRefNotFound,
             check_hierarchy: true,
@@ -110,6 +124,66 @@ pub fn validate_artifact_ref_edit(
             diagnostics.remove(0)
         }
     })?;
+
+    if let Some(cross) = cross_refs::parse_cross_ref(ref_id) {
+        let peers = cross_refs::load_peer_catalogs(config);
+        // Surface any peer/local-override configuration error before accepting the edit.
+        for key in ["", cross.alias] {
+            if let Some(peer) = peers.get(key)
+                && let Some(err) = peer
+                    .config_diagnostics
+                    .iter()
+                    .find(|diag| diag.level == DiagnosticLevel::Error)
+            {
+                return Err(err.clone());
+            }
+        }
+        let owner_is_normative_rfc = index
+            .rfcs
+            .iter()
+            .any(|rfc| rfc.rfc.rfc_id == owner_id && rfc.rfc.status == RfcStatus::Normative);
+        let owner_is_reviewable = index
+            .rfcs
+            .iter()
+            .find(|rfc| rfc.rfc.rfc_id == owner_id)
+            .map(|rfc| rfc.rfc.status == RfcStatus::Draft)
+            .or_else(|| {
+                index
+                    .adrs
+                    .iter()
+                    .find(|adr| adr.meta().id == owner_id)
+                    .map(|adr| adr.meta().status == AdrStatus::Proposed)
+            })
+            .or_else(|| {
+                index
+                    .work_items
+                    .iter()
+                    .find(|work| work.meta().id == owner_id)
+                    .map(|work| work.meta().status != WorkItemStatus::Done)
+            })
+            .unwrap_or(false);
+        let diagnostics = cross_refs::validate_cross_ref(&CrossRefCheck {
+            peers: &peers,
+            owner_id: Some(owner_id),
+            owner_is_normative_rfc,
+            raw_ref: ref_id,
+            diagnostic_path,
+            surface: ReferenceSurface::StructuredRef,
+            check_outdated: owner_is_reviewable,
+        });
+        let mut warnings = Vec::new();
+        for diag in diagnostics {
+            if diag.level == DiagnosticLevel::Error {
+                return Err(diag);
+            }
+            warnings.push(diag);
+        }
+        for warn in warnings {
+            eprintln!("{warn}");
+        }
+        return Ok(());
+    }
+
     let known_ids = artifact_ref_ids(&index);
     if !known_ids.contains(ref_id) {
         return Err(Diagnostic::new(
@@ -129,7 +203,10 @@ pub fn validate_artifact_ref_edit(
 #[derive(Clone, Copy)]
 struct RefCheck<'a> {
     known_ids: &'a HashSet<String>,
+    peers: &'a HashMap<String, ResolvedPeer>,
     owner_id: &'a str,
+    owner_is_normative_rfc: bool,
+    check_outdated: bool,
     path_display: &'a str,
     unknown_code: DiagnosticCode,
     check_hierarchy: bool,
@@ -145,6 +222,20 @@ fn validate_refs<'a, I, F>(
     F: Fn(&str) -> String,
 {
     for ref_id in refs {
+        if cross_refs::parse_cross_ref(ref_id).is_some() {
+            result
+                .diagnostics
+                .extend(cross_refs::validate_cross_ref(&CrossRefCheck {
+                    peers: check.peers,
+                    owner_id: Some(check.owner_id),
+                    owner_is_normative_rfc: check.owner_is_normative_rfc,
+                    raw_ref: ref_id,
+                    diagnostic_path: check.path_display,
+                    surface: ReferenceSurface::StructuredRef,
+                    check_outdated: check.check_outdated,
+                }));
+            continue;
+        }
         if !check.known_ids.contains(ref_id) {
             result.diagnostics.push(Diagnostic::new(
                 check.unknown_code,
