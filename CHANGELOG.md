@@ -10,12 +10,23 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ## [Unreleased]
 
-### Added
+## [0.25.0] - 2026-12-10
 
-- `[projects.<alias>]` config parsing, `.govctl/local.toml` and `GOVCTL_PROJECT_<ALIAS>` overrides, and updated `refs` JSON schemas + default scan pattern support `alias::ID` (WI-2026-12-09-001)
-- read-only peer catalog loader supports local path and [RFC-0011](docs/rfc/RFC-0011.md) export JSON snapshots with strict precedence and offline/read-only isolation (WI-2026-12-09-001)
-- govctl check, refs edit, inline bracket validation, and source scanning validate cross-project declarations, authority hierarchy, existence, deprecated/draft status, missing policy, and local-vs-snapshot drift warnings (WI-2026-12-09-001)
-- `govctl render` and `show` format cross-project `refs` and `[[<alias>::<ID>]]` as `docs_url` hyperlinks when configured or plain `<alias>::<ID>` otherwise, while `export` preserves `<alias>::<ID>` (WI-2026-12-09-001)
+0.25.0 introduces cross-project governance references
+([RFC-0012](docs/rfc/RFC-0012.md)) using `<alias>::<artifact-id>` across
+structured `refs`, inline `[[...]]` prose, and source scans, with offline
+read-only validation against local peer checkouts or
+[RFC-0011](docs/rfc/RFC-0011.md) `govctl export -o json` snapshots,
+per-workspace `.govctl/local.toml` and `GOVCTL_PROJECT_<ALIAS>` overrides for
+parallel worktrees/workspaces, bidirectional local-vs-snapshot drift warnings
+(`W0119`), and `docs_url` hyperlink rendering. It also disables external HTTP
+`$ref` schema retrieval during validation and substantially tightens the user
+guides, bundled skills, and reviewer agents.
+
+**Upgrade note:** backward-compatible with existing schema v6/v7 projects. Run
+`govctl agent update all` (and start a new session) to pick up the tightened
+skills and reviewer agents, and `govctl migrate` if you want to refresh the
+updated `refs` JSON schemas on disk.
 
 ## [0.24.0] - 2026-12-06
 
