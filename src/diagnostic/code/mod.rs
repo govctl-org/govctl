@@ -175,6 +175,18 @@ pub enum DiagnosticCode {
     /// A reference to the old ID lies in text that cannot be edited
     E1605RenameImmutableReference,
 
+    // Cross-project reference errors (E17xx) — [[RFC-0012]]
+    /// Cross-project reference names a peer alias not declared under `[projects]`.
+    E1701CrossProjectUndeclared,
+    /// Cross-project reference target ID does not match a referenceable artifact ID.
+    E1702CrossProjectTargetInvalid,
+    /// Cross-project reference target does not exist in the resolved peer catalog.
+    E1703CrossProjectTargetNotFound,
+    /// Declared peer project could not be resolved and `missing = "error"`.
+    E1704CrossProjectUnresolved,
+    /// Local normative RFC references a peer RFC whose status is `draft`.
+    E1705CrossProjectDraftDependency,
+
     // CLI/Command errors (E08xx)
     E0801MissingRequiredArg,
     E0802ConflictingArgs,
@@ -239,6 +251,10 @@ pub enum DiagnosticCode {
     W0116ArtifactClaimHeld,
     /// Stale coordination or local state that a person can reclaim.
     W0117StaleLocalState,
+    /// Declared peer project could not be resolved and `missing = "warn"`.
+    W0118CrossProjectUnresolved,
+    /// Local peer `path` and configured `snapshot` disagree on a referenced artifact.
+    W0119CrossProjectSnapshotDrift,
 
     // Informational diagnostics (I04xx)
     /// Retired; retained to preserve the diagnostic-code registry.

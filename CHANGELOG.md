@@ -10,6 +10,13 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ## [Unreleased]
 
+### Added
+
+- `[projects.<alias>]` config parsing, `.govctl/local.toml` and `GOVCTL_PROJECT_<ALIAS>` overrides, and updated `refs` JSON schemas + default scan pattern support `alias::ID` (WI-2026-12-09-001)
+- read-only peer catalog loader supports local path and [RFC-0011](docs/rfc/RFC-0011.md) export JSON snapshots with strict precedence and offline/read-only isolation (WI-2026-12-09-001)
+- govctl check, refs edit, inline bracket validation, and source scanning validate cross-project declarations, authority hierarchy, existence, deprecated/draft status, missing policy, and local-vs-snapshot drift warnings (WI-2026-12-09-001)
+- `govctl render` and `show` format cross-project `refs` and `[[<alias>::<ID>]]` as `docs_url` hyperlinks when configured or plain `<alias>::<ID>` otherwise, while `export` preserves `<alias>::<ID>` (WI-2026-12-09-001)
+
 ## [0.24.0] - 2026-12-06
 
 0.24.0 introduces project schema version 7 with faceted tags, tracker links,

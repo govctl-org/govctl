@@ -42,6 +42,7 @@ pub use lifecycle::{
     is_valid_work_transition, valid_adr_targets, valid_rfc_phase_targets, valid_rfc_status_targets,
     valid_work_targets,
 };
+pub(crate) use reference_hierarchy::{ReferenceSurface, check_ref_hierarchy_qualified};
 pub use releases::validate_releases;
 pub use work_dependencies::{is_work_item_id, validate_work_dependencies};
 
@@ -113,8 +114,14 @@ pub fn validate_project(index: &ProjectIndex, config: &Config) -> ValidationResu
 
     artifact_files::validate_artifact_file_names(index, config, &mut result);
 
+    // Load declared peer catalogs once for cross-project reference checks ([[RFC-0012]]).
+    let peers = crate::cross_refs::load_peer_catalogs(config);
+    result
+        .diagnostics
+        .extend(crate::cross_refs::collect_peer_config_diagnostics(&peers));
+
     // Validate artifact references (refs fields)
-    validate_artifact_refs(index, config, &mut result);
+    validate_artifact_refs(index, config, &peers, &mut result);
 
     // Validate work item dependency declarations per [[RFC-0006:C-DEPENDENCY-SEMANTICS]]
     result
@@ -122,7 +129,7 @@ pub fn validate_project(index: &ProjectIndex, config: &Config) -> ValidationResu
         .extend(validate_work_dependencies(index, config));
 
     // Inline reference syntax in governed prose — [[RFC-0000:C-REFERENCE-HIERARCHY]]
-    validate_bracket_reference_hierarchy(index, config, &mut result);
+    validate_bracket_reference_hierarchy(index, config, &peers, &mut result);
 
     // Validate work item descriptions
     validate_work_item_descriptions(index, config, &mut result);

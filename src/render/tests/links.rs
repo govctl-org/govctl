@@ -161,3 +161,76 @@ fn test_expand_inline_refs_caches_pattern_and_preserves_text_on_invalid_pattern(
         "Keep [[RFC-0000]] untouched."
     );
 }
+
+#[test]
+fn test_cross_project_inline_and_ref_links() {
+    use crate::config::PeerProjectConfig;
+    use crate::render::expand_inline_refs_with_projects;
+    use std::collections::BTreeMap;
+
+    let mut projects = BTreeMap::new();
+    projects.insert(
+        "govctl".to_string(),
+        PeerProjectConfig {
+            docs_url: Some("https://govctl-org.github.io/govctl/".to_string()),
+            ..PeerProjectConfig::default()
+        },
+    );
+    projects.insert("plain".to_string(), PeerProjectConfig::default());
+
+    let pattern = default_pattern();
+    let xref = |alias: &str, id: &str| format!("[[{alias}::{id}]]");
+    let input = format!(
+        "See {}, {}, {}, {}, {}, and local [[RFC-0000]].",
+        xref("govctl", "RFC-0011"),
+        xref("govctl", "RFC-0011:C-EXPORT"),
+        xref("govctl", "ADR-0079"),
+        xref("govctl", "WI-2026-01-01-001"),
+        xref("plain", "RFC-0001"),
+    );
+    let rendered = expand_inline_refs_with_projects(&input, &pattern, &projects);
+
+    assert!(
+        rendered
+            .contains("[govctl::RFC-0011](https://govctl-org.github.io/govctl/rfc/RFC-0011.html)")
+    );
+    assert!(rendered.contains("[govctl::RFC-0011:C-EXPORT](https://govctl-org.github.io/govctl/rfc/RFC-0011.html#rfc-0011c-export)"));
+    assert!(
+        rendered
+            .contains("[govctl::ADR-0079](https://govctl-org.github.io/govctl/adr/ADR-0079.html)")
+    );
+    assert!(rendered.contains("[govctl::WI-2026-01-01-001](https://govctl-org.github.io/govctl/work/WI-2026-01-01-001.html)"));
+    assert!(rendered.contains(", plain::RFC-0001,"));
+    assert!(rendered.contains("[RFC-0000](../rfc/RFC-0000.md)"));
+
+    // URLs containing parentheses use CommonMark angle-bracket destinations; Guard stays plain.
+    projects.insert(
+        "paren".to_string(),
+        PeerProjectConfig {
+            docs_url: Some("https://docs.example/team)".to_string()),
+            ..PeerProjectConfig::default()
+        },
+    );
+    // Invalid docs_url (e.g. with query string) stays unlinked as plain text.
+    projects.insert(
+        "badurl".to_string(),
+        PeerProjectConfig {
+            docs_url: Some("https://docs.example/base?mode=public".to_string()),
+            ..PeerProjectConfig::default()
+        },
+    );
+    let edge = format!(
+        "See {}, {}, {}, and {}.",
+        xref("paren", "RFC-0001"),
+        xref("govctl", "GUARD-CARGO-TEST"),
+        xref("govctl", "RFC-12"),
+        xref("badurl", "RFC-0001")
+    );
+    let edge_rendered = expand_inline_refs_with_projects(&edge, &pattern, &projects);
+    assert!(
+        edge_rendered.contains("[paren::RFC-0001](<https://docs.example/team)/rfc/RFC-0001.html>)")
+    );
+    assert!(edge_rendered.contains(", govctl::GUARD-CARGO-TEST,"));
+    assert!(edge_rendered.contains(", govctl::RFC-12,"));
+    assert!(edge_rendered.contains("and badurl::RFC-0001."));
+}

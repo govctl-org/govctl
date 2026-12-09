@@ -1,26 +1,34 @@
-use super::{RenderProjection, render_refs, write_expanded_rendered_md};
-use crate::config::Config;
+use super::{RenderProjection, render_refs_with_projects, write_expanded_rendered_md};
+use crate::config::{Config, PeerProjectConfig};
 use crate::diagnostic::DiagnosticResult;
 use crate::model::{ClauseEntry, ClauseKind, ClauseStatus, RfcIndex, RfcStatus};
 use crate::signature::{compute_rfc_signature, format_signature_header};
+use std::collections::BTreeMap;
 use std::fmt::Write as FmtWrite;
-
-/// Render an RFC to Markdown
-///
-/// # Errors
-/// Returns an error if signature computation fails.
-pub fn render_rfc(rfc: &RfcIndex) -> DiagnosticResult<String> {
-    render_rfc_with_projection(rfc, RenderProjection::Archive, None)
-}
 
 /// Render an RFC using the selected lifecycle projection.
 ///
 /// # Errors
 /// Returns an error if signature computation fails.
+#[cfg(test)]
 pub fn render_rfc_with_projection(
     rfc: &RfcIndex,
     projection: RenderProjection,
     superseded_by: Option<&str>,
+) -> DiagnosticResult<String> {
+    render_rfc_with_projects(rfc, projection, superseded_by, &BTreeMap::new())
+}
+
+/// Render an RFC using the selected lifecycle projection and peer project config
+/// for cross-project `refs` links per [[RFC-0012:C-RENDER]].
+///
+/// # Errors
+/// Returns an error if signature computation fails.
+pub fn render_rfc_with_projects(
+    rfc: &RfcIndex,
+    projection: RenderProjection,
+    superseded_by: Option<&str>,
+    projects: &BTreeMap<String, PeerProjectConfig>,
 ) -> DiagnosticResult<String> {
     let mut out = String::new();
 
@@ -66,7 +74,11 @@ pub fn render_rfc_with_projection(
 
     // References (expanded to markdown links)
     if !rfc.rfc.refs.is_empty() {
-        let _ = writeln!(out, "**References:** {}", render_refs(&rfc.rfc.refs));
+        let _ = writeln!(
+            out,
+            "**References:** {}",
+            render_refs_with_projects(&rfc.rfc.refs, projects)
+        );
         let _ = writeln!(out);
     }
 
@@ -238,6 +250,6 @@ pub fn write_rfc(
 ) -> DiagnosticResult<()> {
     let output_path = config.rfc_output().join(format!("{}.md", rfc.rfc.rfc_id));
 
-    let raw = render_rfc(rfc)?;
+    let raw = render_rfc_with_projects(rfc, RenderProjection::Archive, None, &config.projects)?;
     write_expanded_rendered_md(config, &output_path, &raw, dry_run, check, 20)
 }

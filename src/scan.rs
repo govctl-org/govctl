@@ -219,7 +219,8 @@ pub fn scan_source_refs(config: &Config, index: &ProjectIndex) -> ScanResult {
     }
 
     append_invalid_match_diagnostics(&mut invalid_matches, &mut result.diagnostics);
-    append_reference_diagnostics(&mut references, &known_ids, &mut result);
+    let peers = crate::cross_refs::load_peer_catalogs(config);
+    append_reference_diagnostics(&mut references, &known_ids, &peers, &mut result);
     result
 }
 
@@ -241,6 +242,7 @@ fn append_invalid_match_diagnostics(
 fn append_reference_diagnostics(
     references: &mut Vec<SourceReference>,
     known_ids: &HashMap<String, ArtifactRefState>,
+    peers: &HashMap<String, crate::cross_refs::ResolvedPeer>,
     result: &mut ScanResult,
 ) {
     references.sort();
@@ -260,6 +262,27 @@ fn append_reference_diagnostics(
         .collect();
     for reference in references {
         let location = source_location(&reference.path, reference.line, reference.byte_column);
+        if crate::cross_refs::parse_cross_ref(&reference.target).is_some() {
+            for diag in crate::cross_refs::validate_cross_ref(&crate::cross_refs::CrossRefCheck {
+                peers,
+                owner_id: None,
+                owner_is_normative_rfc: false,
+                raw_ref: &reference.target,
+                diagnostic_path: &location,
+                surface: crate::validate::ReferenceSurface::BracketLink,
+                check_outdated: true,
+            }) {
+                diagnostics.push(SourceReferenceDiagnostic {
+                    path: reference.path.clone(),
+                    line: reference.line,
+                    byte_column: reference.byte_column,
+                    code: diag.code,
+                    target: reference.target.clone(),
+                    diagnostic: diag,
+                });
+            }
+            continue;
+        }
         match known_ids.get(&reference.target).copied() {
             None => diagnostics.push(SourceReferenceDiagnostic {
                 path: reference.path.clone(),
@@ -401,7 +424,12 @@ mod tests {
         let mut references = vec![duplicate.clone(), duplicate];
         let mut result = ScanResult::default();
 
-        append_reference_diagnostics(&mut references, &HashMap::new(), &mut result);
+        append_reference_diagnostics(
+            &mut references,
+            &HashMap::new(),
+            &HashMap::new(),
+            &mut result,
+        );
 
         assert_eq!(result.refs_found, 1);
         assert_eq!(result.diagnostics.len(), 1);

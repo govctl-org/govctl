@@ -249,6 +249,19 @@ fn validate_value(
     ))
 }
 
+/// Disallow external/network `$ref` retrieval when compiling installed JSON Schemas
+/// so project and peer validation remain strictly offline ([[RFC-0012:C-DECLARATION]]).
+struct OfflineRetriever;
+
+impl jsonschema::Retrieve for OfflineRetriever {
+    fn retrieve(
+        &self,
+        uri: &jsonschema::Uri<String>,
+    ) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
+        Err(format!("external schema retrieval is disabled: {}", uri.as_str()).into())
+    }
+}
+
 fn compiled_validator(
     kind: ArtifactSchema,
     schema_text: &str,
@@ -270,13 +283,18 @@ fn compiled_validator(
         )
     })?;
 
-    let compiled = Arc::new(jsonschema::validator_for(&schema_value).map_err(|err| {
-        Diagnostic::new(
-            kind.diagnostic_code(),
-            format!("Failed to compile schema '{schema_display}': {err}"),
-            schema_display.to_string(),
-        )
-    })?);
+    let compiled = Arc::new(
+        jsonschema::options()
+            .with_retriever(OfflineRetriever)
+            .build(&schema_value)
+            .map_err(|err| {
+                Diagnostic::new(
+                    kind.diagnostic_code(),
+                    format!("Failed to compile schema '{schema_display}': {err}"),
+                    schema_display.to_string(),
+                )
+            })?,
+    );
 
     if let Ok(mut guard) = cache.lock() {
         guard.insert(schema_text.to_string(), Arc::clone(&compiled));
@@ -296,6 +314,19 @@ mod tests {
             "line one\r\nline two\r\n"
         ));
         assert!(!normalized_text_eq("line one\n", "line two\r\n"));
+    }
+
+    #[test]
+    fn compiled_validator_rejects_external_http_ref_without_network() {
+        let external = r#"{"$ref": "https://example.invalid/schema.json"}"#;
+        let err = compiled_validator(ArtifactSchema::Rfc, external, "test.schema.json")
+            .err()
+            .map(|d| d.message)
+            .unwrap_or_default();
+        assert!(
+            err.contains("external schema retrieval is disabled"),
+            "unexpected error: {err}"
+        );
     }
 
     #[test]

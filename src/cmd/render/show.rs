@@ -7,8 +7,8 @@ use crate::load::{
     find_clause_toml, find_rfc_toml, load_clause, load_rfc, load_rfcs, split_clause_id,
 };
 use crate::render::{
-    RenderProjection, expand_inline_refs, render_adr_with_projection,
-    render_clause_with_projection, render_rfc_with_projection, render_work_item_with_projection,
+    RenderProjection, expand_inline_refs_with_projects, render_adr_with_projects,
+    render_clause_with_projection, render_rfc_with_projects, render_work_item_with_projects,
 };
 use crate::terminal_md::render_terminal_md;
 use serde::Serialize;
@@ -79,7 +79,11 @@ where
                 RenderProjection::Current
             };
             let raw = render_human(projection)?;
-            let expanded = expand_inline_refs(&raw, &config.source_scan.pattern);
+            let expanded = expand_inline_refs_with_projects(
+                &raw,
+                &config.source_scan.pattern,
+                &config.projects,
+            );
             print!("{}", render_terminal_md(&expanded));
         }
     }
@@ -142,7 +146,7 @@ pub fn show_rfc(
             } else {
                 None
             };
-            render_rfc_with_projection(&rfc, projection, superseded_by.as_deref())
+            render_rfc_with_projects(&rfc, projection, superseded_by.as_deref(), &config.projects)
         },
     )?;
 
@@ -171,7 +175,7 @@ pub fn show_adr(
             structured_error_message: "Failed to serialize ADR structured output",
             id,
         },
-        |projection| render_adr_with_projection(&adr, projection),
+        |projection| render_adr_with_projects(&adr, projection, &config.projects),
     )?;
 
     Ok(vec![])
@@ -199,7 +203,7 @@ pub fn show_work(
             structured_error_message: "Failed to serialize work item structured output",
             id,
         },
-        |projection| render_work_item_with_projection(&item, projection),
+        |projection| render_work_item_with_projects(&item, projection, &config.projects),
     )?;
 
     Ok(vec![])

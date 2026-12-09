@@ -9,6 +9,7 @@ mod cli;
 mod cmd;
 mod command_router;
 mod config;
+mod cross_refs;
 mod diagnostic;
 mod fs_path;
 mod load;
