@@ -10,6 +10,12 @@ Release entries are curated summaries for readers. Work item traceability remain
 
 ## [Unreleased]
 
+## [0.25.1] - 2026-12-10
+
+### Fixed
+
+- replace yanked serde 1.0.229 with 1.0.230 in Cargo.lock (WI-2026-12-10-001)
+
 ## [0.25.0] - 2026-12-10
 
 0.25.0 introduces cross-project governance references

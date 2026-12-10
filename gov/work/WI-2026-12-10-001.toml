@@ -1,0 +1,17 @@
+#:schema ../schema/work.schema.json
+
+[govctl]
+id = "WI-2026-12-10-001"
+title = "Update Cargo.lock to replace yanked serde 1.0.229"
+status = "done"
+created = "2026-12-10"
+started = "2026-12-10"
+completed = "2026-12-10"
+
+[content]
+description = "Refresh Cargo.lock via cargo update to replace yanked serde/serde_core/serde_derive 1.0.229 with 1.0.230 (and refresh 15 other patch-compatible crates) for the 0.25.1 patch release."
+
+[[content.acceptance_criteria]]
+category = "fixed"
+status = "done"
+text = "replace yanked serde 1.0.229 with 1.0.230 in Cargo.lock"

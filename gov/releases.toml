@@ -3,6 +3,11 @@
 [govctl]
 
 [[releases]]
+version = "0.25.1"
+date = "2026-12-10"
+refs = ["WI-2026-12-10-001"]
+
+[[releases]]
 version = "0.25.0"
 date = "2026-12-10"
 refs = ["WI-2026-12-09-001"]
